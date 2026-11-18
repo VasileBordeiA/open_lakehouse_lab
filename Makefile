@@ -1,0 +1,31 @@
+# Maintainer shortcuts. Learners only need `docker compose up -d --build`.
+COMPOSE := docker compose -f docker-compose.yml -f docker-compose.dev.yml
+
+.PHONY: up down reset check-ports test-stack test shell
+
+up:
+	$(COMPOSE) up -d --build --wait
+
+down:
+	$(COMPOSE) down
+
+reset:
+	$(COMPOSE) down -v
+
+# Host-side: a port set in the environment (or .env) must reach the published mapping.
+# `compose config` prints ports in long form; awk folds them back to host_ip:published.
+check-ports:
+	@TRINO_PORT=18080 docker compose config \
+		| awk '/- mode:/ {ip = ""} /host_ip:/ {ip = $$2} /published:/ {gsub(/"/, "", $$2); print ip ":" $$2}' \
+		| grep -qx '127.0.0.1:18080' \
+		|| { echo "FAIL: TRINO_PORT=18080 did not produce a 127.0.0.1:18080 mapping"; exit 1; }
+	@echo "OK: host ports are overridable"
+
+test-stack: check-ports
+	$(COMPOSE) exec -T jupyter pytest /lab/tests/test_stack.py
+
+test:
+	$(COMPOSE) exec -T jupyter pytest /lab/tests
+
+shell:
+	$(COMPOSE) exec jupyter bash

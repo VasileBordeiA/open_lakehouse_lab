@@ -1,0 +1,120 @@
+# Open Lakehouse Lab: start everything with `docker compose up -d --build`.
+# Versions, credentials and host ports live in .env.
+name: open-lakehouse-lab
+
+x-aws-env: &aws-env
+  AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+  AWS_REGION: ${S3_REGION}
+
+services:
+  # S3-compatible object storage: holds every table's data and metadata files.
+  storage:
+    image: ${RUSTFS_IMAGE}
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_CONSOLE_ENABLE: "true"  # web console at http://localhost:${S3_CONSOLE_PORT}/rustfs/console/
+      RUSTFS_OBS_LOG_DIRECTORY: ""  # log to stdout, so `docker compose logs storage` shows them
+    ports:
+      - "127.0.0.1:${S3_PORT}:9000"
+      - "127.0.0.1:${S3_CONSOLE_PORT}:9001"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:9000/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Iceberg REST catalog: knows which tables exist and where their current metadata is.
+  iceberg-rest:
+    image: ${ICEBERG_REST_IMAGE}
+    environment:
+      <<: *aws-env
+      # The image's user owns /home/iceberg, so the SQLite file lives on a volume there.
+      CATALOG_URI: jdbc:sqlite:file:/home/iceberg/iceberg_catalog.db
+      CATALOG_JDBC_USER: iceberg  # SQLite ignores the user and password
+      CATALOG_JDBC_PASSWORD: iceberg
+      CATALOG_WAREHOUSE: s3://warehouse/
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://storage:9000
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+    ports:
+      - "127.0.0.1:${REST_PORT}:8181"
+    volumes:
+      - catalog-data:/home/iceberg
+    depends_on:
+      storage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8181/v1/config"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: creates the bucket and the shared products table, then exits.
+  seed:
+    image: open-lakehouse-lab/jupyter:local
+    pull_policy: never  # built by the jupyter service
+    command: ["python", "/lab/scripts/seed.py"]
+    restart: "no"
+    environment: *aws-env
+    volumes:
+      - ./scripts:/lab/scripts:ro
+      - ./data:/lab/data:ro
+    depends_on:
+      storage:
+        condition: service_healthy
+      iceberg-rest:
+        condition: service_healthy
+
+  # JupyterLab with PySpark and the Iceberg jars.
+  jupyter:
+    image: open-lakehouse-lab/jupyter:local
+    build:
+      context: ./docker/jupyter
+      args:
+        PYTHON_BASE_IMAGE: ${PYTHON_BASE_IMAGE}
+        SPARK_VERSION: ${SPARK_VERSION}
+        ICEBERG_VERSION: ${ICEBERG_VERSION}
+    environment: *aws-env
+    ports:
+      - "127.0.0.1:${JUPYTER_PORT}:8888"
+    volumes:
+      - ./notebooks:/lab/notebooks
+      - ./solutions:/lab/solutions
+      - ./data:/lab/data:ro
+    mem_limit: 4g
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8888/api', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Trino SQL engine, reading and writing the same Iceberg tables.
+  trino:
+    image: ${TRINO_IMAGE}
+    environment: *aws-env
+    ports:
+      - "127.0.0.1:${TRINO_PORT}:8080"
+    volumes:
+      - ./docker/trino/catalog/iceberg.properties:/etc/trino/catalog/iceberg.properties:ro
+      - ./docker/trino/jvm.config:/etc/trino/jvm.config:ro
+    mem_limit: 2g
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "/usr/lib/trino/bin/health-check"]
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 30
+
+volumes:
+  storage-data:
+  catalog-data:

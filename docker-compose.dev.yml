@@ -1,0 +1,7 @@
+# Maintainer overlay: mounts tests and notebook sources into jupyter (see Makefile).
+services:
+  jupyter:
+    volumes:
+      - ./tests:/lab/tests
+      - ./notebooks_src:/lab/notebooks_src
+      - ./scripts:/lab/scripts
