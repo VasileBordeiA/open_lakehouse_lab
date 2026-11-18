@@ -6,11 +6,13 @@ kernel, whose working folder is the notebook's own folder (as in JupyterLab).
 from pathlib import Path
 
 import nbformat
+import pandas as pd
 import pytest
 from nbclient import NotebookClient
+from nbclient.exceptions import CellExecutionError
 from pyspark.sql import Row
 
-from lab_utils import EVENT_TABLE, LAB_DB, check, get_spark, trino_sql
+from lab_utils import EVENT_TABLE, LAB_DB, F, check, column_exists, get_spark, table_exists, trino_sql
 
 LEARNER_DIR = Path("/lab/notebooks")
 SOLUTIONS_DIR = Path("/lab/solutions")
@@ -111,3 +113,141 @@ def test_solutions_00_01_all_correct():
         for marker in checks:
             assert marker in text, f"{name} is missing '{marker}'"
     assert event_count() == 1200
+
+
+# ---------------------------------------------------------------------------
+# Notebooks 02 (SQL with Trino) and 03 (changing data and history)
+# ---------------------------------------------------------------------------
+
+NOTEBOOKS_00_03 = [
+    "00_start_here.ipynb",
+    "01_iceberg_with_spark.ipynb",
+    "02_sql_with_trino.ipynb",
+    "03_changing_data_and_history.ipynb",
+]
+SCRATCH_TABLE = f"{LAB_DB}.events_scratch"
+
+
+def promo_rows() -> int:
+    sql = f"SELECT count_if(promo_code IS NOT NULL) AS n FROM iceberg.{EVENT_TABLE}"
+    return int(trino_sql(sql)["n"][0])
+
+
+def snapshot_count() -> int:
+    sql = f'SELECT COUNT(*) AS n FROM iceberg.{LAB_DB}."events_enriched$snapshots"'
+    return int(trino_sql(sql)["n"][0])
+
+
+def lab_is_after_03() -> bool:
+    spark = get_spark()
+    return (
+        table_exists(spark, EVENT_TABLE)
+        and column_exists(spark, EVENT_TABLE, "promo_code")
+        and event_count() == 1207
+        and promo_rows() == 7
+    )
+
+
+@pytest.fixture
+def lab_after_03():
+    """The lab as a learner leaves it after notebook 03 (built only if it isn't already)."""
+    if not lab_is_after_03():
+        reset_lab()
+        for name in NOTEBOOKS_00_03:
+            run_notebook(LEARNER_DIR / name)
+    assert lab_is_after_03()
+
+
+def test_skip_ahead_message():
+    reset_lab()
+    run_notebook(LEARNER_DIR / "00_start_here.ipynb")
+    # Skipping notebook 01 stops 02 and 03 at their setup cell, naming the notebook to run.
+    for name in ("02_sql_with_trino.ipynb", "03_changing_data_and_history.ipynb"):
+        with pytest.raises(CellExecutionError) as error:
+            run_notebook(LEARNER_DIR / name)
+        message = str(error.value)
+        assert "LabPrerequisiteError" in message, f"{name}:\n{message}"
+        assert "01_iceberg_with_spark.ipynb" in message, f"{name}:\n{message}"
+
+
+def test_solutions_02_03_all_correct():
+    reset_lab()
+    for name in NOTEBOOKS_00_03[:2]:
+        run_notebook(SOLUTIONS_DIR / name)
+    expected_checks = [
+        ("02_sql_with_trino.ipynb", "✅ top3"),            # table at 1,200 rows
+        ("03_changing_data_and_history.ipynb", "✅ initial_count"),
+        ("02_sql_with_trino.ipynb", "✅ top3"),            # Run All again at 1,207 rows
+    ]
+    for name, marker in expected_checks:
+        text = outputs_text(run_notebook(SOLUTIONS_DIR / name))
+        assert "❌" not in text, f"{name} has a failing check:\n{text}"
+        assert marker in text, f"{name} is missing '{marker}'"
+    assert event_count() == 1207
+    assert promo_rows() == 7
+    assert not table_exists(get_spark(), SCRATCH_TABLE)
+
+
+def test_learner_02_03_execute():
+    reset_lab()
+    outputs = {name: outputs_text(run_notebook(LEARNER_DIR / name)) for name in NOTEBOOKS_00_03}
+    assert event_count() == 1207
+    assert promo_rows() == 7
+    # The optional "go further" scratch table is cleaned up at the end of 03.
+    assert not table_exists(get_spark(), SCRATCH_TABLE)
+    # Each unanswered exercise gives friendly "not yet" feedback instead of an error.
+    assert outputs["02_sql_with_trino.ipynb"].count("❌ Not yet") == 1
+    assert outputs["03_changing_data_and_history.ipynb"].count("❌ Not yet") == 1
+
+
+def test_notebook_03_rerun_is_safe(lab_after_03):
+    snapshots_before = snapshot_count()
+    text = outputs_text(run_notebook(LEARNER_DIR / "03_changing_data_and_history.ipynb"))
+    assert "already applied" in text
+    assert event_count() == 1207
+    assert promo_rows() == 7
+    # The guarded MERGE, ADD COLUMNS and UPDATE commit nothing on a re-run.
+    assert snapshot_count() == snapshots_before
+    assert not table_exists(get_spark(), SCRATCH_TABLE)
+
+
+def spark_top3() -> list:
+    rows = (
+        get_spark().table(EVENT_TABLE)
+        .groupBy("product_id").agg(F.sum("gross_revenue").alias("revenue"))
+        .orderBy(F.desc("revenue"), "product_id")
+        .limit(3)
+        .collect()
+    )
+    return [row["product_id"] for row in rows]
+
+
+@pytest.mark.parametrize("make_answer, verdict", [
+    pytest.param(lambda top: None, "❌ Not yet — top3", id="no-answer"),
+    pytest.param(lambda top: top, "✅ top3", id="list-of-ids"),
+    pytest.param(lambda top: pd.DataFrame({"product_id": top, "revenue": [3, 2, 1]}), "✅ top3", id="trino-dataframe"),
+    pytest.param(lambda top: top[::-1], "❌ Not yet — top3", id="wrong-order"),
+    pytest.param(lambda top: pd.DataFrame({"id": top}), "❌ Not yet — top3", id="no-product_id-column"),
+    pytest.param(lambda top: get_spark().createDataFrame([(t,) for t in top], ["product_id"]), "✅ top3",
+                 id="spark-dataframe"),
+    pytest.param(lambda top: "p01", "❌ Not yet — top3", id="string"),
+    pytest.param(lambda top: 42, "❌ Not yet — top3", id="number"),
+])
+def test_top3_check_cell_never_raises(lab_after_03, make_answer, verdict, capsys):
+    source = check_cell_source(LEARNER_DIR / "02_sql_with_trino.ipynb", "top3")
+    answer = make_answer(spark_top3())
+    exec(source, {"check": check, "spark": get_spark(), "F": F, "EVENT_TABLE": EVENT_TABLE, "top3": answer})
+    assert verdict in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("answer, verdict", [
+    pytest.param(None, "❌ Not yet — initial_count", id="no-answer"),
+    pytest.param(1200, "✅ initial_count", id="number"),
+    pytest.param(pd.DataFrame({"events": [1200]}), "✅ initial_count", id="whole-trino-result"),
+    pytest.param(1207, "❌ Not yet — initial_count", id="current-count"),
+    pytest.param("many", "❌ Not yet — initial_count", id="string"),
+])
+def test_initial_count_check_cell_never_raises(answer, verdict, capsys):
+    source = check_cell_source(LEARNER_DIR / "03_changing_data_and_history.ipynb", "initial_count")
+    exec(source, {"check": check, "initial_count": answer})
+    assert verdict in capsys.readouterr().out
