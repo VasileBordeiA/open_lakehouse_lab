@@ -3,19 +3,38 @@
 Runs inside the jupyter container (`make test`). Each notebook gets its own fresh
 kernel, whose working folder is the notebook's own folder (as in JupyterLab).
 """
+import functools
+import re
 from pathlib import Path
 
 import nbformat
+import numpy as np
 import pandas as pd
 import pytest
 from nbclient import NotebookClient
 from nbclient.exceptions import CellExecutionError
 from pyspark.sql import Row
 
-from lab_utils import EVENT_TABLE, LAB_DB, F, check, column_exists, get_spark, table_exists, trino_sql
+from lab_utils import (
+    EVENT_TABLE, LAB_DB, SHARED_TABLE, F, check, column_exists, get_spark, table_exists, trino_sql,
+)
 
 LEARNER_DIR = Path("/lab/notebooks")
 SOLUTIONS_DIR = Path("/lab/solutions")
+
+
+@functools.cache
+def lab_spark():
+    """This test process's Spark session, with Iceberg's table cache turned off.
+
+    The notebooks create, change and drop tables in their own kernels. Iceberg's
+    Spark catalog normally caches every table it loads (for 30 seconds), so a
+    session that looked at a table a moment ago keeps seeing it after a notebook
+    drops it. The tests need the catalog's current answer every time.
+    """
+    session = get_spark().newSession()
+    session.conf.set("spark.sql.catalog.iceberg.cache-enabled", "false")
+    return session
 
 
 def run_notebook(path: Path, timeout: int = 600) -> nbformat.NotebookNode:
@@ -33,7 +52,7 @@ def run_notebook(path: Path, timeout: int = 600) -> nbformat.NotebookNode:
 
 def reset_lab() -> None:
     """Drop every table in the learner namespace (with PURGE), then the namespace."""
-    spark = get_spark()
+    spark = lab_spark()
     namespaces = [row[0] for row in spark.sql("SHOW NAMESPACES IN iceberg").collect()]
     if LAB_DB not in namespaces:
         return
@@ -74,7 +93,7 @@ def test_learner_00_01_execute():
 
     # Run All on 01 again after a later notebook (03) changed the table must still
     # pass: the create step is skipped and the changed row count is explained.
-    get_spark().sql(f"INSERT INTO iceberg.{EVENT_TABLE} SELECT * FROM iceberg.{EVENT_TABLE} WHERE event_id = 'e0001'")
+    lab_spark().sql(f"INSERT INTO iceberg.{EVENT_TABLE} SELECT * FROM iceberg.{EVENT_TABLE} WHERE event_id = 'e0001'")
     assert event_count() == 1201
     rerun = outputs_text(run_notebook(LEARNER_DIR / "01_iceberg_with_spark.ipynb"))
     assert "Already created — skipping" in rerun
@@ -139,7 +158,7 @@ def snapshot_count() -> int:
 
 
 def lab_is_after_03() -> bool:
-    spark = get_spark()
+    spark = lab_spark()
     return (
         table_exists(spark, EVENT_TABLE)
         and column_exists(spark, EVENT_TABLE, "promo_code")
@@ -185,13 +204,13 @@ def test_solutions_02_03_all_correct():
         assert marker in text, f"{name} is missing '{marker}'"
     assert event_count() == 1207
     assert promo_rows() == 7
-    assert not table_exists(get_spark(), SCRATCH_TABLE)
+    assert not table_exists(lab_spark(), SCRATCH_TABLE)
 
 
 def test_notebook_03_tolerates_extra_snapshots(lab_after_03):
     # A learner's own change (for example in CloudBeaver) adds a snapshot; Run All must still pass.
     snapshots_before = snapshot_count()
-    get_spark().sql(f"UPDATE iceberg.{EVENT_TABLE} SET promo_code = promo_code WHERE event_id = 'no-such-event'")
+    lab_spark().sql(f"UPDATE iceberg.{EVENT_TABLE} SET promo_code = promo_code WHERE event_id = 'no-such-event'")
     assert snapshot_count() == snapshots_before + 1
     text = outputs_text(run_notebook(LEARNER_DIR / "03_changing_data_and_history.ipynb"))
     assert f"{snapshots_before + 1} snapshots" in text
@@ -203,7 +222,7 @@ def test_learner_02_03_execute():
     assert event_count() == 1207
     assert promo_rows() == 7
     # The optional "go further" scratch table is cleaned up at the end of 03.
-    assert not table_exists(get_spark(), SCRATCH_TABLE)
+    assert not table_exists(lab_spark(), SCRATCH_TABLE)
     # Each unanswered exercise gives friendly "not yet" feedback instead of an error.
     assert outputs["02_sql_with_trino.ipynb"].count("❌ Not yet") == 1
     assert outputs["03_changing_data_and_history.ipynb"].count("❌ Not yet") == 1
@@ -217,12 +236,12 @@ def test_notebook_03_rerun_is_safe(lab_after_03):
     assert promo_rows() == 7
     # The guarded MERGE, ADD COLUMNS and UPDATE commit nothing on a re-run.
     assert snapshot_count() == snapshots_before
-    assert not table_exists(get_spark(), SCRATCH_TABLE)
+    assert not table_exists(lab_spark(), SCRATCH_TABLE)
 
 
 def spark_top3() -> list:
     rows = (
-        get_spark().table(EVENT_TABLE)
+        lab_spark().table(EVENT_TABLE)
         .groupBy("product_id").agg(F.sum("gross_revenue").alias("revenue"))
         .orderBy(F.desc("revenue"), "product_id")
         .limit(3)
@@ -237,7 +256,7 @@ def spark_top3() -> list:
     pytest.param(lambda top: pd.DataFrame({"product_id": top, "revenue": [3, 2, 1]}), "✅ top3", id="trino-dataframe"),
     pytest.param(lambda top: top[::-1], "❌ Not yet — top3", id="wrong-order"),
     pytest.param(lambda top: pd.DataFrame({"id": top}), "❌ Not yet — top3", id="no-product_id-column"),
-    pytest.param(lambda top: get_spark().createDataFrame([(t,) for t in top], ["product_id"]), "✅ top3",
+    pytest.param(lambda top: lab_spark().createDataFrame([(t,) for t in top], ["product_id"]), "✅ top3",
                  id="spark-dataframe"),
     pytest.param(lambda top: "p01", "❌ Not yet — top3", id="string"),
     pytest.param(lambda top: 42, "❌ Not yet — top3", id="number"),
@@ -245,7 +264,7 @@ def spark_top3() -> list:
 def test_top3_check_cell_never_raises(lab_after_03, make_answer, verdict, capsys):
     source = check_cell_source(LEARNER_DIR / "02_sql_with_trino.ipynb", "top3")
     answer = make_answer(spark_top3())
-    exec(source, {"check": check, "spark": get_spark(), "F": F, "EVENT_TABLE": EVENT_TABLE, "top3": answer})
+    exec(source, {"check": check, "spark": lab_spark(), "F": F, "EVENT_TABLE": EVENT_TABLE, "top3": answer})
     assert verdict in capsys.readouterr().out
 
 
@@ -260,3 +279,129 @@ def test_initial_count_check_cell_never_raises(answer, verdict, capsys):
     source = check_cell_source(LEARNER_DIR / "03_changing_data_and_history.ipynb", "initial_count")
     exec(source, {"check": check, "initial_count": answer})
     assert verdict in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# Notebooks 04 (ML on the same table) and 99 (reset)
+# ---------------------------------------------------------------------------
+
+AUC_LINE = re.compile(r"ROC AUC: (\d\.\d{3})")
+
+
+def printed_auc(text: str) -> float:
+    """The AUC that notebook 04 prints as `ROC AUC: 0.xxx` (the base model's, which comes first)."""
+    match = AUC_LINE.search(text)
+    assert match, f"No 'ROC AUC: x.xxx' line in the output:\n{text}"
+    return float(match.group(1))
+
+
+def has_image(nb: nbformat.NotebookNode) -> bool:
+    """True if some cell displayed a picture (the matplotlib figure)."""
+    return any(
+        output.output_type in ("display_data", "execute_result") and "image/png" in output.get("data", {})
+        for cell in nb.cells
+        for output in cell.get("outputs", [])
+    )
+
+
+def lab_namespace_exists() -> bool:
+    namespaces = [row[0] for row in lab_spark().sql("SHOW NAMESPACES IN iceberg").collect()]
+    return LAB_DB in namespaces
+
+
+def products_count() -> int:
+    return lab_spark().table(SHARED_TABLE).count()
+
+
+def cell_source_containing(notebook: Path, text: str) -> str:
+    cells = nbformat.read(notebook, as_version=4).cells
+    return next(c.source for c in cells if c.cell_type == "code" and text in c.source)
+
+
+@pytest.mark.parametrize("answer, base, verdict", [
+    pytest.param(None, 0.81, "❌ Not yet — auc_with_new_feature", id="no-answer"),
+    pytest.param(0.83, 0.81, "✅ auc_with_new_feature", id="float"),
+    pytest.param(np.float64(0.79), 0.81, "✅ auc_with_new_feature", id="numpy-float"),
+    pytest.param(0.83, None, "✅ auc_with_new_feature", id="base-auc-not-computed"),
+    pytest.param(1.5, 0.81, "❌ Not yet — auc_with_new_feature", id="above-one"),
+    pytest.param(0, 0.81, "❌ Not yet — auc_with_new_feature", id="zero"),
+    pytest.param(float("nan"), 0.81, "❌ Not yet — auc_with_new_feature", id="nan"),
+    pytest.param("0.83", 0.81, "❌ Not yet — auc_with_new_feature", id="string"),
+    pytest.param(True, 0.81, "❌ Not yet — auc_with_new_feature", id="bool"),
+    pytest.param([0.83], 0.81, "❌ Not yet — auc_with_new_feature", id="list"),
+])
+def test_auc_check_cell_never_raises(answer, base, verdict, capsys):
+    source = cell_source_containing(LEARNER_DIR / "04_ml_on_the_same_table.ipynb", 'globals().get("auc_with_new_feature")')
+    namespace = {"check": check, "auc_with_new_feature": answer}
+    if base is not None:
+        namespace["auc"] = base
+    exec(source, namespace)
+    assert verdict in capsys.readouterr().out
+
+
+def test_solutions_04_auc_signal(lab_after_03):
+    snapshots_before = snapshot_count()
+    nb = run_notebook(SOLUTIONS_DIR / "04_ml_on_the_same_table.ipynb")
+    text = outputs_text(nb)
+    assert "❌" not in text, f"04 has a failing check:\n{text}"
+    assert "✅ auc_with_new_feature" in text
+    auc = printed_auc(text)
+    assert auc > 0.6, f"The model barely beats guessing (ROC AUC {auc:.3f}); the data should give a clear signal"
+    assert has_image(nb), "04 should display the 3-panel summary figure"
+    # Training a model only reads the table: no rows and no snapshots added.
+    assert event_count() == 1207
+    assert snapshot_count() == snapshots_before
+
+
+def test_reset_then_redo(lab_after_03):
+    spark = lab_spark()
+    # The optional scratch copy from 03 may be left over: reset removes it too.
+    spark.sql(f"CREATE TABLE IF NOT EXISTS iceberg.{SCRATCH_TABLE} USING iceberg AS SELECT * FROM iceberg.{EVENT_TABLE} LIMIT 5")
+    assert table_exists(spark, SCRATCH_TABLE)
+
+    first = outputs_text(run_notebook(LEARNER_DIR / "99_reset_my_lab.ipynb"))
+    assert not table_exists(spark, EVENT_TABLE)
+    assert not table_exists(spark, SCRATCH_TABLE)
+    assert not lab_namespace_exists()
+    assert products_count() == 12
+    assert f"Dropped {EVENT_TABLE}" in first, first
+    assert f"Dropped {SCRATCH_TABLE}" in first, first
+
+    # Running it again is harmless: everything is already gone.
+    second = outputs_text(run_notebook(LEARNER_DIR / "99_reset_my_lab.ipynb"))
+    assert "Dropped" not in second, second
+    assert "already absent" in second, second
+    assert products_count() == 12
+
+    # Skipping ahead to 04 stops at its setup cell, naming the notebook to run first.
+    with pytest.raises(CellExecutionError) as error:
+        run_notebook(LEARNER_DIR / "04_ml_on_the_same_table.ipynb")
+    assert "LabPrerequisiteError" in str(error.value)
+    assert "01_iceberg_with_spark.ipynb" in str(error.value)
+
+    # A colleague can start again from the beginning.
+    run_notebook(LEARNER_DIR / "00_start_here.ipynb")
+    run_notebook(LEARNER_DIR / "01_iceberg_with_spark.ipynb")
+    assert event_count() == 1200
+
+    # 04 also needs the late events that notebook 03 adds.
+    with pytest.raises(CellExecutionError) as error:
+        run_notebook(LEARNER_DIR / "04_ml_on_the_same_table.ipynb")
+    assert "LabPrerequisiteError" in str(error.value)
+    assert "03_changing_data_and_history.ipynb" in str(error.value)
+
+
+def test_full_learner_path():
+    # Runs last, so the lab is left as a learner leaves it after 04 (1,207 rows).
+    reset_lab()
+    outputs = {}
+    for name in NOTEBOOKS_00_03 + ["04_ml_on_the_same_table.ipynb"]:
+        nb = run_notebook(LEARNER_DIR / name)
+        outputs[name] = outputs_text(nb)
+    assert has_image(nb), "04 should display the 3-panel summary figure"
+    text04 = outputs["04_ml_on_the_same_table.ipynb"]
+    assert printed_auc(text04) > 0.6
+    # The unanswered exercise gives friendly "not yet" feedback instead of an error.
+    assert text04.count("❌ Not yet") == 1, text04
+    assert event_count() == 1207
+    assert promo_rows() == 7
