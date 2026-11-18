@@ -1,0 +1,26 @@
+/* Stub stylesheet: Task 2 replaces the body of this file; keep the @font-face block. */
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400; font-style: normal; font-display: block;
+  src: url(../vendor/fonts/IBMPlexSans-Regular.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 500; font-style: normal; font-display: block;
+  src: url(../vendor/fonts/IBMPlexSans-Medium.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 600; font-style: normal; font-display: block;
+  src: url(../vendor/fonts/IBMPlexSans-SemiBold.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Sans Condensed'; font-weight: 600; font-style: normal; font-display: block;
+  src: url(../vendor/fonts/IBMPlexSansCondensed-SemiBold.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-style: normal; font-display: block;
+  src: url(../vendor/fonts/IBMPlexMono-Regular.woff2) format('woff2'); }
+
+:root {
+  --ice: #EEF5F6;
+  --abyss: #0A2A33;
+  --glacier: #7FC8CC;
+  --current: #1F7A86;
+  --buoy: #E9A23B;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-head: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+html, body { margin: 0; height: 100%; background: var(--abyss); color: var(--abyss); font-family: var(--font-body); }
+#stage { position: absolute; inset: 0; background: var(--ice); }
+.slide h1 { font: 600 96px/1.1 var(--font-head); margin: 120px; }
+.notes { display: none; }
