@@ -120,14 +120,34 @@ def test_table_exists_false_for_missing_namespace_and_table(spark):
     assert table_exists(spark, SHARED_TABLE) is True
 
 
-def test_check_never_raises():
-    assert check("x", None, 3) is False
-    assert check("x", 3, 3) is True
+# check() only prints feedback and returns None, so a notebook check cell shows
+# just the ✅/❌ line (no stray True/False output). It never raises.
+
+def test_check_correct_prints_tick(capsys):
+    assert check("x", 3, 3) is None
+    assert capsys.readouterr().out == "✅ x: 3\n"
 
 
 def test_check_mismatch_prints_not_yet(capsys):
-    assert check("x", 2, 3) is False
-    assert "❌ Not yet — x: expected 3, got 2" in capsys.readouterr().out
+    assert check("x", 2, 3) is None
+    assert capsys.readouterr().out == "❌ Not yet — x: expected 3, got 2\n"
+
+
+def test_check_no_answer_prints_not_yet(capsys):
+    assert check("x", None, 3) is None
+    assert capsys.readouterr().out == "❌ Not yet — x: no answer yet\n"
+
+
+def test_check_uncomparable_answer_does_not_raise(capsys):
+    class Uncomparable:
+        def __eq__(self, other):
+            raise ValueError("cannot compare")
+
+        def __repr__(self):
+            return "Uncomparable()"
+
+    assert check("x", Uncomparable(), 3) is None
+    assert capsys.readouterr().out == "❌ Not yet — x: expected 3, got Uncomparable()\n"
 
 
 def test_trino_sql_roundtrip():

@@ -194,21 +194,21 @@ def trino_sql(sql: str) -> pd.DataFrame:
         connection.close()
 
 
-def check(label: str, actual, expected) -> bool:
+def check(label: str, actual, expected) -> None:
     """Compare your answer with the expected one and print a friendly result.
 
-    Returns True when they match, False otherwise. It never raises, so a wrong
-    answer does not stop the notebook.
+    Prints a ✅ line when they match, or a "❌ Not yet" line saying what was
+    expected. It only prints (it returns nothing) and it never raises, so a
+    wrong or missing answer does not stop the notebook.
     """
     if actual is None:
         print(f"❌ Not yet — {label}: no answer yet")
-        return False
+        return
     try:
         matches = bool(actual == expected)
     except Exception:  # e.g. comparing arrays; show it as "not yet" rather than failing
         matches = False
     if matches:
         print(f"✅ {label}: {actual}")
-        return True
-    print(f"❌ Not yet — {label}: expected {expected}, got {actual}")
-    return False
+    else:
+        print(f"❌ Not yet — {label}: expected {expected}, got {actual}")
