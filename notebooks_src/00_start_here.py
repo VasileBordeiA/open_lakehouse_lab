@@ -45,6 +45,8 @@ print(f"Ready — Spark {spark.version} is running.")
 # | **Catalog** | The directory of tables: which tables exist, and where each table's current metadata file is | Iceberg REST catalog |
 # | **Compute** | The engines that run your queries and jobs | Spark (from Python) and Trino (SQL) |
 #
+# The catalog in this lab is an **Iceberg REST catalog**. *REST* is a common style of web API: programs talk to the service by sending ordinary HTTP requests, the same kind your browser sends. So you can even open the catalog in a browser.
+#
 # **Object storage** is a service that keeps files (called *objects*) in containers called **buckets**, and is used over HTTP. Amazon S3 is the best-known example, and many other products speak the same "S3 API". This lab runs one on your computer.
 #
 # Because the layers are separate, you can add another engine without copying the data. That is the central idea of this course: *one copy of the data, many engines*.
@@ -52,7 +54,7 @@ print(f"Ready — Spark {spark.version} is running.")
 # %% [markdown]
 # ### How the pieces fit together
 #
-# Each box below is a service (a container) started by Docker Compose. The numbers are the ports where you can open them.
+# Each box below is a service (a container) started by Docker Compose. The numbers are the ports each service uses on your computer. The table after the diagram lists the pages you can open in a browser.
 #
 # ```text
 #                        you, in a web browser
@@ -73,18 +75,18 @@ print(f"Ready — Spark {spark.version} is running.")
 #              │      ┌─────────────────────────┐      │
 # CATALOG      │      │ Iceberg REST catalog    │      │
 #              │      │ :8181                   │      │
-#              │      └─────────────────────────┘      │
-#              │                                       │
-#              └───────────────────┬───────────────────┘
+#              │      └────────────┬────────────┘      │
+#              │                   │                   │
+#              └───────────────────┼───────────────────┘
 #                                  ▼
 #              ┌───────────────────────────────────────┐
-# STORAGE      │ Object storage, S3 API :9000          │
-#              │ bucket "warehouse"                    │
-#              │ Parquet data + Iceberg metadata       │
+# STORAGE      │ Object storage                        │
+#              │ S3 API :9000 · web console :9001      │
+#              │ bucket "warehouse": data + metadata   │
 #              └───────────────────────────────────────┘
 # ```
 #
-# Spark and Trino never talk to each other. To use a table, each engine first asks the catalog *"where is this table?"*. The catalog answers with the location of the table's current metadata file. The engine then reads (or writes) the files directly in object storage. So when Spark writes a table, Trino can query it a second later, because both follow the same pointer to the same files.
+# Spark and Trino never talk to each other. To use a table, each engine first asks the catalog *"where is this table?"*. The catalog answers with the table's current metadata file. The engine then reads (or writes) the data files directly in object storage. The catalog uses storage too: it keeps each table's metadata files there. So when Spark writes a table, Trino can query it a second later, because both follow the same pointer to the same files.
 
 # %% [markdown]
 # ### The services and their web pages
@@ -210,7 +212,7 @@ print(namespaces)
 # %%
 answer = globals().get("namespaces")
 if isinstance(answer, (list, tuple, set)):
-    answer = sorted(answer)  # the order doesn't matter
+    answer = sorted(answer, key=str)  # the order doesn't matter
 check("namespaces", answer, ["open_lakehouse", "workshop_shared"])
 
 # %% [markdown]

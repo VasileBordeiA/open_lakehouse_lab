@@ -6,9 +6,11 @@ kernel, whose working folder is the notebook's own folder (as in JupyterLab).
 from pathlib import Path
 
 import nbformat
+import pytest
 from nbclient import NotebookClient
+from pyspark.sql import Row
 
-from lab_utils import LAB_DB, get_spark, trino_sql
+from lab_utils import EVENT_TABLE, LAB_DB, check, get_spark, trino_sql
 
 LEARNER_DIR = Path("/lab/notebooks")
 SOLUTIONS_DIR = Path("/lab/solutions")
@@ -63,9 +65,38 @@ def test_learner_00_01_execute():
     nb00 = run_notebook(LEARNER_DIR / "00_start_here.ipynb")
     nb01 = run_notebook(LEARNER_DIR / "01_iceberg_with_spark.ipynb")
     assert event_count() == 1200
-    # Unanswered exercises give friendly "not yet" feedback instead of an error.
-    for nb in (nb00, nb01):
-        assert "❌ Not yet" in outputs_text(nb)
+    # Every unanswered exercise reaches its check and gives friendly "not yet"
+    # feedback instead of an error: one exercise in 00, two in 01.
+    assert outputs_text(nb00).count("❌ Not yet") == 1
+    assert outputs_text(nb01).count("❌ Not yet") == 2
+
+    # Run All on 01 again after a later notebook (03) changed the table must still
+    # pass: the create step is skipped and the changed row count is explained.
+    get_spark().sql(f"INSERT INTO iceberg.{EVENT_TABLE} SELECT * FROM iceberg.{EVENT_TABLE} WHERE event_id = 'e0001'")
+    assert event_count() == 1201
+    rerun = outputs_text(run_notebook(LEARNER_DIR / "01_iceberg_with_spark.ipynb"))
+    assert "Already created — skipping" in rerun
+    assert "has changed since it was created" in rerun
+    assert rerun.count("❌ Not yet") == 2
+
+
+def check_cell_source(notebook: Path, label: str) -> str:
+    """Source of the cell that calls check() for this exercise label."""
+    cells = nbformat.read(notebook, as_version=4).cells
+    return next(c.source for c in cells if c.cell_type == "code" and f'check("{label}"' in c.source)
+
+
+@pytest.mark.parametrize("answer", [
+    None,
+    ["workshop_shared", 1],                                          # mixed types
+    [Row(namespace="open_lakehouse"), Row(namespace="workshop_shared")],  # rows, not names
+    "open_lakehouse",
+    42,
+])
+def test_namespaces_check_cell_never_raises(answer, capsys):
+    source = check_cell_source(LEARNER_DIR / "00_start_here.ipynb", "namespaces")
+    exec(source, {"check": check, "namespaces": answer})
+    assert "❌ Not yet — namespaces" in capsys.readouterr().out
 
 
 def test_solutions_00_01_all_correct():
