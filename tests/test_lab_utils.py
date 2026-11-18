@@ -11,6 +11,7 @@ from lab_utils import (
     CORRECTIONS_GLOB,
     SHARED_TABLE,
     LabPrerequisiteError,
+    table_exists,
     check,
     clean_events,
     enrich_events,
@@ -39,6 +40,32 @@ def test_clean_counts(raw):
     clean = clean_events(raw)
     assert clean.count() == 1200
     assert clean.select("event_id").distinct().count() == 1200
+
+
+def test_clean_events_output_shape(raw):
+    clean = clean_events(raw)
+    types = {f.name: f.dataType.simpleString() for f in clean.schema.fields}
+    assert types["event_ts"] == "timestamp_ntz"
+    assert types["event_date"] == "date"
+    assert types["quantity"] == "int"
+    assert types["price"] == "decimal(10,2)"
+    assert types["latency_ms"] == "double"
+    assert types["gross_revenue"] == "decimal(12,2)"
+    for flattened in ("referrer", "campaign", "browser_language"):
+        assert types[flattened] == "string"
+    assert "attributes" not in types
+
+
+def test_gross_revenue_is_purchase_only(raw):
+    clean = clean_events(raw)
+    other = clean.filter(F.col("event_type") != "purchase")
+    assert other.agg(F.sum("gross_revenue")).first()[0] == 0
+    purchases = clean.filter(F.col("event_type") == "purchase")
+    assert purchases.count() > 0
+    assert purchases.filter(
+        F.col("gross_revenue") != F.col("quantity") * F.col("price")
+    ).count() == 0
+    assert purchases.filter(F.col("gross_revenue") <= 0).count() == 0
 
 
 def test_enrich_no_missing_category(enriched):
@@ -84,11 +111,23 @@ def test_require_table_names_notebook(spark):
     with pytest.raises(LabPrerequisiteError) as err:
         require_table(spark, "open_lakehouse.does_not_exist", "01_iceberg_with_spark.ipynb")
     assert "01_iceberg_with_spark.ipynb" in str(err.value)
+    assert "iceberg.open_lakehouse.does_not_exist" in str(err.value)
+
+
+def test_table_exists_false_for_missing_namespace_and_table(spark):
+    assert table_exists(spark, "no_such_namespace.no_such_table") is False
+    assert table_exists(spark, "workshop_shared.no_such_table") is False
+    assert table_exists(spark, SHARED_TABLE) is True
 
 
 def test_check_never_raises():
     assert check("x", None, 3) is False
     assert check("x", 3, 3) is True
+
+
+def test_check_mismatch_prints_not_yet(capsys):
+    assert check("x", 2, 3) is False
+    assert "❌ Not yet — x: expected 3, got 2" in capsys.readouterr().out
 
 
 def test_trino_sql_roundtrip():

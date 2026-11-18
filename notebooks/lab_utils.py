@@ -139,11 +139,9 @@ def _full_name(name: str) -> str:
 
 def table_exists(spark: SparkSession, name: str) -> bool:
     """True if the table exists, for example ``table_exists(spark, EVENT_TABLE)``."""
-    try:
-        return spark.catalog.tableExists(_full_name(name))
-    except Exception:
-        # A missing database raises instead of returning False.
-        return False
+    # A missing table or database gives False. Real problems (for example the
+    # catalog being down) are not hidden: they raise, so you see the true cause.
+    return spark.catalog.tableExists(_full_name(name))
 
 
 def column_exists(spark: SparkSession, table: str, column: str) -> bool:
