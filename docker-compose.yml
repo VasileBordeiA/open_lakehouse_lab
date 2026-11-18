@@ -85,7 +85,7 @@ services:
       - ./notebooks:/lab/notebooks
       - ./solutions:/lab/solutions
       - ./data:/lab/data:ro
-    mem_limit: 4g
+    mem_limit: 6g
     depends_on:
       seed:
         condition: service_completed_successfully
