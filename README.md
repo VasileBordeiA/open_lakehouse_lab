@@ -21,7 +21,7 @@ Along the way you'll see how a lakehouse works inside: storage, catalog and comp
 | **A container tool** | Docker Desktop (recommended) or one of the alternatives below |
 | **Memory** | 8 GB of memory given to Docker is comfortable, 6 GB is the minimum. A 16 GB laptop is fine. |
 | **Disk** | About 10 GB free. The lab's images take about 7 GB once built. |
-| **Internet** | Only for the first start, which downloads about 2.5 GB. After that the lab works offline. |
+| **Internet** | Only for the first start, which downloads about 2.5 GB. After that, `docker compose up -d` (without `--build`) works offline. |
 | **A web browser** | Any recent Chrome, Firefox, Edge or Safari |
 
 ### Install a container tool
@@ -34,7 +34,9 @@ Pick one. If you're not sure, choose **Docker Desktop**: the lab was tested with
 | **Windows 10/11** | [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/) with the WSL 2 backend ([install WSL](https://learn.microsoft.com/en-us/windows/wsl/install)) | [Rancher Desktop](https://docs.rancherdesktop.io/getting-started/installation/) |
 | **Linux** | [Docker Engine](https://docs.docker.com/engine/install/) with the [Compose plugin](https://docs.docker.com/compose/install/linux/), or [Docker Desktop for Linux](https://docs.docker.com/desktop/setup/install/linux/) | [Podman Desktop](https://podman-desktop.io/) with [Compose](https://podman-desktop.io/docs/compose) |
 
-Whichever tool you choose, it must provide the **`docker compose`** command (Docker Compose v2). With Rancher Desktop, choose the *dockerd (moby)* container engine. With Colima, also install the `docker` command and the Compose plugin. Podman can run the lab through Docker Compose, but the lab hasn't been tested with it.
+Docker Desktop is free for personal use, but larger companies need a paid subscription to use it at work. Rancher Desktop, Colima and Podman are free alternatives (see below: Podman is untested).
+
+Whichever tool you choose, it must provide the **`docker compose`** command (Docker Compose v2 or newer). With Rancher Desktop, choose the *dockerd (moby)* container engine. With Colima, also install the `docker` command and the Compose plugin. Podman can run the lab through Docker Compose, but the lab hasn't been tested with it.
 
 Then check that it works. Open a terminal (on Windows: PowerShell or Windows Terminal) and run:
 
@@ -42,7 +44,7 @@ Then check that it works. Open a terminal (on Windows: PowerShell or Windows Ter
 docker compose version
 ```
 
-You should see a version number such as `Docker Compose version v2.x`. If you get "command not found" or "'compose' is not a docker command", the tool or its Compose part isn't installed yet. If you just installed it, open a new terminal and try again.
+You should see a version number such as `Docker Compose version v2.x` or `v5.x`. Any version from v2 up works. If you get "command not found" or "'compose' is not a docker command", the tool or its Compose part isn't installed yet. If you just installed it, open a new terminal and try again.
 
 ### Give Docker enough memory
 
@@ -69,7 +71,7 @@ cd ~/Downloads/open-lakehouse-lab
 docker compose up -d --build
 ```
 
-The first time, this downloads the images and builds the Jupyter image, which takes **5–10 minutes** depending on your internet connection. Later starts take under a minute. `-d` runs the lab in the background, so you get your terminal back, and `--build` builds the Jupyter image if it isn't there yet.
+The first time, this downloads the images and builds the Jupyter image, which takes **5–10 minutes** depending on your internet connection. `-d` runs the lab in the background, so you get your terminal back, and `--build` builds the Jupyter image. For later starts, plain `docker compose up -d` is enough: it takes under a minute and works offline. Add `--build` again only after you update the lab (see [Get updates](#get-updates)).
 
 **4. Check that it's ready.** The services need a minute or two to finish starting. Run:
 
@@ -79,7 +81,7 @@ docker compose ps
 
 You should see five services (`cloudbeaver`, `iceberg-rest`, `jupyter`, `storage`, `trino`), each with the status `Up … (healthy)`. If some still say `(health: starting)`, wait a few seconds and run the command again. (There is also a sixth, one-shot service called `seed`. It prepares the storage and a shared table, then stops. `docker compose ps -a` shows it as `Exited (0)`, which means it succeeded.)
 
-**5. Open JupyterLab** at **http://localhost:8888**. There's no password. In the file browser on the left, double-click the `notebooks` folder, then open **`00_start_here.ipynb`** and follow it.
+**5. Open JupyterLab** at **http://localhost:8888**. There's no password. The file browser on the left opens in the `notebooks` folder. Open **`00_start_here.ipynb`** and follow it.
 
 ## The lab's web pages
 
@@ -123,7 +125,7 @@ Your tables are kept between sessions (see [Stop, resume and reset](#stop-resume
 - **Exercises.** "✍️ Your turn" cells ask you to write a little code. The cell after yours checks it: ✅ means correct, ❌ *Not yet* means try again. A ❌ never stops the notebook.
 - **Stuck?** The `solutions` folder has the same notebooks with every answer filled in, and notebooks 00–04 there already show every output. Reading a solution is always safe. Running one does the same work as your own notebook, on the same tables, so run them in order too.
 - **One notebook at a time.** Each open notebook runs its own Spark engine, which uses about 1 GB of memory. At the end of every notebook, run the `spark.stop()` cell, then use **Kernel → Shut Down Kernel** before you open the next one. To check for leftovers, open the *Running Terminals and Kernels* panel in JupyterLab's left sidebar.
-- **Your work is saved on your computer.** The `notebooks` folder you see in JupyterLab is the `notebooks` folder inside the lab folder. Save with **Ctrl+S** (**Cmd+S** on a Mac).
+- **Your work is saved on your computer.** The `notebooks` folder you see in JupyterLab is the `notebooks` folder inside the lab folder. Save with **Ctrl+S** (**Cmd+S** on a Mac). Only `notebooks/` and `solutions/` are saved to your laptop: a file you create anywhere else in JupyterLab lives only inside the container and is lost when the lab is removed or rebuilt.
 
 ## How the pieces fit
 
@@ -167,7 +169,7 @@ One more service isn't in the picture: `seed` runs at every start, creates the `
 
 ## Stop, resume and reset
 
-Run these in a terminal in the lab folder.
+Run these in a terminal in the lab folder. When you're not using the lab, stop it with `docker compose stop`: that frees memory, and the lab's pages stay closed until you start it again.
 
 | You want to… | Command | What happens to your tables |
 |---|---|---|
@@ -181,6 +183,17 @@ Run these in a terminal in the lab folder.
 What exactly does the full wipe, `docker compose down -v`, delete? The `-v` removes the lab's Docker **volumes**: every file in object storage (your tables and the shared products table), the catalog's list of tables, and CloudBeaver's workspace. On the next `docker compose up -d --build`, the seed step creates the bucket and the products table again, and CloudBeaver sets up the **Lakehouse (Trino)** connection again.
 
 What it doesn't touch: the files in the lab folder, including your notebooks with your answers, the solutions and the raw data. The SQL you typed in CloudBeaver's editor tabs also stays, because your browser keeps it, not Docker. You'll see it again in the same browser.
+
+## Get updates
+
+If you cloned the lab with Git, `git pull` fetches a newer version. Your answers are saved in the notebook files that an update may change, so set your work aside first: copy the `notebooks` folder to somewhere outside the lab folder, or run `git stash`. Then:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+`--build` rebuilds the Jupyter image if the update changed it. If you downloaded a ZIP instead, unzip the new version into a new folder and start the lab from there with the same command. Your old folder keeps your notebooks.
 
 ## Glossary
 
@@ -205,9 +218,9 @@ What it doesn't touch: the files in the lab folder, including your notebooks wit
 
 Docker itself isn't running. Start Docker Desktop (or your chosen tool), wait until it says it's running, then run the command again.
 
-### "Port is already allocated" or "address already in use"
+### "Port is already allocated", "address already in use" or "Ports are not available"
 
-Another program on your computer already uses one of the lab's ports (8080 is a common one). Pick a free port for that service in the `.env` file in the lab folder, then start again. For example, to move Trino to port 8081, change the line `TRINO_PORT=8080` to:
+Another program on your computer already uses one of the lab's ports (8080 is a common one). On Windows, the message can also read "Ports are not available … forbidden by its access permissions" or "Only one usage of each socket address … is normally permitted". The first one means Windows has reserved the port for itself (Hyper-V and WSL reserve ranges of ports), even if no program is using it. Pick a free port for that service in the `.env` file in the lab folder, then start again. For example, to move Trino to port 8081, change the line `TRINO_PORT=8080` to:
 
 ```text
 TRINO_PORT=8081
@@ -251,7 +264,7 @@ The `jupyter` service waits for `seed` to finish successfully. See what `seed` p
 docker compose logs seed
 ```
 
-Most often, storage was still starting or the first build was interrupted. Run `docker compose up -d --build` again. Always start the lab with that command. The `seed` service reuses the Jupyter image (`open-lakehouse-lab/jupyter:local`), which is built on your computer, not downloaded. On a new computer, commands such as `docker compose pull` or starting `seed` on its own fail, because that image hasn't been built yet.
+Most often, storage was still starting or the first build was interrupted. Run `docker compose up -d --build` again. Start the lab with `docker compose up -d` (adding `--build` the first time and after updates), not service by service. The `seed` service reuses the Jupyter image (`open-lakehouse-lab/jupyter:local`), which is built on your computer, not downloaded. On a new computer, commands such as `docker compose pull` or starting `seed` on its own fail, because that image hasn't been built yet.
 
 ### The first build fails while downloading
 
@@ -269,11 +282,13 @@ Nothing special to do. Every image in the lab runs natively on Apple Silicon. Th
 
 ### Linux: "Permission denied" when saving a notebook
 
-Inside the container, Jupyter runs as a user with id 1000. If your own user id is different (check with `id -u`), Jupyter can't write to the lab folder's `notebooks` and `solutions` folders. Give that user ownership of them:
+Inside the container, Jupyter runs as a user with id 1000. If your own user id is different (check with `id -u`), Jupyter can't write to the lab folder's `notebooks` and `solutions` folders. Let every user write to them:
 
 ```bash
-sudo chown -R 1000:1000 notebooks solutions
+chmod -R a+rwX notebooks solutions
 ```
+
+The folders stay yours, so `git pull` and editing on your computer keep working. (Giving them to user 1000 with `chown` would take that write access away from you.)
 
 Alternatively, run the lab from an account whose user id is 1000 (often the first user on a Linux computer).
 
@@ -297,7 +312,7 @@ Learners only need `docker compose up -d --build`. The `Makefile` and `docker-co
 
 ```bash
 make notebooks   # rewrites notebooks/ and solutions/ without outputs
-make test        # checks every notebook (leaves the table at 1,200 rows)
+make test        # checks every notebook (leaves the lab as after 04: 1,207 rows)
 make solutions   # executes solutions/00-04 and saves their outputs (leaves the lab as after 04)
 ```
 
@@ -309,6 +324,12 @@ make test
 ```
 
 **Versions.** Every image tag, Spark and Iceberg version, credential and host port is pinned in `.env`. After changing an image tag, run `bash scripts/check_images.sh`: it checks that every image publishes both `linux/amd64` and `linux/arm64`.
+
+**Python packages.** `docker/jupyter/requirements.txt` lists the packages the lab uses directly. `docker/jupyter/constraints.txt` pins every package installed with them, including indirect ones, so later builds install exactly what was tested. It's a `pip freeze` of the tested image, without PySpark and its `py4j`, which `SPARK_VERSION` pins. To change a package, edit `requirements.txt`, empty `constraints.txt`, run `make up` and `make test`, then regenerate it from the new image:
+
+```bash
+docker run --rm open-lakehouse-lab/jupyter:local pip freeze --exclude pyspark --exclude py4j > docker/jupyter/constraints.txt
+```
 
 **Notes.**
 

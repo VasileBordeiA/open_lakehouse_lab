@@ -201,7 +201,7 @@ assert test.select("label").distinct().count() == 2, "The test set needs session
 #
 # A **pipeline** chains these steps. `pipeline.fit(train)` learns everything from the training sessions only: which number each text value gets, and the weights. The result, `model`, is the trained pipeline, and `model.transform(...)` runs other sessions through exactly the same steps. Learning even the text-to-number step from the training set keeps the test fair: nothing about the test sessions reaches the model.
 #
-# `fit` is an action, so training happens in this cell. It takes a few seconds. You may see two `WARN` lines that mention `BLAS`: Spark looks for an optimised maths library, doesn't find one, and uses its own built-in code instead. They're harmless.
+# `fit` is an action, so training happens in this cell. It takes a few seconds.
 
 # %%
 from pyspark.ml import Pipeline
@@ -332,7 +332,7 @@ for row in conversion:
 import matplotlib.pyplot as plt
 
 fig, axes = plt.subplots(1, 3, figsize=(15, 4.5), layout="constrained")
-fig.suptitle(f"Raw data to ML | {events.count():,} events | AUC {auc:.2f}", fontsize=15)
+fig.suptitle(f"Raw data to ML | {events.count():,} events | AUC {auc:.3f}", fontsize=15)
 
 axes[0].bar([row["region"] for row in revenue], [float(row["revenue"]) for row in revenue], color="#2a78d6")
 axes[0].set(title="Revenue by region", xlabel="Region", ylabel="Revenue (synthetic currency units)")

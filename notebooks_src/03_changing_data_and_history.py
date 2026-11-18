@@ -43,7 +43,7 @@ changes = enrich_events(corrections_raw, spark.table(SHARED_TABLE))
 changes.select("event_id", "event_ts", "event_type", "quantity", "gross_revenue").orderBy("event_id").show(15, truncate=False)
 
 # %% [markdown]
-# Check the changes before you use them. Each `event_id` must appear only once: in the next sections each change is matched to a table row by its `event_id`, and if two changes had the same id, Spark couldn't tell which one should win. (It stops with a `MERGE_CARDINALITY_VIOLATION` error.)
+# Check the changes before you use them. Each `event_id` must appear only once, because in the next sections each change is matched to a table row by its `event_id`. If a duplicated id is already in the table, Spark can't tell which change should win and stops with a `MERGE_CARDINALITY_VIOLATION` error. If it's a new id, both rows are inserted and the table silently gains a duplicate, which is why you check first.
 
 # %%
 n_changes = changes.count()
@@ -62,7 +62,7 @@ print(f"{n_changes} changes, {n_change_ids} different event ids, {n_missing} wit
 #
 # Before changing the table, work out what the change will do: which of the 15 events already exist (and will be corrected), and which are new (and will be added)?
 #
-# Compare against the **initial snapshot**, the table exactly as notebook 01 created it, rather than the table as it is now. That way the answer stays the same even after you've applied the changes, so this notebook can be run again safely. Reading an older snapshot is called *time travel*, and section 6 explains it properly. For now, all you need is the line that does it: `spark.read.format("iceberg").option("snapshot-id", ...)` reads the table as it was in that snapshot.
+# Compare against the **initial snapshot**, the table exactly as notebook 01 created it, rather than the table as it is now. That way the answer stays the same even after you've applied the changes, so this notebook can be run again safely. Reading an older snapshot is called *time travel*, and section 7 explains it properly. For now, all you need is the line that does it: `spark.read.format("iceberg").option("snapshot-id", ...)` reads the table as it was in that snapshot.
 #
 # Two joins sort the changes. An *inner* join keeps the changes whose `event_id` is in the initial table. A *left anti* join (you met it in notebook 01) keeps the changes whose `event_id` is **not** there.
 
@@ -490,7 +490,7 @@ print(f"Dropped {SCRATCH_TABLE} and deleted its files.")
 # %% [markdown]
 # ### Cleaning up old snapshots: `expire_snapshots`
 #
-# Every commit adds a snapshot, and every snapshot keeps its files alive. A production table that changes every few minutes collects thousands of snapshots, plus many old copies of its data that nobody reads. So production teams regularly run Iceberg's **`expire_snapshots`** procedure, for example once a day. It removes the snapshots older than a cut-off (always keeping the current one, plus as many recent ones as you ask for), then deletes the data and metadata files that no remaining snapshot needs. That saves storage, keeps the metadata small and fast to read, and is also how deleted rows finally disappear from storage, which matters for privacy rules.
+# Every commit adds a snapshot, and every snapshot keeps its files alive. A production table that changes every few minutes collects thousands of snapshots, plus many old copies of its data that nobody reads. So production teams regularly run Iceberg's **`expire_snapshots`** procedure, for example once a day. It removes the snapshots older than a cut-off (always keeping the current one, plus as many recent ones as you ask for), then deletes the data files, manifests and manifest lists that no remaining snapshot needs. That saves storage, keeps the metadata small and fast to read, and is also how deleted rows finally disappear from storage, which matters for privacy rules.
 #
 # ```sql
 # -- Spark: remove snapshots older than the given time, but always keep the last 5

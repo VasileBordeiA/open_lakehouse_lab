@@ -52,6 +52,7 @@ for line in conf_file.read_text().splitlines():
 # - `.type rest` and `.uri http://iceberg-rest:8181`: Spark talks to the catalog through its REST web API (plain HTTP requests, as you saw in notebook 00), at this address. (`iceberg-rest` is the service's name on the lab's private Docker network. From your browser, the same service is at `localhost:8181`.)
 # - `.warehouse s3://warehouse/`: the warehouse Spark asks the catalog to use. The catalog decides where each table's files go. In this lab they all live in the bucket `warehouse`, one folder per namespace (for example `s3://warehouse/open_lakehouse/`).
 # - `.io-impl`, `.s3.endpoint` and `.s3.path-style-access`: read and write table files through the S3 API of the storage service, at `http://storage:9000`.
+# - `.cache-enabled false`: Spark asks the catalog for the latest state of a table every time, instead of reusing an answer it remembered. So changes made by Trino or by another notebook show up immediately.
 # - `spark.sql.defaultCatalog iceberg`: use this catalog when a table name doesn't say which catalog it's in. That's why you can write `workshop_shared.products` instead of `iceberg.workshop_shared.products`.
 # - `spark.sql.extensions`: adds Iceberg's extra SQL commands, such as `MERGE INTO`, which you'll use in notebook 03.
 #
@@ -311,7 +312,7 @@ else:
 # %%
 trino_events = int(trino_sql("SELECT COUNT(*) AS events FROM iceberg.open_lakehouse.events_enriched")["events"][0])
 print(f"Trino counts {trino_events:,} events.")
-if created_now:
+if globals().get("created_now", False):
     assert trino_events == 1200, f"Expected 1,200 rows, got {trino_events:,}"
 
 # %% [markdown]
@@ -328,7 +329,7 @@ print(f"Spark counts {n_events:,} events in {EVENT_TABLE}.")
 assert n_events == trino_events, (
     f"Spark and Trino should see the same table, but Spark counts {n_events:,} and Trino {trino_events:,}"
 )
-if created_now:
+if globals().get("created_now", False):
     assert n_events == 1200, f"Expected 1,200 rows, got {n_events:,}"
 elif n_events != 1200:
     print(
