@@ -2,11 +2,18 @@
 
 Runs inside the jupyter container (`make test-stack`).
 """
+import urllib.error
+import urllib.request
+
 import boto3
 import pytest
 import trino
 
 S3_ENDPOINT = "http://storage:9000"
+# This container's own Jupyter server. Its Host check reads only the Host header, not where
+# the request comes from, so localhost with an explicit header exercises the same check as
+# a browser on the host (which sends Host: localhost:<port>).
+JUPYTER_KERNELS_URL = "http://localhost:8888/api/kernels"
 
 
 def trino_rows(sql):
@@ -48,3 +55,21 @@ def test_spark_write_trino_read(spark, lab_test_table):
     trino_rows(f"INSERT INTO {lab_test_table} VALUES (4, 'd')")
     spark.sql(f"REFRESH TABLE {lab_test_table}")
     assert spark.table(lab_test_table).count() == 4
+
+
+def jupyter_status(host_header):
+    request = urllib.request.Request(JUPYTER_KERNELS_URL, headers={"Host": host_header})
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+def test_jupyter_rejects_foreign_host_header():
+    # DNS rebinding: a web page whose domain now resolves to 127.0.0.1 sends its own
+    # domain as Host. The token-less server must refuse it, and still serve localhost.
+    assert jupyter_status("evil.example") == 403
+    assert jupyter_status("evil.example:8888") == 403
+    assert jupyter_status("localhost:8888") == 200
+    assert jupyter_status("127.0.0.1:8888") == 200
