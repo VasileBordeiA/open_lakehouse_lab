@@ -1,0 +1,95 @@
+"""Tests for lab_utils: the shared helpers validated against the committed dataset.
+
+Runs inside the jupyter container (`make test`).
+"""
+import pytest
+from pyspark.sql import functions as F
+
+from lab_utils import (
+    EVENT_SCHEMA,
+    EVENTS_GLOB,
+    CORRECTIONS_GLOB,
+    SHARED_TABLE,
+    LabPrerequisiteError,
+    check,
+    clean_events,
+    enrich_events,
+    require_table,
+    trino_sql,
+)
+
+
+@pytest.fixture(scope="module")
+def raw(spark):
+    return spark.read.schema(EVENT_SCHEMA).json(EVENTS_GLOB)
+
+
+@pytest.fixture(scope="module")
+def products(spark):
+    return spark.table(SHARED_TABLE)
+
+
+@pytest.fixture(scope="module")
+def enriched(raw, products):
+    return enrich_events(raw, products)
+
+
+def test_clean_counts(raw):
+    assert raw.count() == 1212
+    clean = clean_events(raw)
+    assert clean.count() == 1200
+    assert clean.select("event_id").distinct().count() == 1200
+
+
+def test_enrich_no_missing_category(enriched):
+    assert enriched.count() == 1200
+    assert enriched.filter(F.col("category").isNull()).count() == 0
+
+
+def test_corrections_split(spark, products, enriched):
+    corrections = enrich_events(spark.read.schema(EVENT_SCHEMA).json(CORRECTIONS_GLOB), products)
+    assert corrections.count() == 15
+    clean_ids = enriched.select("event_id")
+    assert corrections.join(clean_ids, "event_id", "left_semi").count() == 8
+    assert corrections.join(clean_ids, "event_id", "left_anti").count() == 7
+
+
+def test_ml_split_has_both_labels(enriched):
+    browsing = enriched.filter(F.col("event_type").isin("page_view", "search", "add_to_cart"))
+    features = browsing.groupBy("session_id").agg(
+        F.count("*").alias("number_of_events"),
+        F.sum(F.when(F.col("event_type") == "page_view", 1).otherwise(0)).alias("page_views"),
+        F.sum(F.when(F.col("event_type") == "search", 1).otherwise(0)).alias("searches"),
+        F.sum(F.when(F.col("event_type") == "add_to_cart", 1).otherwise(0)).alias("adds_to_cart"),
+        F.avg("latency_ms").alias("avg_latency_ms"),
+        F.first("region").alias("region"),
+        F.first("device").alias("device"),
+        F.first("channel").alias("channel"),
+    )
+    labels = enriched.groupBy("session_id").agg(
+        F.max(F.when(F.col("event_type") == "purchase", 1.0).otherwise(0.0)).alias("label")
+    )
+    training_data = features.join(labels, "session_id")
+    assert training_data.count() == 300
+
+    fold = F.pmod(F.xxhash64("session_id"), F.lit(5))
+    test_part = training_data.filter(fold == 0)
+    train_part = training_data.filter(fold != 0)
+    for name, part in [("test", test_part), ("train", train_part)]:
+        found = {row["label"] for row in part.select("label").distinct().collect()}
+        assert found == {0.0, 1.0}, f"{name} split only has labels {found}"
+
+
+def test_require_table_names_notebook(spark):
+    with pytest.raises(LabPrerequisiteError) as err:
+        require_table(spark, "open_lakehouse.does_not_exist", "01_iceberg_with_spark.ipynb")
+    assert "01_iceberg_with_spark.ipynb" in str(err.value)
+
+
+def test_check_never_raises():
+    assert check("x", None, 3) is False
+    assert check("x", 3, 3) is True
+
+
+def test_trino_sql_roundtrip():
+    assert trino_sql("SELECT 1 AS one")["one"][0] == 1
