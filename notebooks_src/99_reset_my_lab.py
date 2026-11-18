@@ -76,7 +76,7 @@ print(f"Your tables are gone, and {SHARED_TABLE} still has {n_products} products
 #
 # Open `00_start_here.ipynb` and work through the notebooks in order. Notebook 00 creates the `open_lakehouse` namespace again, and notebook 01 rebuilds the table from the raw files in `data/`, which the course never changes. So you get exactly the same numbers as the first time: 1,200 rows, then 1,207 after notebook 03.
 #
-# If CloudBeaver is open in your browser, its navigator may still show `open_lakehouse`: it remembers what it loaded earlier. Right-click the connection **Lakehouse (Trino)** and choose **Refresh** to load the current list of schemas.
+# If CloudBeaver is open in your browser, its navigator may still show `open_lakehouse`: it remembers what it loaded earlier. In the navigator on the left, right-click the connection **Lakehouse (Trino)** and choose **Refresh** to load the current list of schemas.
 #
 # ### The full wipe: `docker compose down -v`
 #
@@ -87,9 +87,9 @@ print(f"Your tables are gone, and {SHARED_TABLE} still has {n_products} products
 # docker compose up -d --build
 # ```
 #
-# `docker compose down` stops and removes the lab's containers. The `-v` flag also deletes the lab's **volumes**: the storage space Docker keeps for the services, so that their data survives a restart. That includes the object storage, with every file of every table (the shared products table too), and the catalog's list of tables. `docker compose up -d --build` then starts a fresh lab, and its seed step creates the bucket and the products table again, exactly as on the first start.
+# `docker compose down` stops and removes the lab's containers. The `-v` flag also deletes the lab's **volumes**: the storage space Docker keeps for the services, so that their data survives a restart. That includes the object storage, with every file of every table (the shared products table too), the catalog's list of tables, and CloudBeaver's workspace, where it keeps its settings and the **Lakehouse (Trino)** connection. `docker compose up -d --build` then starts a fresh lab: its seed step creates the bucket and the products table again, and CloudBeaver sets up the **Lakehouse (Trino)** connection again, exactly as on the first start.
 #
-# Even the full wipe leaves the files in the lab folder alone: the notebooks (with your answers), the solutions and the raw data stay on your computer.
+# Even the full wipe leaves the files in the lab folder alone: the notebooks (with your answers), the solutions and the raw data stay on your computer. The SQL in your CloudBeaver editor tabs stays too, because your browser keeps it, not Docker.
 
 # %% [markdown]
 # ## Finish

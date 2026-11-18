@@ -153,9 +153,9 @@ print(f"Trino: iceberg.{SHARED_TABLE} has {trino_products} products. Same table,
 # In CloudBeaver:
 #
 # 1. Open **http://localhost:8978** in a new browser tab.
-# 2. In the navigator on the left, select the connection **Lakehouse (Trino)**.
-# 3. Open a SQL editor with the **SQL** button in the top toolbar.
-# 4. Paste the two statements below. Put the cursor on the first statement and run it with the ▶ (*Execute SQL statement*) button on the editor's left side, or press **Ctrl+Enter**. Then do the same for the second one.
+# 2. In the navigator on the left, click the connection **Lakehouse (Trino)** to select it.
+# 3. Open a SQL editor for this connection with the **SQL** button in the top toolbar.
+# 4. Paste the two statements below. Click anywhere in the first statement, then press **Ctrl+Enter** (**Cmd+Enter** on a Mac) or click the ▶ (*Execute SQL Statement*) button on the editor's left side. Only the statement under the cursor runs, and its result appears under the editor. Then do the same for the second one.
 #
 # ```sql
 # CREATE SCHEMA IF NOT EXISTS iceberg.open_lakehouse;
