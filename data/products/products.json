@@ -1,0 +1,12 @@
+{"product_id": "p01", "product_name": "Wireless Headphones", "category": "electronics", "product_family": "audio"}
+{"product_id": "p02", "product_name": "Bluetooth Speaker", "category": "electronics", "product_family": "audio"}
+{"product_id": "p03", "product_name": "Mechanical Keyboard", "category": "electronics", "product_family": "accessories"}
+{"product_id": "p04", "product_name": "Espresso Maker", "category": "home", "product_family": "kitchen"}
+{"product_id": "p05", "product_name": "Chef Knife Set", "category": "home", "product_family": "kitchen"}
+{"product_id": "p06", "product_name": "Desk Lamp", "category": "home", "product_family": "lighting"}
+{"product_id": "p07", "product_name": "Trail Backpack", "category": "outdoor", "product_family": "hiking"}
+{"product_id": "p08", "product_name": "Two-Person Tent", "category": "outdoor", "product_family": "camping"}
+{"product_id": "p09", "product_name": "Camping Stove", "category": "outdoor", "product_family": "camping"}
+{"product_id": "p10", "product_name": "Data Engineering Handbook", "category": "books", "product_family": "technical"}
+{"product_id": "p11", "product_name": "SQL Cookbook", "category": "books", "product_family": "technical"}
+{"product_id": "p12", "product_name": "Mystery Novel", "category": "books", "product_family": "fiction"}
