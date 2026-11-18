@@ -1,7 +1,7 @@
 # Maintainer shortcuts. Learners only need `docker compose up -d --build`.
 COMPOSE := docker compose -f docker-compose.yml -f docker-compose.dev.yml
 
-.PHONY: up down reset check-ports test-stack test shell notebooks
+.PHONY: up down reset check-ports test-stack test shell notebooks solutions
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -33,3 +33,9 @@ shell:
 # Rebuild learner (notebooks/) and solution (solutions/) notebooks from notebooks_src/.
 notebooks:
 	$(COMPOSE) exec -T jupyter python /lab/scripts/build_notebooks.py
+
+# Reset the lab with 99, then execute solutions/00-04 in order and save their outputs
+# (the lab ends as a learner leaves it after 04). Run `make notebooks` first if the
+# sources changed: it rewrites solutions/ without outputs.
+solutions:
+	$(COMPOSE) exec -T jupyter python /lab/scripts/run_solutions.py
