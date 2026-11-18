@@ -23,7 +23,7 @@ RUN maven=https://repo1.maven.org/maven2/org/apache/iceberg \
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
-COPY spark-defaults.conf ${SPARK_HOME}/conf/spark-defaults.conf
+COPY spark-defaults.conf log4j2.properties ${SPARK_HOME}/conf/
 
 RUN useradd --create-home --uid 1000 --shell /bin/bash lab \
     && mkdir -p /lab/notebooks /lab/solutions /lab/data \
