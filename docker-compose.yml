@@ -115,6 +115,39 @@ services:
       start_period: 20s
       retries: 30
 
+  # CloudBeaver: a SQL editor in the browser, with the Trino connection already set up.
+  cloudbeaver:
+    image: ${CLOUDBEAVER_IMAGE}
+    environment:
+      # Setting the server name and an admin account skips CloudBeaver's first-run setup wizard.
+      CB_SERVER_NAME: Open Lakehouse Lab
+      CB_SERVER_URL: http://localhost:${CLOUDBEAVER_PORT}
+      CB_ADMIN_NAME: ${CB_ADMIN_NAME}
+      CB_ADMIN_PASSWORD: ${CB_ADMIN_PASSWORD}
+      # No login: visitors work as the anonymous user, who may use the pre-set connections.
+      CLOUDBEAVER_APP_ANONYMOUS_ACCESS_ENABLED: "true"
+      CLOUDBEAVER_APP_GRANT_CONNECTIONS_ACCESS_TO_ANONYMOUS_TEAM: "true"
+      JAVA_OPTS: -XX:MaxRAMPercentage=50  # heap up to half of mem_limit
+    ports:
+      - "127.0.0.1:${CLOUDBEAVER_PORT}:8978"
+    volumes:
+      # Copied into the workspace on its first start only. The workspace volume then keeps
+      # the connection and CloudBeaver's settings across restarts.
+      - ./docker/cloudbeaver/data-sources.json:/opt/cloudbeaver/conf/initial-data-sources.conf:ro
+      - cloudbeaver-workspace:/opt/cloudbeaver/workspace
+    mem_limit: 1g
+    depends_on:
+      trino:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl, so bash asks the /status page directly.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8978 && printf 'GET /status HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"health\":\"ok\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 30
+
 volumes:
   storage-data:
   catalog-data:
+  cloudbeaver-workspace:

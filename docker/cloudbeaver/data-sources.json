@@ -1,0 +1,21 @@
+{
+  "folders": {},
+  "connections": {
+    "lakehouse-trino": {
+      "provider": "generic",
+      "driver": "trino_jdbc",
+      "name": "Lakehouse (Trino)",
+      "save-password": true,
+      "configuration": {
+        "host": "trino",
+        "port": "8080",
+        "database": "iceberg",
+        "url": "jdbc:trino://trino:8080/iceberg",
+        "configurationType": "MANUAL",
+        "type": "dev",
+        "auth-model": "native",
+        "user": "lab"
+      }
+    }
+  }
+}
