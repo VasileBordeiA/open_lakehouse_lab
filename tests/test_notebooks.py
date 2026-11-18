@@ -188,6 +188,15 @@ def test_solutions_02_03_all_correct():
     assert not table_exists(get_spark(), SCRATCH_TABLE)
 
 
+def test_notebook_03_tolerates_extra_snapshots(lab_after_03):
+    # A learner's own change (for example in CloudBeaver) adds a snapshot; Run All must still pass.
+    snapshots_before = snapshot_count()
+    get_spark().sql(f"UPDATE iceberg.{EVENT_TABLE} SET promo_code = promo_code WHERE event_id = 'no-such-event'")
+    assert snapshot_count() == snapshots_before + 1
+    text = outputs_text(run_notebook(LEARNER_DIR / "03_changing_data_and_history.ipynb"))
+    assert f"{snapshots_before + 1} snapshots" in text
+    assert event_count() == 1207
+
 def test_learner_02_03_execute():
     reset_lab()
     outputs = {name: outputs_text(run_notebook(LEARNER_DIR / name)) for name in NOTEBOOKS_00_03}

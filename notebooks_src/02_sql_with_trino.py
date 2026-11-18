@@ -243,7 +243,7 @@ assert len(by_category) == n_categories == 4, f"Expected one row for each of the
 # Trino answers these from Iceberg's metadata files (the metadata file, manifest lists and manifests), without opening a single Parquet data file.
 
 # %% [markdown]
-# **Or run it from here.** The snapshots: before notebook 03 there is one, the `append` that created the table with 1,200 rows. After notebook 03 there are three.
+# **Or run it from here.** The snapshots: before notebook 03 there is one, the `append` that created the table with 1,200 rows. After notebook 03 there are three (more if you've changed the table yourself).
 
 # %%
 snapshots = trino_sql("""
@@ -265,7 +265,7 @@ partitions = trino_sql("""
 partitions
 
 # %% [markdown]
-# The data files of the current snapshot: before notebook 03 there are seven, one per day.
+# The data files of the current snapshot: before notebook 03 you'll typically see seven, one per day.
 
 # %%
 files = trino_sql("""

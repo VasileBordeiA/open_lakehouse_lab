@@ -173,9 +173,10 @@ updated.select(
 #
 # > 🔍 **Look under the hood** — Open the storage console at **http://localhost:9001/rustfs/console/** (account `lab-admin`, key `lab-password-123`), go to `warehouse` → `open_lakehouse/` → `events_enriched/`, and click **Refresh**.
 # >
-# > - `metadata/` gained a new metadata file (`00001-….metadata.json`), a new manifest list (`snap-<new snapshot id>-….avro`) and two new manifests (`…-m0.avro` and `…-m1.avro`). Then the catalog's pointer moved to the new metadata file.
-# > - In `data/`, every `event_date=` folder now holds a second Parquet file. In the four days with a correction (2026-10-01, 10-03, 10-04 and 10-06), the new file is a rewritten copy of the old one, with the corrected rows in it (plus any late event from that day). That's copy-on-write. The other three days (10-02, 10-05 and 10-07) only received a late event, so their new file holds just that one row, and their old file is still in use.
-# > - Nothing was deleted. The four replaced files are no longer part of the current snapshot, but the initial snapshot still needs them. That's what made the before-and-after comparison above possible.
+# > - `metadata/` gained a new metadata file (`00001-….metadata.json`), a new manifest list (`snap-<new snapshot id>-….avro`) and new manifests (`….avro`). Then the catalog's pointer moved to the new metadata file.
+# > - In `data/`, copy-on-write rewrote only the files that contained a corrected event, and wrote the late events into new files in their own day's folder. A file with nothing to change is left untouched. This time every day received a correction or a late event, so every `event_date=` folder gained a new Parquet file.
+# > - In our test runs, the four days with a correction (2026-10-01, 10-03, 10-04 and 10-06) each got a rewritten copy of their file, with the corrected rows in it (plus any late event from that day). The other three days (10-02, 10-05 and 10-07) only received a late event: they got a small new file holding just that row, and kept their old file in use. Spark decides how rows are split into files, so your file names and counts may differ slightly. That's normal.
+# > - Nothing was deleted. The replaced files are no longer part of the current snapshot, but the initial snapshot still needs them. That's what made the before-and-after comparison above possible.
 
 # %% [markdown]
 # ## 4. Add columns (schema evolution)
@@ -307,7 +308,7 @@ evolved.filter(F.col("promo_code").isNotNull()).select(
 # %% [markdown]
 # > ✅ **Checkpoint** — Still **1,207** rows. **7** of them have a promo code and an experiment, and **1,200** have no experiment. Old and new rows live side by side under the new schema, in the same table.
 #
-# > 🔍 **Look under the hood** — Refresh the storage console. `metadata/` gained a metadata file (`00003-….metadata.json`), a manifest list and two manifests. In `data/`, six `event_date=` folders gained a new Parquet file: every day except 2026-10-04, the only day without a late event. Spark rewrote only the files that contain a late event and left the others alone. Copy-on-write has a cost, though: to change 7 rows, it rewrote 6 whole files (670 rows). That's fine for occasional changes. For frequent small changes, merge-on-read (from notebook 01) writes far less.
+# > 🔍 **Look under the hood** — Refresh the storage console. `metadata/` gained a new metadata file (`00003-….metadata.json`), a new manifest list and new manifests. In `data/`, Spark rewrote only the files that contain a late event and left the others alone. So `event_date=2026-10-04`, the only day without a late event, gained no new file. In our test runs, the other six days each gained one new Parquet file (your numbers may differ slightly). Copy-on-write has a cost, though: to change 7 rows it rewrites whole files, which in our runs meant 6 files holding 670 rows. That's fine for occasional changes. For frequent small changes, merge-on-read (from notebook 01) writes far less.
 # >
 # > If you kept the CloudBeaver tab from notebook 02, run its revenue by category query again and compare: the corrected and late purchases raised the totals.
 
@@ -327,11 +328,13 @@ spark.sql(f"""
 """).show(truncate=False)
 
 # %% [markdown]
-# Reading the history from top to bottom:
+# Reading the history from top to bottom (the file counts in brackets are from our test runs, and yours may differ slightly):
 #
-# 1. `append`: notebook 01 created the table, adding 7 files and 1,200 rows. Nothing was removed, so `removed_files` is empty (`NULL`).
-# 2. `overwrite`: the MERGE added 7 files and removed 4 from the table, leaving 1,207 rows.
-# 3. `overwrite`: the UPDATE replaced 6 files with 6 rewritten ones. Still 1,207 rows.
+# 1. `append`: notebook 01 created the table with 1,200 rows (7 files, one per day). Nothing was removed, so `removed_files` is empty (`NULL`).
+# 2. `overwrite`: the MERGE added new files and removed the ones it replaced (7 added, 4 removed), leaving 1,207 rows.
+# 3. `overwrite`: the UPDATE replaced the files holding late events with rewritten copies (6 for 6). Still 1,207 rows.
+#
+# If you've changed the table yourself, for example in CloudBeaver, you'll see extra snapshots after these. That's fine.
 #
 # The operation names describe what happened to the *files*, not the SQL you typed. Iceberg says `append` when a commit only adds files, and `overwrite` when it replaces some. That's why both the MERGE and the UPDATE show up as `overwrite`. "Removed" means removed from the snapshot: the files are still in storage, because older snapshots use them.
 #
@@ -339,18 +342,21 @@ spark.sql(f"""
 
 # %%
 history = spark.sql(f"""
-    SELECT operation, summary['total-records'] AS total_records
+    SELECT snapshot_id, operation, summary['total-records'] AS total_records
     FROM {EVENT_TABLE}.snapshots
     ORDER BY committed_at, snapshot_id
 """).collect()
 operations = [snapshot["operation"] for snapshot in history]
-assert operations == ["append", "overwrite", "overwrite"], f"Expected append, overwrite, overwrite, got {operations}"
-assert int(history[0]["total_records"]) == 1200, f"Expected the first snapshot to hold 1,200 rows, got {history[0]['total_records']}"
-assert int(history[-1]["total_records"]) == 1207, f"Expected the latest snapshot to hold 1,207 rows, got {history[-1]['total_records']}"
 print(f"{len(history)} snapshots: {', '.join(operations)}.")
 
+oldest = history[0]
+assert oldest["snapshot_id"] == initial_snapshot, f"Expected the oldest snapshot to be {initial_snapshot}, got {oldest['snapshot_id']}"
+assert oldest["operation"] == "append", f"Expected the oldest snapshot to be an append, got {oldest['operation']}"
+assert int(oldest["total_records"]) == 1200, f"Expected the oldest snapshot to hold 1,200 rows, got {oldest['total_records']}"
+assert len(history) >= 3, f"Expected at least 3 snapshots (create, MERGE, UPDATE), got {len(history)}"
+
 # %% [markdown]
-# > ✅ **Checkpoint** — **3** snapshots: an `append` of **1,200** rows, then two `overwrite`s (the MERGE and the UPDATE), the latest with **1,207** rows. No `events_v2` or `events_final` copies: the history lives inside the one table.
+# > ✅ **Checkpoint** — At least **3** snapshots. The oldest is your `initial_snapshot`, an `append` of **1,200** rows, followed by the MERGE and the UPDATE (both `overwrite`). No `events_v2` or `events_final` copies: the history lives inside the one table.
 
 # %% [markdown]
 # ## 7. Time travel
