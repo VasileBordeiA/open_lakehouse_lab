@@ -1,2 +1,1140 @@
-/* Stub engine: Task 2 replaces this file. */
-window.Deck = window.Deck || {};
+/*
+ * Lakehouse kickoff deck engine. Plain browser JavaScript, no build step, works from file://.
+ *
+ * HOW TO WRITE A SLIDE
+ * --------------------
+ * 1. Markup, in src/index.html, as a direct child of <main id="stage">, in deck order:
+ *
+ *      <section class="slide" data-id="snapshots" data-title="Snapshots" data-layout="waterline">
+ *        ...slide content, laid out on a 1920x1080 stage...
+ *        <aside class="notes">Speaker notes, 3 to 8 sentences. Use <p> for paragraphs.</aside>
+ *      </section>
+ *
+ *    data-layout is one of title | content | divider | waterline. A divider slide may contain
+ *    elements with class "waterline": the engine adds .is-rising to them when the slide is entered,
+ *    which plays the CSS waterline-rise animation (see deck.css). Style slides with .slide-based
+ *    selectors, never #stage, so overview and presenter thumbnails (clones) look the same.
+ *
+ * 2. A slide with no module is static (0 steps). For an animated slide, add src/slides/NN-id.js,
+ *    load it with a script tag after engine.js in index.html, and register it:
+ *
+ *      Deck.register('snapshots', {
+ *        steps: ['catalog', 'metadata', 'commit'],     // one label per key press, in order
+ *        build: function (el, gsap) {                   // el = the <section>; query inside it only
+ *          var tl = gsap.timeline({ paused: true });
+ *          tl.from(el.querySelector('.catalog'), { autoAlpha: 0, y: 30, duration: 0.5, ease: 'power2.out' })
+ *            .addLabel('catalog')                       // label = END state of step 1
+ *            .from(el.querySelectorAll('.file'), { autoAlpha: 0, stagger: 0.08, duration: 0.4 })
+ *            .addLabel('metadata')                      // END state of step 2
+ *            .to(el.querySelector('.pointer'), { x: 240, duration: 0.6, ease: 'power1.inOut' })
+ *            .addLabel('commit');                       // END state of step 3 = end of the timeline
+ *          return tl;                                   // must be paused (the engine pauses it anyway)
+ *        },
+ *        loop: function (el) {                          // optional ambient loop (title slide only)
+ *          var t = gsap.to(el.querySelector('.shine'), { opacity: 0.4, repeat: -1, yoyo: true, duration: 1.6 });
+ *          return { stop: function () { t.kill(); gsap.set(el.querySelector('.shine'), { clearProps: 'opacity' }); } };
+ *        }
+ *      });
+ *
+ *    Rules the engine relies on:
+ *    - Step 0 is the timeline at time 0 (the slide as it first appears). Step k (1..n) is the label
+ *      steps[k-1]; the last step is the end of the timeline, so put the last label at the very end.
+ *    - Moving forward one step plays the timeline to the next label (tl.tweenTo). Going back, jumps,
+ *      reload, overview, print and thumbnails seek instantly, with callbacks suppressed. So the
+ *      state at every label must be fully described by tweens: do not rely on onComplete/call().
+ *    - build() runs once, at load, for every slide (hidden slides are laid out, so measuring works).
+ *      Slides that are not current rest at their final state.
+ *    - Use power2.out for entrances and power1.inOut for moves, 0.3 to 0.7 s per tween.
+ *    - Reduced motion: the engine seeks instead of playing, so steps still reveal, without movement.
+ *    - loop() starts when the slide becomes current and is stopped on the first key press or
+ *      navigation. It never runs in the presenter window, under reduced motion or when printing.
+ *    - Check a slide with Deck.go(i, 'end'); Deck.audit(i) -> [] means nothing leaves the stage and
+ *      no text overflows its box. Mark intentional bleed with data-audit="ignore".
+ *
+ * PUBLIC API (window.Deck)
+ * ------------------------
+ *   register(id, { steps, build, loop? })   see above; call before or after load
+ *   count()            number of slides
+ *   index()            current slide, 0-based
+ *   step()             current step of the current slide, 0..stepsOf(index())
+ *   stepsOf(i)         number of steps of slide i (0 for static slides)
+ *   go(i, step?)       jump to slide i (clamped) at step (number, or 'end' = default = final state)
+ *   next() / prev()    one step (or slide) forward / back; forward animates, back is instant
+ *   notes(i)           plain-text speaker notes of slide i (paragraphs joined by a blank line)
+ *   title(i)           data-title of slide i
+ *   audit(i?)          [{slide, id, overflow: [string]}] for slides (all, or slide i) that, at their
+ *                      final state, have elements leaving the 1920x1080 stage or text overflowing
+ *                      its box; slide is 0-based; an empty array means clean
+ *   on('change', fn)   fn({index, step, steps, count, from, fromStep, source}) after every change;
+ *                      source is 'local' | 'hash' | 'remote' | 'sync'; returns an unsubscribe function
+ *   _forceReducedMotion(true | false | null)   test hook; null follows prefers-reduced-motion
+ *
+ * Keys: Right arrow / Space / Page Down next; Left arrow / Page Up previous; Home / End; digits then
+ * Enter jump; O overview; ? help; F full screen; S presenter window; R resets the presenter timer;
+ * Esc closes overlays. Touch: swipe left or right.
+ *
+ * Presenter window: S opens this same file with #presenter. Both windows keep each other in sync with
+ * messages {type:'deck', action:'state'|'go'|'next'|'prev'|'hello', index, step, sender, seq} sent
+ * with postMessage(msg, '*') (opener / opened window) and BroadcastChannel('lakehouse-deck').
+ * 'hello' asks the other window for its state; sender + seq drop echoes and duplicates.
+ */
+(function () {
+  'use strict';
+
+  var STAGE_W = 1920;
+  var STAGE_H = 1080;
+  var CROSSFADE_MS = 250; // keep in sync with --deck-crossfade in deck.css
+  var CHANNEL_NAME = 'lakehouse-deck';
+  var PRESENTER_HASH = '#presenter';
+  var PRESENTER_WINDOW = 'lakehouse-presenter';
+  var EPS = 1e-6;
+
+  var root = document.documentElement;
+  var modules = {};       // id -> module (from Deck.register)
+  var slides = [];        // [{ el, id, title, mod, tl, steps }]
+  var cur = 0;            // current slide index
+  var curStep = 0;        // current step of the current slide
+  var running = null;     // { i, time, tween }: the forward-step tween in flight
+  var listeners = { change: [] };
+  var initialized = false;
+  var stage = null;
+  var viewport = null;
+  var forcedReduced = null;
+  var mqReduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var presenterMode = location.hash === PRESENTER_HASH;
+  var navSource = 'local';
+  var loopHandle = null;
+  var leaveTimers = {};
+  var printing = false;
+  var animateSlideChanges = false; // false until the first paint, so load and reload never fade
+
+  /* ------------------------------------------------------------------ helpers */
+
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+  function norm(text) { return String(text || '').replace(/\s+/g, ' ').trim(); }
+
+  function make(tag, attrs, children) {
+    var el = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === 'text') el.textContent = attrs[k];
+        else if (k === 'className') el.className = attrs[k];
+        else el.setAttribute(k, attrs[k]);
+      });
+    }
+    (children || []).forEach(function (c) { if (c) el.appendChild(c); });
+    return el;
+  }
+
+  function onMedia(mq, fn) {
+    if (!mq) return;
+    if (mq.addEventListener) mq.addEventListener('change', fn);
+    else if (mq.addListener) mq.addListener(fn);
+  }
+
+  function reduced() {
+    return forcedReduced !== null ? forcedReduced : !!(mqReduced && mqReduced.matches);
+  }
+
+  function applyReducedClass() {
+    root.classList.toggle('deck-reduced-motion', reduced());
+    if (reduced()) { settle(); stopLoop(); }
+  }
+
+  /* ------------------------------------------------------------------ steps */
+
+  // Timeline time of step k on slide s: 0 for step 0, label steps[k-1], the end for the last step.
+  function stepTime(s, k) {
+    if (!s.tl) return 0;
+    var n = s.steps.length;
+    if (k >= n) return s.tl.duration();
+    if (k <= 0) return 0;
+    return s.tl.labels[s.steps[k - 1]];
+  }
+
+  function seekStep(i, k) {
+    var s = slides[i];
+    if (s && s.tl) s.tl.seek(stepTime(s, k), true);
+  }
+
+  function seekFinal(i) {
+    var s = slides[i];
+    if (s && s.tl) s.tl.seek(s.tl.duration(), true);
+  }
+
+  // Finish a forward-step tween instantly. Every entry point calls this first, so rapid input
+  // always starts from a label and never leaves a half-built state behind.
+  function settle() {
+    if (!running) return;
+    var r = running;
+    running = null;
+    r.tween.kill();
+    slides[r.i].tl.seek(r.time, true);
+  }
+
+  function playStep(i, k) {
+    var s = slides[i];
+    if (!s.tl) return;
+    var target = stepTime(s, k);
+    if (reduced()) { s.tl.seek(target, true); return; }
+    var entry = { i: i, time: target, tween: null };
+    entry.tween = s.tl.tweenTo(target, {
+      onComplete: function () { if (running === entry) running = null; }
+    });
+    running = entry;
+  }
+
+  // Run fn with slide i at its final state, then put the timeline back where it was.
+  function withFinalState(i, fn) {
+    var s = slides[i];
+    if (i === cur) settle();
+    var saved = s.tl ? s.tl.time() : 0;
+    s.el.querySelectorAll('.waterline.is-rising').forEach(function (w) { w.classList.remove('is-rising'); });
+    if (s.tl) s.tl.seek(s.tl.duration(), true);
+    try {
+      return fn();
+    } finally {
+      if (s.tl) s.tl.seek(saved, true);
+    }
+  }
+
+  /* ------------------------------------------------------------------ registration */
+
+  function register(id, mod) {
+    if (typeof id !== 'string' || !id) { console.error('Deck.register: id must be a non-empty string'); return; }
+    if (modules[id]) { console.error('Deck.register("' + id + '"): registered twice; keeping the first'); return; }
+    if (!mod || !Array.isArray(mod.steps) || typeof mod.build !== 'function') {
+      console.error('Deck.register("' + id + '"): expected { steps: string[], build: (el, gsap) => timeline }');
+      return;
+    }
+    modules[id] = mod;
+    if (initialized) {
+      var i = indexOfId(id);
+      if (i === -1) { console.error('Deck.register("' + id + '"): no <section class="slide" data-id="' + id + '">'); return; }
+      attach(i);
+      if (i === cur) { curStep = clamp(curStep, 0, slides[i].steps.length); seekStep(i, curStep); } else seekFinal(i);
+    }
+  }
+
+  function indexOfId(id) {
+    for (var i = 0; i < slides.length; i++) if (slides[i].id === id) return i;
+    return -1;
+  }
+
+  // Build the slide's timeline once and validate its labels.
+  function attach(i) {
+    var s = slides[i];
+    var mod = modules[s.id];
+    s.mod = mod;
+    if (!window.gsap) { console.error('Deck: GSAP is not loaded; slide "' + s.id + '" stays static'); return; }
+    var tl;
+    try {
+      tl = mod.build(s.el, window.gsap);
+    } catch (err) {
+      console.error('Deck.register("' + s.id + '"): build() threw', err);
+      return;
+    }
+    if (!tl || typeof tl.tweenTo !== 'function' || !tl.labels) {
+      console.error('Deck.register("' + s.id + '"): build() must return a gsap timeline');
+      return;
+    }
+    tl.pause();
+    var last = -1;
+    for (var k = 0; k < mod.steps.length; k++) {
+      var label = mod.steps[k];
+      if (!(label in tl.labels)) {
+        console.error('Deck.register("' + s.id + '"): timeline has no label "' + label + '"; slide treated as static');
+        tl.seek(tl.duration(), true);
+        return;
+      }
+      if (tl.labels[label] < last - EPS) {
+        console.error('Deck.register("' + s.id + '"): label "' + label + '" comes before the previous step');
+      }
+      last = tl.labels[label];
+    }
+    if (mod.steps.length && last < tl.duration() - EPS) {
+      console.warn('Deck.register("' + s.id + '"): tweens after the last label "' +
+        mod.steps[mod.steps.length - 1] + '" play as part of the last step');
+    }
+    s.tl = tl;
+    s.steps = mod.steps.slice();
+  }
+
+  /* ------------------------------------------------------------------ navigation */
+
+  function stepsOf(i) { var s = slides[i]; return s ? s.steps.length : 0; }
+
+  function resolveStep(i, step) {
+    var n = stepsOf(i);
+    if (step === undefined || step === null || step === 'end') return n;
+    var k = Math.floor(Number(step));
+    return isNaN(k) ? n : clamp(k, 0, n);
+  }
+
+  function go(i, step) {
+    if (!slides.length) return;
+    var n = Math.floor(Number(i));
+    if (isNaN(n)) return;
+    n = clamp(n, 0, slides.length - 1);
+    navigate(n, resolveStep(n, step), false);
+  }
+
+  function next() {
+    if (!slides.length) return;
+    settle();
+    if (curStep < stepsOf(cur)) navigate(cur, curStep + 1, true);
+    else if (cur < slides.length - 1) navigate(cur + 1, 0, false);
+    else stopLoop();
+  }
+
+  function prev() {
+    if (!slides.length) return;
+    settle();
+    if (curStep > 0) navigate(cur, curStep - 1, false);
+    else if (cur > 0) navigate(cur - 1, stepsOf(cur - 1), false);
+    else stopLoop();
+  }
+
+  // The single place where the deck state changes.
+  function navigate(i, k, animate) {
+    stopLoop();
+    settle();
+    if (i === cur && k === curStep) return;
+    var from = cur;
+    var fromStep = curStep;
+    if (i !== cur) {
+      showSlide(i, from);
+      seekStep(i, k);
+    } else if (animate) {
+      playStep(i, k);
+    } else {
+      seekStep(i, k);
+    }
+    cur = i;
+    curStep = k;
+    updateHash();
+    if (i !== from) {
+      announce();
+      startLoop(i);
+    }
+    emitChange(from, fromStep);
+    if (navSource !== 'remote' && navSource !== 'sync') sendState();
+  }
+
+  function setInactive(el, inactive) {
+    el.classList.toggle('is-current', !inactive);
+    el.setAttribute('aria-hidden', inactive ? 'true' : 'false');
+    if (inactive) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+  }
+
+  function showSlide(i, from) {
+    var leaving = slides[from];
+    var entering = slides[i];
+    clearTimeout(leaveTimers[i]);
+    delete leaveTimers[i];
+    setInactive(leaving.el, true);
+    setInactive(entering.el, false);
+    var animated = animateSlideChanges && !reduced();
+    // The slide we leave rests at its final state once it has faded out (print, thumbnails).
+    if (animated) {
+      clearTimeout(leaveTimers[from]);
+      leaveTimers[from] = setTimeout(function () {
+        delete leaveTimers[from];
+        if (from !== cur) seekFinal(from);
+      }, CROSSFADE_MS + 50);
+    } else {
+      seekFinal(from);
+    }
+    if (animated && entering.el.getAttribute('data-layout') === 'divider') rise(entering.el);
+  }
+
+  // Divider hook: restart the CSS waterline-rise animation on .waterline elements.
+  function rise(el) {
+    el.querySelectorAll('.waterline').forEach(function (w) {
+      w.classList.remove('is-rising');
+      void w.offsetWidth; // restart the animation
+      w.classList.add('is-rising');
+    });
+  }
+
+  function emitChange(from, fromStep) {
+    var e = {
+      index: cur, step: curStep, steps: stepsOf(cur), count: slides.length,
+      from: from, fromStep: fromStep, source: navSource
+    };
+    listeners.change.slice().forEach(function (fn) {
+      try { fn(e); } catch (err) { console.error('Deck change listener failed', err); }
+    });
+  }
+
+  function on(event, fn) {
+    if (!listeners[event]) listeners[event] = [];
+    listeners[event].push(fn);
+    return function off() {
+      var list = listeners[event];
+      var at = list.indexOf(fn);
+      if (at !== -1) list.splice(at, 1);
+    };
+  }
+
+  /* ------------------------------------------------------------------ loop */
+
+  function startLoop(i) {
+    stopLoop();
+    var s = slides[i];
+    if (!s || !s.mod || typeof s.mod.loop !== 'function') return;
+    if (presenterMode || printing || reduced()) return;
+    try {
+      var handle = s.mod.loop(s.el);
+      if (handle && typeof handle.stop === 'function') loopHandle = handle;
+    } catch (err) {
+      console.error('Deck: loop() of "' + s.id + '" threw', err);
+    }
+  }
+
+  function stopLoop() {
+    if (!loopHandle) return;
+    var handle = loopHandle;
+    loopHandle = null;
+    try { handle.stop(); } catch (err) { console.error('Deck: loop stop() threw', err); }
+  }
+
+  /* ------------------------------------------------------------------ hash */
+
+  function parseHash() {
+    var m = /^#(\d+)$/.exec(location.hash);
+    if (!m || !slides.length) return null;
+    return clamp(parseInt(m[1], 10), 1, slides.length) - 1;
+  }
+
+  function updateHash() {
+    if (presenterMode) return;
+    var h = '#' + (cur + 1);
+    if (location.hash === h) return;
+    try {
+      history.replaceState(null, '', h);
+    } catch (err) {
+      location.replace(h); // the hashchange it fires is a no-op: the index already matches
+    }
+  }
+
+  function onHashChange() {
+    if (presenterMode) return;
+    var i = parseHash();
+    if (i === null || i === cur) return;
+    navSource = 'hash';
+    try { go(i, 'end'); } finally { navSource = 'local'; }
+  }
+
+  /* ------------------------------------------------------------------ titles, notes */
+
+  function titleOf(el, n) {
+    var t = el.getAttribute('data-title');
+    if (t) return norm(t);
+    var h = el.querySelector('h1, h2');
+    return h ? norm(h.textContent) : 'Slide ' + (n + 1);
+  }
+
+  function notes(i) {
+    var s = slides[i];
+    if (!s) return '';
+    var aside = s.el.querySelector('.notes');
+    if (!aside) return '';
+    var paras = aside.querySelectorAll('p');
+    if (!paras.length) return norm(aside.textContent);
+    return Array.prototype.map.call(paras, function (p) { return norm(p.textContent); })
+      .filter(Boolean).join('\n\n');
+  }
+
+  function title(i) { return slides[i] ? slides[i].title : ''; }
+
+  /* ------------------------------------------------------------------ stage scaling */
+
+  function fitStage() {
+    if (!stage || !viewport) return;
+    var w = viewport.clientWidth;
+    var h = viewport.clientHeight;
+    if (w && h) stage.style.setProperty('--deck-scale', String(Math.min(w / STAGE_W, h / STAGE_H)));
+    fitThumbs();
+  }
+
+  function fitThumbs() {
+    document.querySelectorAll('[data-thumb-scale-host]').forEach(function (host) {
+      var probe = host.querySelector('.deck-thumb');
+      if (probe && probe.clientWidth) host.style.setProperty('--thumb-scale', String(probe.clientWidth / STAGE_W));
+    });
+  }
+
+  /* ------------------------------------------------------------------ audit */
+
+  function describe(node) {
+    var d = node.tagName.toLowerCase();
+    if (node.id) d += '#' + node.id;
+    var cls = node.getAttribute('class');
+    if (cls && cls.trim()) d += '.' + cls.trim().split(/\s+/).join('.');
+    var text = norm(node.textContent);
+    if (text) d += ' "' + (text.length > 40 ? text.slice(0, 40) + '...' : text) + '"';
+    return d;
+  }
+
+  function transparent(node, slideEl, cache) {
+    if (!node || node === slideEl) return false;
+    if (cache.has(node)) return cache.get(node);
+    var t = parseFloat(getComputedStyle(node).opacity) === 0 || transparent(node.parentElement, slideEl, cache);
+    cache.set(node, t);
+    return t;
+  }
+
+  // With a tight line-height, Chrome counts the font's content area (about 1.3em for Plex) in
+  // scrollHeight, so a headline at line-height 1.05 "overflows" its line box by about 0.13em. That
+  // is not visible overflow: allow it (generously, 1.4em) for text an element holds.
+  function glyphOverhang(node, cs) {
+    var hasText = Array.prototype.some.call(node.childNodes, function (c) {
+      return c.nodeType === 3 && c.nodeValue.trim();
+    });
+    if (!hasText) return 0;
+    var lh = parseFloat(cs.lineHeight);
+    var fs = parseFloat(cs.fontSize);
+    if (isNaN(lh) || isNaN(fs)) return 0; // line-height: normal fits the content area
+    return Math.max(0, (1.4 * fs - lh) / 2);
+  }
+
+  function measure(slideEl, origin, scale) {
+    var found = [];
+    var cache = new Map();
+    var styles = new Map();
+    var overhang = new Map(); // element -> largest glyph overhang of text inside it
+    var r1 = function (v) { return Math.round(v * 10) / 10; };
+    var nodes = Array.prototype.filter.call(slideEl.querySelectorAll('*'), function (node) {
+      return !node.closest('.notes, [data-audit="ignore"]');
+    });
+    nodes.forEach(function (node) {
+      var cs = getComputedStyle(node);
+      styles.set(node, cs);
+      var o = glyphOverhang(node, cs);
+      for (var a = node; o > 0 && a && a !== slideEl; a = a.parentElement) {
+        if ((overhang.get(a) || 0) >= o) break; // its ancestors already allow at least o
+        overhang.set(a, o);
+      }
+    });
+    nodes.forEach(function (node) {
+      var cs = styles.get(node);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return;
+      if (transparent(node, slideEl, cache)) return;
+      var r = node.getBoundingClientRect();
+      if (r.width > 0 || r.height > 0) {
+        var x = (r.left - origin.left) / scale;
+        var y = (r.top - origin.top) / scale;
+        var w = r.width / scale;
+        var h = r.height / scale;
+        if (x < -0.5 || y < -0.5 || x + w > STAGE_W + 0.5 || y + h > STAGE_H + 0.5) {
+          found.push(describe(node) + ' at ' + r1(x) + ',' + r1(y) + ' size ' + r1(w) + 'x' + r1(h) +
+            ' leaves the 1920x1080 stage');
+        }
+      }
+      var cw = node.clientWidth;
+      var ch = node.clientHeight;
+      var slackY = 1 + (overhang.get(node) || 0);
+      if ((cw > 0 || ch > 0) && (node.scrollWidth > cw + 1 || node.scrollHeight > ch + slackY)) {
+        found.push(describe(node) + ' content ' + node.scrollWidth + 'x' + node.scrollHeight +
+          ' overflows its box ' + cw + 'x' + ch);
+      }
+    });
+    return found;
+  }
+
+  function audit(only) {
+    if (!slides.length) return [];
+    var list = [];
+    if (only === undefined) {
+      for (var i = 0; i < slides.length; i++) list.push(i);
+    } else {
+      var n = Math.floor(Number(only));
+      if (isNaN(n) || n < 0 || n >= slides.length) return [];
+      list.push(n);
+    }
+    settle();
+    var report = [];
+    list.forEach(function (j) {
+      var overflow = withFinalState(j, function () {
+        var origin = stage.getBoundingClientRect();
+        var scale = origin.width / STAGE_W || 1;
+        return measure(slides[j].el, origin, scale);
+      });
+      if (overflow.length) report.push({ slide: j, id: slides[j].id, overflow: overflow });
+    });
+    return report;
+  }
+
+  /* ------------------------------------------------------------------ thumbnails */
+
+  // A static copy of slide i at its final state, for the overview and the presenter preview.
+  function finalClone(i) {
+    var copy = withFinalState(i, function () { return slides[i].el.cloneNode(true); });
+    copy.classList.remove('is-current');
+    copy.classList.add('is-clone');
+    copy.removeAttribute('inert');
+    copy.setAttribute('aria-hidden', 'true');
+    copy.querySelectorAll('.notes').forEach(function (n) { n.remove(); });
+    copy.querySelectorAll('.is-rising').forEach(function (n) { n.classList.remove('is-rising'); });
+    copy.querySelectorAll('a, button, input, select, textarea, [tabindex]').forEach(function (n) {
+      n.setAttribute('tabindex', '-1');
+    });
+    var box = make('div', { className: 'stage stage-clone' }, [copy]);
+    return make('div', { className: 'deck-thumb', 'aria-hidden': 'true' }, [box]);
+  }
+
+  /* ------------------------------------------------------------------ overlays */
+
+  var ui = {};
+  var overviewOpen = false;
+  var helpOpen = false;
+  var lastFocus = null;
+
+  var HELP_ROWS = [
+    ['Next step or slide', ['Right arrow', 'Space', 'Page Down']],
+    ['Previous step or slide', ['Left arrow', 'Page Up']],
+    ['First or last slide', ['Home', 'End']],
+    ['Go to a slide', ['the slide number', 'Enter']],
+    ['Overview of all slides', ['O']],
+    ['Presenter window', ['S']],
+    ['Full screen', ['F']],
+    ['Reset the timer (presenter window)', ['R']],
+    ['This help', ['?']],
+    ['Close the overview or help', ['Esc']]
+  ];
+
+  function buildChrome() {
+    // Live region: announces "Slide n of N: title" to screen readers.
+    ui.live = make('div', { className: 'deck-sr-only', 'aria-live': 'polite', 'aria-atomic': 'true' });
+
+    // Overview grid.
+    ui.ovGrid = make('div', { className: 'deck-ov-grid', role: 'list' });
+    ui.overview = make('div', {
+      className: 'deck-overlay deck-overview', role: 'dialog', 'aria-modal': 'true',
+      'aria-label': 'Overview of all slides', 'data-thumb-scale-host': ''
+    }, [make('h2', { className: 'deck-overlay-title', text: 'All slides' }), ui.ovGrid]);
+    ui.overview.hidden = true;
+    ui.ovGrid.addEventListener('click', function (e) {
+      var item = e.target.closest('.deck-ov-item');
+      if (!item) return;
+      var i = Number(item.getAttribute('data-index'));
+      closeOverview();
+      go(i, 'end');
+    });
+
+    // Help.
+    var dl = make('dl', { className: 'deck-help-keys' });
+    HELP_ROWS.forEach(function (row) {
+      var keys = make('dd');
+      row[1].forEach(function (k, n) {
+        if (n) keys.appendChild(document.createTextNode(row[0] === 'Go to a slide' ? ' then ' : ' or '));
+        keys.appendChild(k === 'the slide number' ? document.createTextNode('type the slide number') : make('kbd', { text: k }));
+      });
+      dl.appendChild(make('dt', { text: row[0] }));
+      dl.appendChild(keys);
+    });
+    ui.helpClose = make('button', { type: 'button', className: 'deck-button', text: 'Close' });
+    ui.helpClose.addEventListener('click', closeHelp);
+    ui.help = make('div', {
+      className: 'deck-overlay deck-help', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'deck-help-title'
+    }, [make('div', { className: 'deck-help-panel' }, [
+      make('h2', { className: 'deck-overlay-title', id: 'deck-help-title', text: 'Keyboard' }),
+      dl,
+      make('p', { className: 'deck-help-touch', text: 'On a touch screen, swipe left or right.' }),
+      ui.helpClose
+    ])]);
+    ui.help.hidden = true;
+    ui.help.addEventListener('click', function (e) { if (e.target === ui.help) closeHelp(); });
+
+    // Jump prompt and short messages.
+    ui.toast = make('div', { className: 'deck-toast', role: 'status' });
+    ui.toast.hidden = true;
+
+    [ui.live, ui.overview, ui.help, ui.toast].forEach(function (el) { document.body.appendChild(el); });
+  }
+
+  function announce() {
+    if (ui.live) ui.live.textContent = 'Slide ' + (cur + 1) + ' of ' + slides.length + ': ' + title(cur);
+  }
+
+  var toastTimer = null;
+  function toast(text, ms) {
+    ui.toast.textContent = text;
+    ui.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { ui.toast.hidden = true; }, ms || 2500);
+  }
+
+  function openOverview() {
+    if (overviewOpen || !slides.length) return;
+    closeHelp();
+    settle();
+    stopLoop();
+    lastFocus = document.activeElement;
+    var cols = slides.length <= 3 ? slides.length : slides.length <= 8 ? 4 : slides.length <= 15 ? 5 : 6;
+    ui.overview.style.setProperty('--ov-cols', String(cols));
+    ui.ovGrid.textContent = '';
+    slides.forEach(function (s, i) {
+      var btn = make('button', {
+        type: 'button', className: 'deck-ov-item', 'data-index': String(i),
+        'aria-label': 'Slide ' + (i + 1) + ': ' + s.title
+      }, [
+        finalClone(i),
+        make('span', { className: 'deck-ov-caption' }, [
+          make('span', { className: 'deck-ov-num', text: String(i + 1) }),
+          make('span', { className: 'deck-ov-title', text: s.title })
+        ])
+      ]);
+      if (i === cur) btn.setAttribute('aria-current', 'true');
+      ui.ovGrid.appendChild(make('div', { role: 'listitem' }, [btn]));
+    });
+    ui.overview.hidden = false;
+    overviewOpen = true;
+    fitThumbs();
+    var current = ui.ovGrid.querySelector('[aria-current="true"]');
+    if (current) { current.focus(); current.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  function closeOverview() {
+    if (!overviewOpen) return;
+    overviewOpen = false;
+    ui.overview.hidden = true;
+    ui.ovGrid.textContent = '';
+    restoreFocus();
+  }
+
+  function openHelp() {
+    if (helpOpen) return;
+    closeOverview();
+    lastFocus = document.activeElement;
+    ui.help.hidden = false;
+    helpOpen = true;
+    ui.helpClose.focus();
+  }
+
+  function closeHelp() {
+    if (!helpOpen) return;
+    helpOpen = false;
+    ui.help.hidden = true;
+    restoreFocus();
+  }
+
+  function restoreFocus() {
+    var target = lastFocus;
+    lastFocus = null;
+    if (target && target !== document.body && document.contains(target) && target.focus) target.focus();
+    else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  function overviewKey(e) {
+    var items = Array.prototype.slice.call(ui.ovGrid.querySelectorAll('.deck-ov-item'));
+    var at = items.indexOf(document.activeElement);
+    var cols = getComputedStyle(ui.ovGrid).gridTemplateColumns.split(' ').length || 1;
+    var to = -1;
+    switch (e.key) {
+      case 'Escape': case 'o': case 'O': closeOverview(); e.preventDefault(); return;
+      case 'ArrowRight': to = at + 1; break;
+      case 'ArrowLeft': to = at - 1; break;
+      case 'ArrowDown': to = at + cols; break;
+      case 'ArrowUp': to = at - cols; break;
+      case 'Home': to = 0; break;
+      case 'End': to = items.length - 1; break;
+      default: return; // Enter and Space activate the focused button natively
+    }
+    e.preventDefault();
+    if (at === -1) to = cur;
+    to = clamp(to, 0, items.length - 1);
+    items[to].focus();
+    items[to].scrollIntoView({ block: 'nearest' });
+  }
+
+  /* ------------------------------------------------------------------ keyboard, touch, fullscreen */
+
+  var jumpBuffer = '';
+  var jumpTimer = null;
+
+  function setJump(text) {
+    jumpBuffer = text;
+    clearTimeout(jumpTimer);
+    if (!jumpBuffer) { ui.toast.hidden = true; return; }
+    clearTimeout(toastTimer);
+    ui.toast.textContent = 'Go to slide ' + jumpBuffer + ' (Enter)';
+    ui.toast.hidden = false;
+    jumpTimer = setTimeout(function () { setJump(''); }, 4000);
+  }
+
+  function onKey(e) {
+    stopLoop();
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    var key = e.key;
+    if (overviewOpen) { overviewKey(e); return; }
+    if (helpOpen) {
+      if (key === 'Escape' || key === '?') { closeHelp(); e.preventDefault(); }
+      return;
+    }
+    if (/^[0-9]$/.test(key)) { setJump((jumpBuffer + key).slice(-4)); e.preventDefault(); return; }
+    if (jumpBuffer) {
+      if (key === 'Enter') {
+        var n = parseInt(jumpBuffer, 10);
+        setJump('');
+        if (n >= 1) go(n - 1, 'end');
+        e.preventDefault();
+        return;
+      }
+      if (key === 'Backspace') { setJump(jumpBuffer.slice(0, -1)); e.preventDefault(); return; }
+      if (key === 'Escape') { setJump(''); e.preventDefault(); return; }
+    }
+    switch (key) {
+      case 'ArrowRight': case 'PageDown': case ' ': case 'Spacebar': next(); break;
+      case 'ArrowLeft': case 'PageUp': prev(); break;
+      case 'Home': go(0, 'end'); break;
+      case 'End': go(slides.length - 1, 'end'); break;
+      case 'f': case 'F': toggleFullscreen(); break;
+      case 's': case 'S': if (presenterMode) return; openPresenter(); break;
+      case 'o': case 'O': openOverview(); break;
+      case '?': openHelp(); break;
+      case 'r': case 'R': if (!presenterMode) return; resetTimer(); break;
+      default: return;
+    }
+    e.preventDefault();
+  }
+
+  function toggleFullscreen() {
+    var d = document;
+    var r = root;
+    try {
+      var p;
+      if (d.fullscreenElement || d.webkitFullscreenElement) {
+        p = (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      } else if (r.requestFullscreen || r.webkitRequestFullscreen) {
+        p = (r.requestFullscreen || r.webkitRequestFullscreen).call(r);
+      }
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (err) { /* full screen not allowed here */ }
+  }
+
+  var touchStart = null;
+  function onTouchStart(e) {
+    stopLoop();
+    touchStart = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }
+  function onTouchEnd(e) {
+    if (!touchStart || overviewOpen || helpOpen) { touchStart = null; return; }
+    var t = e.changedTouches[0];
+    var dx = t.clientX - touchStart.x;
+    var dy = t.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+      if (dx < 0) next(); else prev();
+    }
+  }
+
+  /* ------------------------------------------------------------------ print */
+
+  function preparePrint() {
+    if (printing) return;
+    printing = true;
+    settle();
+    stopLoop();
+    closeOverview();
+    closeHelp();
+    slides.forEach(function (s, i) {
+      seekFinal(i);
+      s.el.querySelectorAll('.waterline.is-rising').forEach(function (w) { w.classList.remove('is-rising'); });
+    });
+  }
+
+  function restorePrint() {
+    if (!printing) return;
+    printing = false;
+    seekStep(cur, curStep);
+  }
+
+  /* ------------------------------------------------------------------ sync between windows */
+
+  var SENDER = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var seq = 0;
+  var lastSeq = {};
+  var peers = [];
+  var channel = null;
+  var awaitingSync = false;
+
+  function addPeer(w) {
+    if (w && w !== window && peers.indexOf(w) === -1) peers.push(w);
+  }
+
+  function send(msg) {
+    msg.type = 'deck';
+    msg.sender = SENDER;
+    msg.seq = ++seq;
+    peers = peers.filter(function (w) {
+      try {
+        if (w.closed) return false;
+        w.postMessage(msg, '*');
+      } catch (err) { /* window gone */ }
+      return true;
+    });
+    if (channel) {
+      try { channel.postMessage(msg); } catch (err) { /* channel closed */ }
+    }
+  }
+
+  function sendState() {
+    if (peers.length || channel) send({ action: 'state', index: cur, step: curStep });
+  }
+
+  function positionAfter(i, k) {
+    if (k < stepsOf(i)) return [i, k + 1];
+    return i < slides.length - 1 ? [i + 1, 0] : null;
+  }
+
+  function positionBefore(i, k) {
+    if (k > 0) return [i, k - 1];
+    return i > 0 ? [i - 1, stepsOf(i - 1)] : null;
+  }
+
+  // Mirror another window: animate when it is one step ahead, otherwise land instantly.
+  function applyState(i, k) {
+    settle();
+    var ahead = positionAfter(cur, curStep);
+    var behind = positionBefore(cur, curStep);
+    if (ahead && ahead[0] === i && ahead[1] === k) next();
+    else if (behind && behind[0] === i && behind[1] === k) prev();
+    else go(i, k);
+  }
+
+  function receive(data, source) {
+    if (!data || typeof data !== 'object' || data.type !== 'deck' || typeof data.action !== 'string') return;
+    if (data.sender === SENDER) return; // our own echo
+    if (data.sender && typeof data.seq === 'number') {
+      if ((lastSeq[data.sender] || 0) >= data.seq) return; // same message via the other channel
+      lastSeq[data.sender] = data.seq;
+    }
+    addPeer(source);
+    if (!initialized || !slides.length) return;
+    if (data.action === 'hello') {
+      if (!presenterMode) send({ action: 'state', index: cur, step: curStep });
+      return;
+    }
+    var hasIndex = typeof data.index === 'number' && isFinite(data.index);
+    var src = 'remote';
+    if (data.action === 'state' && awaitingSync) { src = 'sync'; awaitingSync = false; }
+    navSource = src;
+    try {
+      if (data.action === 'go' && hasIndex) go(data.index, data.step === undefined ? 'end' : data.step);
+      else if (data.action === 'next') next();
+      else if (data.action === 'prev') prev();
+      else if (data.action === 'state' && hasIndex) {
+        var i = clamp(Math.floor(data.index), 0, slides.length - 1);
+        applyState(i, resolveStep(i, data.step));
+      }
+    } finally {
+      navSource = 'local';
+    }
+  }
+
+  function setupSync() {
+    window.addEventListener('message', function (e) { receive(e.data, e.source); });
+    if (typeof BroadcastChannel === 'function') {
+      try {
+        channel = new BroadcastChannel(CHANNEL_NAME);
+        channel.onmessage = function (e) { receive(e.data, null); };
+      } catch (err) { channel = null; }
+    }
+    try { addPeer(window.opener); } catch (err) { /* no opener */ }
+  }
+
+  function openPresenter() {
+    var url = location.href.split('#')[0] + PRESENTER_HASH;
+    var w = null;
+    try { w = window.open(url, PRESENTER_WINDOW, 'popup,width=1280,height=800'); } catch (err) { w = null; }
+    if (!w) {
+      toast('The browser blocked the presenter window. Allow pop-ups for this page, then press S again.', 5000);
+      return;
+    }
+    addPeer(w);
+    try { w.focus(); } catch (err) { /* focus not allowed */ }
+    // An already-open presenter does not reload, so tell it where we are. A new one asks with 'hello'.
+    sendState();
+  }
+
+  /* ------------------------------------------------------------------ presenter view */
+
+  var pv = {};
+  var timerStart = null;
+  var pvNextIndex = null;
+
+  function formatElapsed(ms) {
+    var s = Math.floor(ms / 1000);
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var sec = s % 60;
+    var two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (h ? h + ':' + two(m) : two(m)) + ':' + two(sec);
+  }
+
+  function renderTimer() {
+    pv.timer.textContent = formatElapsed(timerStart === null ? 0 : Date.now() - timerStart);
+    pv.timer.classList.toggle('is-idle', timerStart === null);
+  }
+
+  function resetTimer() {
+    timerStart = null;
+    renderTimer();
+    toast('Timer reset. It starts again on the next slide change.');
+  }
+
+  function renderPresenter() {
+    pv.counter.textContent = (cur + 1) + ' / ' + slides.length;
+    var n = stepsOf(cur);
+    pv.step.textContent = n ? 'Step ' + curStep + ' of ' + n : 'No steps';
+    pv.current.textContent = title(cur);
+    pv.notes.textContent = '';
+    var text = notes(cur);
+    (text ? text.split('\n\n') : ['No notes for this slide.']).forEach(function (para) {
+      pv.notes.appendChild(make('p', { text: para }));
+    });
+    var nextIndex = cur + 1 < slides.length ? cur + 1 : -1;
+    if (nextIndex !== pvNextIndex) {
+      pvNextIndex = nextIndex;
+      pv.notes.scrollTop = 0;
+      pv.thumb.textContent = '';
+      if (nextIndex === -1) {
+        pv.nextTitle.textContent = 'End of the deck';
+      } else {
+        pv.nextTitle.textContent = (nextIndex + 1) + '. ' + title(nextIndex);
+        pv.thumb.appendChild(finalClone(nextIndex));
+        fitThumbs();
+      }
+    }
+  }
+
+  function buildPresenter() {
+    root.classList.add('presenter-mode');
+    document.title = 'Presenter view: ' + document.title;
+    viewport.setAttribute('aria-label', 'Current slide');
+    pv.counter = make('span', { className: 'pv-counter' });
+    pv.step = make('span', { className: 'pv-step' });
+    pv.current = make('span', { className: 'pv-current-title' });
+    pv.timer = make('span', { className: 'pv-timer', role: 'timer', 'aria-label': 'Elapsed time' });
+    pv.nextTitle = make('p', { className: 'pv-next-title' });
+    pv.thumb = make('div', { className: 'pv-thumb' });
+    pv.notes = make('div', { className: 'pv-notes-body' });
+    var bar = make('header', { className: 'pv-bar' }, [
+      pv.counter, pv.step, pv.current,
+      make('span', { className: 'pv-timer-wrap' }, [pv.timer, make('span', { className: 'pv-hint', text: 'R resets' })])
+    ]);
+    var nextBox = make('section', { className: 'pv-next', 'aria-label': 'Next slide', 'data-thumb-scale-host': '' }, [
+      make('h2', { className: 'pv-label', text: 'Next slide' }), pv.nextTitle, pv.thumb
+    ]);
+    var notesBox = make('section', { className: 'pv-notes', 'aria-label': 'Speaker notes' }, [
+      make('h2', { className: 'pv-label', text: 'Notes' }), pv.notes
+    ]);
+    // The wrapper uses display: contents, so its parts and the slide viewport share one page grid.
+    document.body.appendChild(make('div', { className: 'deck-presenter' }, [bar, nextBox, notesBox]));
+    on('change', function (e) {
+      if (e.source !== 'sync' && timerStart === null) timerStart = Date.now();
+      if (e.source === 'local' || e.source === 'hash') awaitingSync = false;
+      renderPresenter();
+      renderTimer();
+    });
+    renderPresenter();
+    renderTimer();
+    setInterval(renderTimer, 500);
+  }
+
+  /* ------------------------------------------------------------------ init */
+
+  function init() {
+    if (initialized) return;
+    stage = document.getElementById('stage');
+    if (!stage) { console.error('Deck: no element with id="stage"'); return; }
+    initialized = true;
+    viewport = stage.parentElement;
+    var els = stage.querySelectorAll('section.slide');
+    slides = Array.prototype.map.call(els, function (el, n) {
+      return { el: el, id: el.getAttribute('data-id') || 'slide-' + (n + 1), title: titleOf(el, n), mod: null, tl: null, steps: [] };
+    });
+    slides.forEach(function (s, n) {
+      s.el.setAttribute('role', 'group');
+      s.el.setAttribute('aria-roledescription', 'slide');
+      s.el.setAttribute('aria-label', (n + 1) + ' of ' + slides.length + ': ' + s.title);
+    });
+    if (slides.length) slides[slides.length - 1].el.classList.add('is-last');
+    Object.keys(modules).forEach(function (id) {
+      var i = indexOfId(id);
+      if (i === -1) console.error('Deck.register("' + id + '"): no <section class="slide" data-id="' + id + '">');
+      else attach(i);
+    });
+
+    // Where to start: #n shows slide n fully built (reload); otherwise the first slide at step 0.
+    var fromHash = presenterMode ? null : parseHash();
+    cur = fromHash === null ? 0 : fromHash;
+    curStep = fromHash === null ? 0 : stepsOf(cur);
+    slides.forEach(function (s, i) {
+      setInactive(s.el, i !== cur);
+      if (i === cur) seekStep(i, curStep); else seekFinal(i);
+    });
+
+    applyReducedClass();
+    onMedia(mqReduced, applyReducedClass);
+    buildChrome();
+    announce();
+    if (presenterMode) buildPresenter();
+    fitStage();
+    window.addEventListener('resize', fitStage);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(fitStage).observe(viewport);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('hashchange', onHashChange);
+    window.addEventListener('beforeprint', preparePrint);
+    window.addEventListener('afterprint', restorePrint);
+    onMedia(window.matchMedia ? window.matchMedia('print') : null, function (e) {
+      if (e.matches) preparePrint(); else restorePrint();
+    });
+    stage.addEventListener('animationend', function (e) {
+      if (e.target.classList && e.target.classList.contains('waterline')) e.target.classList.remove('is-rising');
+    });
+    if (slides.length) updateHash();
+    setupSync();
+    if (presenterMode) {
+      awaitingSync = true;
+      send({ action: 'hello' });
+    }
+    startLoop(cur);
+    // Enable the crossfade only after the first paint, so load and reload never fade in.
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        animateSlideChanges = true;
+        root.classList.add('deck-ready');
+      });
+    });
+  }
+
+  window.Deck = {
+    register: register,
+    count: function () { return slides.length; },
+    index: function () { return cur; },
+    step: function () { return curStep; },
+    stepsOf: stepsOf,
+    go: go,
+    next: next,
+    prev: prev,
+    notes: notes,
+    title: title,
+    audit: audit,
+    on: on,
+    _forceReducedMotion: function (value) {
+      forcedReduced = value === null || value === undefined ? null : !!value;
+      applyReducedClass();
+    }
+  };
+
+  // Slide modules load after this file, so build once the whole document has been parsed.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else setTimeout(init, 0);
+})();

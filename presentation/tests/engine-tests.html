@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deck engine tests</title>
+<link rel="stylesheet" href="../src/deck.css">
+<style>
+  /* Fixture-only styles. */
+  .fx-box { position: absolute; top: 420px; width: 360px; height: 240px; background: var(--glacier); }
+  .fx-box:nth-of-type(1) { left: 120px; }
+  .fx-box:nth-of-type(2) { left: 600px; }
+  .fx-box:nth-of-type(3) { left: 1080px; }
+  .fx-title { position: absolute; left: 120px; top: 96px; margin: 0; font: 600 80px/1.1 var(--font-head); }
+  #results { position: fixed; z-index: 1000; right: 8px; bottom: 8px; max-width: 46vw; max-height: 60vh; overflow: auto;
+    margin: 0; padding: 12px; background: #fff; color: #000; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <main id="stage" class="stage">
+    <section class="slide" data-id="static" data-title="Static fixture" data-layout="title">
+      <h1 class="fx-title">Static fixture</h1>
+      <aside class="notes">Static notes.</aside>
+    </section>
+    <section class="slide" data-id="two-step" data-title="Two-step fixture" data-layout="content">
+      <h1 class="fx-title">Two-step fixture</h1>
+      <div class="fx-box"></div>
+      <div class="fx-box"></div>
+      <aside class="notes">Two-step notes.</aside>
+    </section>
+    <section class="slide" data-id="three-step" data-title="Three-step fixture" data-layout="divider">
+      <h1 class="fx-title">Three-step fixture</h1>
+      <div class="fx-box"></div>
+      <div class="fx-box"></div>
+      <div class="fx-box"></div>
+      <aside class="notes">Three-step notes.</aside>
+    </section>
+  </main>
+</div>
+<pre id="results">running</pre>
+
+<script>
+  // Collect anything that would show up as a console error.
+  window.__errors = [];
+  window.addEventListener('error', function (e) { window.__errors.push('error: ' + (e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { window.__errors.push('rejection: ' + e.reason); });
+  (function () {
+    var orig = console.error;
+    console.error = function () {
+      window.__errors.push('console.error: ' + Array.prototype.join.call(arguments, ' '));
+      return orig.apply(console, arguments);
+    };
+  })();
+</script>
+<script src="../vendor/gsap.min.js"></script>
+<script src="../src/engine.js"></script>
+<script>
+  // Fixture slide modules (same shape as src/slides/*.js). Timelines are kept for assertions.
+  window.FIX = { tl: {}, steps: { 'two-step': ['a', 'b'], 'three-step': ['one', 'two', 'three'] } };
+  Deck.register('two-step', {
+    steps: FIX.steps['two-step'],
+    build: function (el, gsap) {
+      var boxes = el.querySelectorAll('.fx-box');
+      var tl = gsap.timeline({ paused: true });
+      tl.from(boxes[0], { opacity: 0, x: -60, duration: 0.4, ease: 'power2.out' }).addLabel('a')
+        .from(boxes[1], { opacity: 0, y: 40, duration: 0.4, ease: 'power2.out' }).addLabel('b');
+      FIX.tl['two-step'] = tl;
+      return tl;
+    }
+  });
+  Deck.register('three-step', {
+    steps: FIX.steps['three-step'],
+    build: function (el, gsap) {
+      var boxes = el.querySelectorAll('.fx-box');
+      var tl = gsap.timeline({ paused: true });
+      tl.from(boxes[0], { opacity: 0, x: -60, duration: 0.3, ease: 'power2.out' }).addLabel('one')
+        .from(boxes[1], { opacity: 0, x: -60, duration: 0.3, ease: 'power2.out' }).addLabel('two')
+        .from(boxes[2], { opacity: 0, x: -60, duration: 0.3, ease: 'power2.out' }).addLabel('three');
+      FIX.tl['three-step'] = tl;
+      return tl;
+    }
+  });
+</script>
+<script>
+  (function () {
+    var tests = [];
+    function test(name, fn) { tests.push({ name: name, fn: fn }); }
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function fail(msg) { throw new Error(msg); }
+    function eq(actual, expected, what) {
+      if (actual !== expected) fail(what + ': expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(actual));
+    }
+    function near(actual, expected, what) {
+      if (typeof actual !== 'number' || Math.abs(actual - expected) > 1e-6) {
+        fail(what + ': expected ' + expected + ', got ' + actual);
+      }
+    }
+    var IDS = ['static', 'two-step', 'three-step'];
+    function tl(i) { return FIX.tl[IDS[i]]; }
+    // Time of step k on slide i: 0 for step 0, the label of step k, the end for the last step.
+    function stepTime(i, k) {
+      var steps = FIX.steps[IDS[i]];
+      if (k === steps.length) return tl(i).duration();
+      return k === 0 ? 0 : tl(i).labels[steps[k - 1]];
+    }
+    function where() { return [Deck.index(), Deck.step()]; }
+    function at(i, k, what) {
+      eq(JSON.stringify(where()), JSON.stringify([i, k]), what + ' (index, step)');
+    }
+    function settled() { return sleep(1200); }
+
+    test('count-and-titles', function () {
+      eq(Deck.count(), 3, 'count');
+      eq(Deck.title(0), 'Static fixture', 'title 0');
+      eq(Deck.title(1), 'Two-step fixture', 'title 1');
+      eq(Deck.title(2), 'Three-step fixture', 'title 2');
+    });
+
+    test('steps-and-notes', function () {
+      eq(Deck.stepsOf(0), 0, 'stepsOf 0 (no module)');
+      eq(Deck.stepsOf(1), 2, 'stepsOf 1');
+      eq(Deck.stepsOf(2), 3, 'stepsOf 2');
+      eq(Deck.notes(1), 'Two-step notes.', 'notes 1');
+    });
+
+    test('forward-steps', async function () {
+      Deck._forceReducedMotion(false);
+      Deck.go(0, 0);
+      Deck.next();
+      at(1, 0, 'after 1 next');
+      near(tl(1).time(), 0, 'slide 1 starts at step 0');
+      Deck.next();
+      Deck.next();
+      at(1, 2, 'after 3 next');
+      Deck.next();
+      at(2, 0, 'after 4 next');
+      near(tl(2).time(), 0, 'slide 2 starts at step 0');
+    });
+
+    test('forward-step-animates-to-label', async function () {
+      Deck._forceReducedMotion(false);
+      Deck.go(1, 0);
+      Deck.next();
+      await sleep(100);
+      var mid = tl(1).time();
+      if (!(mid > 0 && mid < stepTime(1, 1))) fail('expected a tween in flight, time was ' + mid);
+      await settled();
+      near(tl(1).time(), stepTime(1, 1), 'time at label a');
+    });
+
+    test('back-lands-on-end-state', async function () {
+      Deck.go(2, 0);
+      Deck.prev();
+      at(1, 2, 'after prev');
+      near(tl(1).progress(), 1, 'slide 1 progress');
+    });
+
+    test('back-within-slide-is-instant', async function () {
+      Deck.go(2, 2);
+      Deck.prev();
+      at(2, 1, 'after prev');
+      near(tl(2).time(), stepTime(2, 1), 'time at label one');
+    });
+
+    test('jump-is-final-state', async function () {
+      Deck.go(0, 0);
+      Deck.go(2);
+      at(2, 3, 'after go(2)');
+      near(tl(2).progress(), 1, 'slide 2 progress');
+      Deck.go(1, 'end');
+      at(1, 2, "after go(1,'end')");
+      near(tl(1).progress(), 1, 'slide 1 progress');
+      Deck.go(99);
+      eq(Deck.index(), 2, 'go clamps to the last slide');
+    });
+
+    test('hash-sync', async function () {
+      Deck.go(1);
+      eq(location.hash, '#2', 'hash after go(1)');
+      location.hash = '#3';
+      await sleep(150);
+      at(2, 3, 'after hash #3 (final state)');
+    });
+
+    test('hash-ignores-presenter', async function () {
+      Deck.go(1, 1);
+      location.hash = '#presenter';
+      await sleep(150);
+      at(1, 1, 'after hash #presenter');
+      Deck.go(1, 1);
+    });
+
+    test('rapid-input', async function () {
+      Deck._forceReducedMotion(false);
+      Deck.go(1, 1);
+      // Model: the deck as a flat list of (slide, step) positions.
+      var flat = [];
+      for (var i = 0; i < 3; i++) for (var k = 0; k <= Deck.stepsOf(i); k++) flat.push([i, k]);
+      var pos = 2; // (1, 1)
+      var seq = 'NNPNNNPPNNNPNPNPP'; // 10 next, 7 prev
+      var start = performance.now();
+      for (var c = 0; c < seq.length; c++) {
+        if (seq[c] === 'N') { Deck.next(); pos = Math.min(pos + 1, flat.length - 1); }
+        else { Deck.prev(); pos = Math.max(pos - 1, 0); }
+        if (c % 4 === 3) await sleep(4); // let some tweens get in flight
+      }
+      var took = performance.now() - start;
+      if (took > 50) fail('input burst took ' + took.toFixed(1) + ' ms (> 50)');
+      at(flat[pos][0], flat[pos][1], 'right after the burst');
+      await settled();
+      at(flat[pos][0], flat[pos][1], 'after settling');
+      near(tl(Deck.index()).time(), stepTime(Deck.index(), Deck.step()), 'timeline at the step label');
+    });
+
+    test('left-slides-rest-at-final', async function () {
+      Deck._forceReducedMotion(false);
+      Deck.go(2, 0);
+      Deck.prev();
+      Deck.prev();
+      Deck.prev();
+      Deck.prev(); // slide 0
+      at(0, 0, 'after 4 prev');
+      await sleep(600);
+      near(tl(1).progress(), 1, 'slide 1 progress after leaving');
+      near(tl(2).progress(), 1, 'slide 2 progress after leaving');
+    });
+
+    test('reduced-motion', async function () {
+      Deck._forceReducedMotion(true);
+      try {
+        Deck.go(1, 0);
+        Deck.next();
+        at(1, 1, 'after next');
+        near(tl(1).time(), stepTime(1, 1), 'instantly at label a');
+        Deck.next();
+        Deck.next();
+        at(2, 0, 'next slide');
+        Deck.next();
+        near(tl(2).time(), stepTime(2, 1), 'instantly at label one');
+      } finally {
+        Deck._forceReducedMotion(null);
+      }
+    });
+
+    test('change-event', async function () {
+      Deck.go(0, 0);
+      var events = [];
+      var off = Deck.on('change', function (e) { events.push([e.index, e.step]); });
+      Deck.next();
+      eq(JSON.stringify(events), JSON.stringify([[1, 0]]), 'events after next');
+      off();
+      Deck.next();
+      eq(events.length, 1, 'no events after off()');
+    });
+
+    test('audit-clean', async function () {
+      Deck.go(2, 1);
+      await settled();
+      var report = Deck.audit();
+      eq(JSON.stringify(report), '[]', 'audit on clean fixtures');
+      at(2, 1, 'state preserved by audit');
+      near(tl(2).time(), stepTime(2, 1), 'timeline preserved by audit');
+    });
+
+    test('audit-detects-overflow', async function () {
+      var far = document.createElement('div');
+      far.id = 'audit-far';
+      far.style.cssText = 'position:absolute;left:2000px;top:100px;width:120px;height:40px;background:red';
+      document.querySelector('[data-id="static"]').appendChild(far);
+      try {
+        var report = Deck.audit();
+        var hit = report.filter(function (r) { return r.slide === 0 && r.id === 'static'; })[0];
+        if (!hit) fail('slide 0 not reported: ' + JSON.stringify(report));
+        if (!hit.overflow.some(function (s) { return s.indexOf('#audit-far') !== -1; })) {
+          fail('#audit-far not in ' + JSON.stringify(hit.overflow));
+        }
+        eq(report.length, 1, 'only slide 0 is reported');
+        var one = Deck.audit(0);
+        eq(one.length, 1, 'audit(0) reports slide 0');
+        eq(JSON.stringify(Deck.audit(1)), '[]', 'audit(1) is clean');
+      } finally {
+        far.remove();
+      }
+    });
+
+    test('audit-detects-text-overflow', async function () {
+      var box = document.createElement('div');
+      box.id = 'audit-text';
+      box.style.cssText = 'position:absolute;left:100px;top:700px;width:200px;height:40px;' +
+        'white-space:nowrap;overflow:hidden;font-size:30px';
+      box.textContent = 'This sentence is far too long for a two hundred pixel box';
+      document.querySelector('[data-id="two-step"]').appendChild(box);
+      var ignored = document.createElement('div');
+      ignored.setAttribute('data-audit', 'ignore');
+      ignored.style.cssText = 'position:absolute;left:2400px;top:10px;width:50px;height:50px';
+      document.querySelector('[data-id="two-step"]').appendChild(ignored);
+      try {
+        var report = Deck.audit(1);
+        eq(report.length, 1, 'slide 1 reported');
+        var hits = report[0].overflow;
+        if (!hits.some(function (s) { return s.indexOf('#audit-text') !== -1; })) {
+          fail('#audit-text not in ' + JSON.stringify(hits));
+        }
+        eq(hits.length, 1, 'data-audit="ignore" element is skipped');
+      } finally {
+        box.remove();
+        ignored.remove();
+      }
+    });
+
+    test('audit-detects-vertical-overflow', async function () {
+      var box = document.createElement('div');
+      box.id = 'audit-tall';
+      box.style.cssText = 'position:absolute;left:100px;top:700px;width:300px;height:60px;overflow:hidden;' +
+        'font-size:30px;line-height:1.05';
+      box.textContent = 'Four short lines of text do not fit in a box that is only sixty pixels tall';
+      document.querySelector('[data-id="three-step"]').appendChild(box);
+      try {
+        var report = Deck.audit(2);
+        eq(report.length, 1, 'slide 2 reported');
+        if (!report[0].overflow.some(function (s) { return s.indexOf('#audit-tall') !== -1; })) {
+          fail('#audit-tall not in ' + JSON.stringify(report[0].overflow));
+        }
+      } finally {
+        box.remove();
+      }
+    });
+
+    test('presenter-message', async function () {
+      Deck.go(0, 0);
+      window.postMessage({ type: 'deck', action: 'go', index: 1, step: 0 }, '*');
+      await sleep(100);
+      at(1, 0, 'after go message');
+      window.postMessage({ type: 'deck', action: 'next' }, '*');
+      await sleep(100);
+      at(1, 1, 'after next message');
+      window.postMessage({ type: 'deck', action: 'state', index: 2, step: 3 }, '*');
+      await sleep(100);
+      at(2, 3, 'after state message');
+      window.postMessage({ type: 'other', action: 'go', index: 0, step: 0 }, '*');
+      await sleep(100);
+      at(2, 3, 'foreign message ignored');
+    });
+
+    test('no-uncaught-errors', function () {
+      eq(JSON.stringify(window.__errors), '[]', 'errors');
+    });
+
+    async function run() {
+      var passed = 0, failures = [];
+      for (var t = 0; t < tests.length; t++) {
+        try {
+          await tests[t].fn();
+          passed++;
+        } catch (e) {
+          failures.push({ test: tests[t].name, error: String((e && e.message) || e) });
+        }
+      }
+      var out = document.getElementById('results');
+      out.textContent = JSON.stringify({ passed: passed, failed: failures.length, failures: failures }, null, 1);
+      out.setAttribute('data-done', 'true');
+    }
+    window.addEventListener('load', function () { setTimeout(run, 100); });
+  })();
+</script>
+</body>
+</html>

@@ -3,17 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open lakehouse lab kickoff</title>
+<title>Build an open lakehouse: lab kickoff</title>
 <link rel="stylesheet" href="deck.css">
 </head>
 <body>
-<main id="stage">
-  <section class="slide" data-id="placeholder" data-title="Placeholder" data-layout="title">
-    <h1>Open lakehouse lab kickoff</h1>
-    <aside class="notes">Placeholder slide. Task 2 replaces this stub with the real engine and slides.</aside>
-  </section>
-</main>
+<!--
+  Stage shell. engine.js scales #stage (1920x1080) into .deck-viewport and creates the overlays at
+  load: overview (O), key help (?), jump prompt, screen-reader live region and, with #presenter, the
+  presenter view. Slides are direct children of #stage, in deck order:
+    section.slide[data-id][data-title][data-layout] ... aside.notes
+  How to write a slide module: see the comment at the top of engine.js.
+-->
+<div class="deck-viewport">
+  <main id="stage" class="stage" aria-label="Slides">
+
+    <!-- Temporary placeholder slides (Task 2). Task 3 replaces them with the real slides. -->
+    <section class="slide" data-id="placeholder-title" data-title="Build an open lakehouse" data-layout="title">
+      <h1>Build an open lakehouse</h1>
+      <p class="ph-sub">Kickoff for the hands-on lab (placeholder)</p>
+      <div class="ph-line"></div>
+      <aside class="notes">
+        <p>Placeholder title slide used to check the engine. The line under the subtitle shimmers until the first key press.</p>
+        <p>Task 3 replaces this slide with the real title slide.</p>
+      </aside>
+    </section>
+
+    <section class="slide" data-id="placeholder-divider" data-title="Part 1: the lakehouse" data-layout="divider">
+      <div class="ph-water waterline"></div>
+      <p class="ph-part">Part 1</p>
+      <h1>The lakehouse</h1>
+      <aside class="notes">Placeholder divider. Entering it plays the waterline rise. Task 3 replaces it.</aside>
+    </section>
+
+    <section class="slide" data-id="placeholder-steps" data-title="Placeholder with two steps" data-layout="content">
+      <h1>Placeholder with two steps</h1>
+      <div class="ph-cards">
+        <div class="ph-card"><p>Shown first</p></div>
+        <div class="ph-card"><p>Step 1 reveals this card</p></div>
+        <div class="ph-card"><p>Step 2 reveals this card</p></div>
+      </div>
+      <aside class="notes">Placeholder content slide with two steps. Press the right arrow to reveal each card. Task 3 replaces it.</aside>
+    </section>
+
+  </main>
+</div>
 <script src="../vendor/gsap.min.js"></script>
 <script src="engine.js"></script>
+<script src="slides/00-placeholder.js"></script>
 </body>
 </html>
