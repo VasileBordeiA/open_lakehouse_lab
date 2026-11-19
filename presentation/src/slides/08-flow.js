@@ -36,16 +36,19 @@ Deck.register('flow', {
     var ins = boxes('.flow-in .chip');     // Kafka, NiFi
     var procs = boxes('.flow-proc .chip'); // Flink, Spark
     var outs = boxes('.flow-out .chip');   // Trino, Notebooks, BI tools
-    var STORE_LEFT = 1030 - GAP, STORE_RIGHT = 1270 + GAP, STORE_IN = [484, 584], STORE_OUT = 512;
+    // The store's table (#g-table at 1060,436, 180x96) and its row of files below the waterline:
+    // arrows into the store touch the table's left edge and the first file; arrows out start at the
+    // table's right edge.
+    var TABLE_LEFT = 1060, TABLE_RIGHT = 1240, TABLE_MID = 484, FILES_MID = 575;
 
     var inArrows = ins.map(function (c, k) {
       return arrow(one('.flow-arrows-in'), { x: c.r + GAP, y: c.cy }, { x: procs[k].x - GAP, y: procs[k].cy });
     });
     var storeArrows = procs.map(function (c, k) {
-      return arrow(one('.flow-arrows-store'), { x: c.r + GAP, y: c.cy }, { x: STORE_LEFT, y: STORE_IN[k] });
+      return arrow(one('.flow-arrows-store'), { x: c.r + GAP, y: c.cy }, { x: TABLE_LEFT, y: [TABLE_MID, FILES_MID][k] });
     });
     var outArrows = outs.map(function (c) {
-      return arrow(one('.flow-arrows-out'), { x: STORE_RIGHT, y: STORE_OUT }, { x: c.x - GAP, y: c.cy });
+      return arrow(one('.flow-arrows-out'), { x: TABLE_RIGHT, y: TABLE_MID }, { x: c.x - GAP, y: c.cy });
     });
     function paths(list) { return list.map(function (p) { return p[0]; }); }
     function heads(list) { return list.map(function (p) { return p[1]; }); }

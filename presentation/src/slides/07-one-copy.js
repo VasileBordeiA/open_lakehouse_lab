@@ -16,9 +16,9 @@ Deck.register('one-copy', {
       return Array.prototype.slice.call(el.querySelectorAll(sel));
     }
 
-    // The table's files: two rows under the waterline (glyph 44x56, 96px apart).
+    // The table's files: two rows under the waterline, from the 120px margin (glyph 44x56, 96px apart).
     var group = one('.oc-files');
-    var X0 = 160, DX = 96, ROW_A = 600, ROW_B = 690, W = 44, H = 56;
+    var X0 = 120, DX = 96, ROW_A = 600, ROW_B = 690, W = 44, H = 56;
     var base = [], settled = [], fresh = [], small = [];
     var i;
     for (i = 0; i < 15; i++) base.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_A, W, H, 'file'));
@@ -28,9 +28,10 @@ Deck.register('one-copy', {
       settled.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_B, W, H, 'file'));
       fresh.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_B, W, H, 'file is-new'));
     }
-    // Four small files at the end of the first row, right under the maintenance job, and the one
-    // file it rewrites them into (it takes the first of their two slots).
-    var SMALL_X = [1600, 1636, 1672, 1708], MERGED_X = X0 + 15 * DX;
+    // Four small files at the end of the first row, centred under the maintenance arrow (x 1640),
+    // and the one file it rewrites them into, centred under the same arrow.
+    var ARROW_X = 1640;
+    var SMALL_X = [ARROW_X - 68, ARROW_X - 32, ARROW_X + 4, ARROW_X + 40], MERGED_X = ARROW_X - W / 2;
     SMALL_X.forEach(function (x) { small.push(Kit.use(group, 'g-file', x, ROW_A + 20, 28, 36, 'file')); });
     var merged = Kit.use(group, 'g-file', MERGED_X, ROW_A, W, H, 'file is-new');
 

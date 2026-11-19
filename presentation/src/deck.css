@@ -26,26 +26,41 @@
  *
  *   Text:  .lede (36px subhead), .body (32px), .quiet (secondary colour), .mono,
  *          .source (24px attribution, bottom-left), .label (26px HTML diagram label)
+ *          .item-name + .item-line   a named thing and its one-line description (34px semibold
+ *                             over 28px secondary): agenda parts, columns, rows, captions
  *   HTML components:
  *          .chip              engine chip: pill with an engine name (no logos)
- *          .chip.is-solid     filled chip (slide 8: "in your lab"); .chip.is-quiet: dimmer
- *          .code              code panel (abyss, ice text); .code.is-light on ice; add a
- *                             .code-tag ("Spark SQL", "Trino") inside every panel
+ *          .chip.is-solid     filled chip (slide 8: "what you run in the lab"); .chip.is-quiet
+ *          <pre class="code">  code panel (abyss, ice text); .code.is-light on ice; put a
+ *                             <span class="code-tag">Trino</span> (or "Spark SQL") first inside
+ *                             every panel. Add .at + inline left/top/width to place it.
+ *          check / cross      <svg class="check" viewBox="0 0 56 56">
+ *                               <rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/>
+ *                               <path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+ *                             cross: class="check is-cross" with
+ *                               <path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/>
+ *                             .check.is-conflict (with the cross): buoy, only for a commit
+ *                             conflict. Works as HTML inline SVG or nested inside a .stage-svg.
  *   SVG vocabulary (classes on SVG elements; symbols live in the hidden #deck-sprite in index.html):
  *          <use href="#g-file" class="file">            data file: filled page with a folded corner
  *          <use href="#g-meta" class="file is-meta">    metadata file: outline with text lines
  *              modifiers: .is-new (buoy: new or rewritten file), .on-dark (on abyss water)
+ *          <use href="#g-table" x y width height>       a table: header + three rows (any size;
+ *                             strokes stay 2.5/1.5px)
  *          <use href="#g-catalog" class="catalog">      catalog: a cylinder
- *          .node              rounded box (rect rx 14): stroke current, ice fill
- *          .snap > rect + text  snapshot node S1, S2...; .snap.is-current adds the buoy ring
- *                             (<rect class="snap-ring"> 8px outside the node)
- *          .pointer + .pointer-dot   reference line with a dot head; .is-change turns it buoy
+ *          .node              rounded box (set rx="14"): stroke current, ice fill
+ *          .snap > rect.snap-box + text (+ rect.snap-ring)   snapshot node S1, S2... (72x72, rx 12;
+ *                             a bare rect inside .snap renders the same; put the text at the
+ *                             node's centre x and top + 45). .snap.is-current shows the buoy
+ *                             ring: <rect class="snap-ring" rx="16"> 8px outside the node.
+ *          .pointer + .pointer-dot   reference line with a dot head (r="6"); .is-change: buoy
  *          .arrow + .arrow-head      data-flow line and its head; the head is a path drawn with
  *                             its tip at 0,0 pointing right (d="M-16,-9 L0,0 L-16,9 Z"); place
  *                             it with transform="translate(x y) rotate(deg)"
- *          .waterline-line + .water  a local waterline inside a diagram; fill the water rect
- *                             with fill="url(#g-water)" (or #g-water-fade to fade out)
- *          .d-label           24px diagram text; .is-quiet, .is-strong, .on-dark, .mono, .is-end
+ *          .waterline-line    a local waterline inside a diagram; draw the water under it as a
+ *                             <rect fill="url(#g-water)"> (or url(#g-water-fade) to fade out)
+ *          .d-label           24px diagram text; .is-quiet, .is-strong, .is-big (26px),
+ *                             .on-dark, .mono, .is-end, .is-middle (text-anchor)
  *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
  *   Motion helpers: src/kit.js (window.Kit: draw, enter, fade, use, box).
  */
@@ -91,6 +106,8 @@
   --fs-h1: 80px;        /* slide headline */
   --fs-sub: 36px;       /* subhead, lede */
   --fs-body: 32px;      /* body text */
+  --fs-name: 34px;      /* .item-name */
+  --fs-line: 28px;      /* .item-line */
   --fs-label: 26px;     /* HTML labels, captions */
   --fs-small: 24px;     /* SVG labels, chips, attributions */
   --fs-code: 26px;      /* code panels */
@@ -465,6 +482,8 @@ kbd {
 .lede { font-size: var(--fs-sub); line-height: 1.3; color: var(--text-2); }
 .body { font-size: var(--fs-body); line-height: 1.35; }
 .label { font-size: var(--fs-label); line-height: 1.3; }
+.item-name { font: 600 var(--fs-name)/1.2 var(--font-body); color: var(--abyss); }
+.item-line { margin-top: 4px; font-size: var(--fs-line); line-height: 1.35; color: var(--text-2); }
 .quiet { color: var(--text-2); }
 .mono { font-family: var(--font-mono); }
 .source {
@@ -502,6 +521,7 @@ kbd {
   font: 400 var(--fs-code)/1.45 var(--font-mono);
   white-space: pre;
 }
+.code.at { position: absolute; }                    /* .code sets relative; .at must still win */
 .code.is-light { background: var(--abyss-06); color: var(--abyss); }
 .code-tag {
   position: absolute;
@@ -511,6 +531,15 @@ kbd {
   color: var(--glacier);
 }
 .code.is-light .code-tag { color: var(--current); }
+
+/* Check and cross marks (56x56 viewBox). The default is the ticked state. */
+.check { width: 56px; height: 56px; overflow: visible; }
+.check-box { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
+.check-mark, .check-cross { fill: none; stroke: var(--current); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.check.is-cross .check-box { fill: var(--ice); stroke: var(--abyss-40); }
+.check.is-cross .check-cross { stroke: var(--text-2); }
+.check.is-conflict .check-box { fill: var(--buoy-wash); stroke: var(--buoy); }
+.check.is-conflict .check-cross { stroke: var(--buoy); }
 
 /* 4.4 SVG diagram vocabulary. */
 .stage-svg {                                        /* full-stage diagram: SVG units = stage px */
@@ -551,6 +580,12 @@ kbd {
 .g-fold { fill: none; }
 .g-ink { fill: none; stroke: var(--file-ink, var(--current)); }
 
+/* Table glyph (#g-table): body, header band, rules, frame. Strokes do not scale with the size. */
+.g-table-body { fill: var(--ice); }
+.g-table-head { fill: var(--glacier-35); }
+.g-table-rule { stroke: rgba(31, 122, 134, 0.55); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.g-table-frame { fill: none; stroke: var(--current); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+
 /* Catalog cylinder. */
 .catalog { --cyl-fill: var(--ice); --cyl-top: var(--glacier-35); --cyl-stroke: var(--current); }
 .g-cyl-body, .g-cyl-top {
@@ -563,7 +598,7 @@ kbd {
 
 /* Boxes, snapshots, pointers, arrows, local waterlines. */
 .node { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }      /* set rx="14" */
-.snap rect.snap-box { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
+.snap > rect:not(.snap-ring), .snap rect.snap-box { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
 .snap text { font: 600 var(--fs-small) var(--font-body); fill: var(--abyss); text-anchor: middle; }
 .snap-ring { fill: none; stroke: var(--buoy); stroke-width: 3; opacity: 0; }
 .snap.is-current .snap-ring { opacity: 1; }
@@ -618,19 +653,12 @@ kbd {
 .route-path { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .route-node circle { fill: var(--ice); stroke: var(--current); stroke-width: 3; }
 .route-node text { font: 600 26px var(--font-body); fill: var(--current); text-anchor: middle; }
-.route-title { font: 600 34px/1.2 var(--font-body); }
-.route-line { margin-top: 4px; font-size: var(--fs-label); line-height: 1.35; color: var(--text-2); white-space: nowrap; }
+.route-part { white-space: nowrap; }
 
 /* 3. Warehouse + lake = lakehouse. */
 .lh-box { fill: var(--ice); stroke: var(--current); stroke-width: 3; }
-.lh-table-body { fill: var(--ice); }
-.lh-table-head { fill: var(--glacier-35); }
-.lh-table-frame { fill: none; stroke: var(--current); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.lh-table-rule { stroke: rgba(31, 122, 134, 0.55); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .lh-op { fill: none; stroke: var(--abyss-40); stroke-width: 5; stroke-linecap: round; }
 .lh-col { top: 702px; width: 440px; }
-.lh-name { font: 600 36px/1.2 var(--font-body); }
-.lh-fact { margin-top: 8px; font-size: var(--fs-body); line-height: 1.35; color: var(--text-2); }
 
 /* 4. A working definition. The opening quote mark hangs in the margin; a short rule separates
    the quote from its source. */
@@ -648,8 +676,6 @@ kbd {
 
 /* 5. What makes it open. */
 .open-row { left: var(--margin); width: 680px; }
-.open-name { font: 600 36px/1.2 var(--font-body); }
-.open-line { margin-top: 6px; font-size: var(--fs-body); line-height: 1.35; color: var(--text-2); }
 .open-chip { transform: translateX(-50%); }
 
 /* 6. The lakehouse checklist. Final state: every box ticked. */
@@ -665,23 +691,16 @@ kbd {
   line-height: 1.3;
 }
 .checklist li:last-child { border-bottom: 2px solid var(--abyss-12); }
-.check { flex: none; width: 56px; height: 56px; overflow: visible; }
-.check-box { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
-.check-mark { fill: none; stroke: var(--current); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.checklist .check { flex: none; }
 
 /* 7. One copy, many workloads. */
-.workload { top: 270px; width: 320px; text-align: center; }
-.workload-name { margin-bottom: 14px; font: 600 30px/1.2 var(--font-body); white-space: nowrap; }
+.workload { top: 266px; width: 340px; text-align: center; }  /* 340px boxes on 340px centres */
+.workload .item-name { margin-bottom: 12px; white-space: nowrap; }
 .oc-copy { left: var(--margin); top: 808px; }
-.oc-copy-name { font: 600 34px/1.2 var(--font-body); }
-.oc-copy-line { margin-top: 4px; font-size: var(--fs-label); line-height: 1.35; color: var(--text-2); }
 
 /* 8. Ingest, process, consume. */
-.flow-stage { top: 284px; font: 600 30px/1.2 var(--font-body); }
-.flow-what { margin-top: 8px; font-size: var(--fs-small); line-height: 1.3; color: var(--text-2); }
-.flow-table-head { fill: var(--glacier-35); }
-.flow-table-frame { fill: none; stroke: var(--current); stroke-width: 2.5; }
-.flow-table-rule { stroke: rgba(31, 122, 134, 0.55); stroke-width: 1.5; }
+.flow-stage { top: 280px; }
+.flow-item .item-line { margin-top: 6px; }
 .flow-legend {
   left: var(--margin);
   top: 962px;
