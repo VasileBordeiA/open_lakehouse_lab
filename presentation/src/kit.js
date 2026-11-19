@@ -30,6 +30,14 @@
  *                                        folded corner, as #g-meta draws it, without the text
  *                                        lines): <g class="file is-meta [cls]">, for files that
  *                                        hold content, such as a metadata file with snapshots
+ *   Kit.odometer(el, text)               turn an HTML element into a rolling number showing text
+ *                                        (e.g. '1,200'): each digit becomes a clipped column of
+ *                                        0-9 (.odo-col, data-audit="ignore"); other characters stay
+ *                                        as they are. Returns el. Style the number on el (.odo)
+ *   Kit.roll(tl, el, text, vars?, pos?)  roll an odometer to text (same format, e.g. '1,207'):
+ *                                        changed digits tick through the digits between
+ *                                        (power1.inOut, 0.7 s). Call in timeline order: each roll
+ *                                        starts from the value the previous one left
  *   Kit.box(el)                          an HTML element's box in stage pixels:
  *                                        { x, y, w, h, r (right), b (bottom), cx, cy }
  *   Kit.length(el)                       stroke length of a path, line, polyline, rect or circle
@@ -170,6 +178,49 @@
         'M' + (x + w - f) + ',' + y + ' V' + (y + f - 4) + ' Q' + (x + w - f) + ',' + (y + f) + ' ' +
         (x + w - f + 4) + ',' + (y + f) + ' H' + (x + w) });
       return g;
+    },
+
+    // A digit column shows digit d at yPercent -10 * d (its strip holds the ten digits, one per
+    // line). The columns are clipped on purpose, so they carry data-audit="ignore".
+    odometer: function (el, text) {
+      el.textContent = '';
+      el.classList.add('odo');
+      el.setAttribute('aria-label', text);
+      el._odo = { text: text, strips: [] };
+      text.split('').forEach(function (ch) {
+        var span = document.createElement('span');
+        if (/[0-9]/.test(ch)) {
+          span.className = 'odo-col';
+          span.setAttribute('data-audit', 'ignore');
+          span.setAttribute('aria-hidden', 'true');
+          var strip = document.createElement('span');
+          strip.className = 'odo-strip';
+          strip.textContent = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9';
+          span.appendChild(strip);
+          gsap.set(strip, { yPercent: -10 * Number(ch) });
+          el._odo.strips.push(strip);
+        } else {
+          span.className = 'odo-sep';
+          span.setAttribute('aria-hidden', 'true');
+          span.textContent = ch;
+          el._odo.strips.push(null);
+        }
+        el.appendChild(span);
+      });
+      return el;
+    },
+
+    roll: function (tl, el, text, vars, pos) {
+      var v = assign({ duration: 0.7, ease: 'power1.inOut' }, vars);
+      var from = el._odo.text;
+      var sub = gsap.timeline();
+      el._odo.strips.forEach(function (strip, i) {
+        if (!strip || from.charAt(i) === text.charAt(i)) return;
+        sub.fromTo(strip, { yPercent: -10 * Number(from.charAt(i)) },
+          { yPercent: -10 * Number(text.charAt(i)), duration: v.duration, ease: v.ease, immediateRender: false }, 0);
+      });
+      el._odo.text = text;
+      return tl.add(sub, pos);
     },
 
     box: function (el) {

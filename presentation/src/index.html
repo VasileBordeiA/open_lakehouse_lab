@@ -697,6 +697,176 @@
       </aside>
     </section>
 
+    <!-- 19. Two ways to change a few rows (copy-on-write and merge-on-read) =========== -->
+    <section class="slide" data-id="cow-mor" data-title="Copy-on-write or merge-on-read" data-layout="waterline" style="--waterline-y: 420px">
+      <h1>Two ways to change a few rows</h1>
+      <!-- Left half: copy-on-write. Right half: merge-on-read. The same data file and the same
+           change (2 of its 6 rows) on both sides; files, rows, labels and pointers are drawn by
+           slides/19-cow-mor.js. Readers sit above the water, files below it. -->
+      <div class="cm-head at" style="left: 120px; top: 250px">
+        <p class="item-name">Copy-on-write</p>
+        <p class="item-line">Spark, as set on the lab’s table</p>
+      </div>
+      <div class="cm-head at" style="left: 1080px; top: 250px">
+        <p class="item-name">Merge-on-read</p>
+        <p class="item-line">Spark if the table says so; Trino always</p>
+      </div>
+      <svg class="stage-svg cm-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="cm-label">
+        <title id="cm-label">The same data file of six rows, and the same change to two of its rows, handled two ways. Copy-on-write writes a new copy of the whole file with the two rows changed; the old file is no longer used by the new snapshot but is kept for older ones, and a reader reads just the new file. Merge-on-read leaves the file as it is and writes a small delete file that marks the two old rows as deleted, plus a small data file with their new versions; a reader reads all three and merges them.</title>
+        <g class="cm-files"></g>
+        <g class="cm-lines"></g>
+        <g class="cm-labels"></g>
+      </svg>
+      <span class="chip cm-chip cm-reader-cow at" style="left: 630px; top: 344px">Reader</span>
+      <span class="chip cm-chip cm-reader-mor at" style="left: 1400px; top: 344px">Reader</span>
+      <div class="cm-trade cm-trade-cow at" style="left: 120px; top: 790px">
+        <p class="item-name">Slower writes, fastest reads</p>
+        <p class="item-line">Fine for occasional changes</p>
+      </div>
+      <div class="cm-trade cm-trade-mor at" style="left: 1080px; top: 790px">
+        <p class="item-name">Fast small writes, slower reads</p>
+        <p class="item-line">Compaction later folds the deletes in</p>
+      </div>
+      <p class="body bottom-line cm-uses at">Used for GDPR deletes, corrections and upserts; delete files need format v2.</p>
+      <aside class="notes">
+        <p>Changing single rows is an everyday job for a table: honouring a GDPR deletion request, fixing a wrong value, or upserting a batch of changes.</p>
+        <p>There are two ways to write such a change. Copy-on-write, on the left, writes a new copy of every data file that holds a changed row, and the next snapshot uses the copy instead of the old file. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and every reader merges them at query time.</p>
+        <p>So copy-on-write makes writes slower and keeps reads as fast as possible, while merge-on-read makes small writes cheap and reads do extra work until a compaction rewrites the files. On a copy of the lab’s table, changing one row with copy-on-write rewrote a 325-row file; with merge-on-read it wrote one small delete file and a one-row data file.</p>
+        <p>Delete files came with version 2 of the format; Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties, while Trino always writes delete files, and either way the old file stays in storage for older snapshots.</p>
+        <p>Your lab table is format version 2 and copy-on-write, set when notebook 01 creates it, and in notebook 03 you’ll see the rewritten files appear in the storage console.</p>
+      </aside>
+    </section>
+
+    <!-- 20. MERGE sorts changes into updates and inserts ============================== -->
+    <section class="slide" data-id="merge" data-title="MERGE INTO" data-layout="content">
+      <h1>MERGE sorts changes into updates and inserts</h1>
+      <!-- The statement is notebook 03's MERGE. Source rows (the 15 changes, ordered by event time),
+           lanes and arrows are drawn by slides/20-merge.js; the counter is a Kit.odometer. -->
+      <div class="code is-lines at mg-code" style="left: 120px; top: 256px; width: 880px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">MERGE INTO open_lakehouse.events_enriched AS target</span>
+        <span class="code-line">USING event_changes AS source</span>
+        <span class="code-line">ON target.event_id = source.event_id</span>
+        <span class="code-line">WHEN MATCHED THEN UPDATE SET *</span>
+        <span class="code-line">WHEN NOT MATCHED THEN INSERT *</span>
+      </div>
+      <div class="mg-source at" style="left: 1110px; top: 272px">
+        <span class="mono mg-name">event_changes</span><span class="mg-count">15 rows</span>
+      </div>
+      <div class="mg-lane mg-lane-1 at" style="left: 120px; top: 640px">
+        <p class="item-name">Matched: update</p>
+        <p class="item-line">8 corrections replace their rows</p>
+      </div>
+      <div class="mg-lane mg-lane-2 at" style="left: 120px; top: 790px">
+        <p class="item-name">Not matched: insert</p>
+        <p class="item-line">7 late events are added</p>
+      </div>
+      <svg class="stage-svg mg-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mg-label">
+        <title id="mg-label">A MERGE INTO statement in Spark SQL, with events_enriched as the target and the view event_changes as the source, matched on event_id. Fifteen source rows sort into two lanes: the 8 corrections whose event id is already in the table are updated, and the 7 late events whose id is new are inserted. The table goes from 1,200 to 1,207 rows: updates replace rows, inserts add them.</title>
+        <g class="mg-arrows"></g>
+        <g class="mg-tokens"></g>
+      </svg>
+      <div class="mg-target at" style="left: 1560px; top: 686px">
+        <p class="mono mg-name">events_enriched</p>
+      </div>
+      <p class="mg-counter at" style="left: 1560px; top: 850px"><span class="mg-num">1,200</span> <span class="mg-rows">rows</span></p>
+      <p class="body bottom-line mg-commit at">One statement, one commit: readers see all 15 changes or none.</p>
+      <aside class="notes">
+        <p>MERGE INTO compares a source with a target table, matches rows on a key and decides row by row: update the rows that match, insert the ones that don’t. Doing both in one statement is called an upsert.</p>
+        <p>In notebook 03 the source is event_changes, a temporary view over a file of 15 changes: 8 corrections to purchases already in the table, and 7 late events that hadn’t arrived yet.</p>
+        <p>The 8 matched rows take every column from the source and replace their old versions, so the count doesn’t move. The 7 unmatched ones are inserted, which takes the table from 1,200 to 1,207 rows.</p>
+        <p>It all lands in one commit, so one snapshot: anyone reading the table sees none of the 15 changes or all of them. If an event_id already in the table appeared twice in the source, Spark couldn’t tell which change should win and would stop with an error, so the notebook checks the ids first.</p>
+        <p>You’ll run this exact statement in notebook 03 and then count the rows from Trino.</p>
+      </aside>
+    </section>
+
+    <!-- 21. Time travel ================================================================= -->
+    <section class="slide" data-id="time-travel" data-title="Time travel" data-layout="content">
+      <h1>Read the table as it was</h1>
+      <!-- The lab's three snapshots after notebook 03 (create, MERGE, UPDATE) under a local
+           waterline; the live table reads the current one, the "read as of" reader moves back to
+           S1 and its result changes. Drawn by slides/21-time-travel.js. -->
+      <svg class="stage-svg tt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="tt-label">
+        <title id="tt-label">Three snapshots of the lab's table: S1 from the first load, S2 from the MERGE and S3, the current one, from the UPDATE. The live table reads S3 and has 1,207 rows. A query that reads as of a snapshot first reads S3, then moves back to S1 and returns 1,200 rows, while the live table still has 1,207. Below, the same query in Trino and in Spark SQL, by snapshot id or by time.</title>
+        <g class="tt-water"></g>
+        <g class="tt-links"></g>
+        <g class="tt-nodes"></g>
+        <g class="tt-pointers"></g>
+      </svg>
+      <div class="tt-reader tt-live at" style="left: 1425px; top: 250px">
+        <span class="chip tt-chip">Live table</span>
+        <p class="tt-value"><span class="tt-num">1,207</span> <span class="tt-rows">rows</span></p>
+      </div>
+      <div class="tt-reader tt-asof at" style="left: 920px; top: 250px">
+        <span class="chip tt-chip">Read as of</span>
+        <p class="tt-value"><span class="tt-num">1,207</span> <span class="tt-rows">rows</span></p>
+      </div>
+      <div class="code is-lines at tt-code tt-code-trino" style="left: 120px; top: 630px; width: 946px">
+        <span class="code-tag">Trino</span>
+        <span class="code-line">SELECT count(*)</span>
+        <span class="code-line">FROM iceberg.open_lakehouse.events_enriched</span>
+        <span class="code-line">FOR VERSION AS OF &lt;snapshot_id&gt;</span>
+        <span class="code-line quiet">-- or by time:</span>
+        <span class="code-line">FOR TIMESTAMP AS OF TIMESTAMP '2026-11-19 09:00:00 UTC'</span>
+      </div>
+      <div class="code is-lines at tt-code tt-code-spark" style="left: 1106px; top: 630px; width: 694px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">SELECT count(*)</span>
+        <span class="code-line">FROM open_lakehouse.events_enriched</span>
+        <span class="code-line">VERSION AS OF &lt;snapshot_id&gt;</span>
+        <span class="code-line quiet">-- or by time:</span>
+        <span class="code-line">TIMESTAMP AS OF '2026-11-19 09:00:00'</span>
+      </div>
+      <p class="body bottom-line tt-uses at">Audit a past report, reproduce a training set, recover from a mistake.</p>
+      <aside class="notes">
+        <p>Every snapshot stays readable until it is expired, so you can query the table as it was at any of them: that is time travel.</p>
+        <p>These are your table’s snapshots at the end of notebook 03: S1 from the first load in notebook 01, S2 from the MERGE and S3 from the UPDATE. The live table reads S3 and has 1,207 rows; reading as of S1 gives 1,200, the count before the MERGE.</p>
+        <p>Time travel only reads: afterwards the live table still has 1,207 rows, and making an old snapshot current again is a rollback, a separate procedure.</p>
+        <p>You pick the snapshot by its id, or by a time, which selects the snapshot that was current then. Trino puts FOR VERSION AS OF or FOR TIMESTAMP AS OF after the table name, and Spark SQL uses VERSION AS OF and TIMESTAMP AS OF; Spark reads the time in the session’s time zone, which is UTC in the lab.</p>
+        <p>That is how you audit what a report saw last month, rebuild a model’s training set exactly, or find and undo a bad write. In notebook 03 you’ll list the snapshots, read the first one from Spark and from Trino, and can roll a scratch copy back.</p>
+      </aside>
+    </section>
+
+    <!-- 22. Branches and tags ========================================================= -->
+    <section class="slide" data-id="branches-tags" data-title="Branches and tags" data-layout="content">
+      <h1>Branches and tags give snapshots names</h1>
+      <!-- A git-like graph: main S1-S4, the audit branch (made at S4, then one commit of its own),
+           the eom-2026-10 tag on S2, with retention. Each step types the statement that does it.
+           Drawn by slides/22-branches-tags.js. -->
+      <svg class="stage-svg bt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="bt-label">
+        <title id="bt-label">A table's main branch with snapshots S1 to S4; S4 is current. Creating the branch audit, kept for 7 days, adds a name that points at S4. A DELETE written to the audit branch commits a new snapshot, S5, that only the branch sees, and the audit name moves to it, while main stays on S4. The tag eom-2026-10, kept for 180 days, is a fixed name for S2.</title>
+        <g class="bt-links"></g>
+        <g class="bt-nodes"></g>
+        <g class="bt-refs"></g>
+      </svg>
+      <div class="code is-lines at bt-code" style="left: 120px; top: 636px; width: 920px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">  CREATE BRANCH audit RETAIN 7 DAYS;</span>
+        <span class="code-line">DELETE FROM open_lakehouse.events_scratch.branch_audit</span>
+        <span class="code-line">  WHERE region = 'north';</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">  CREATE TAG `eom-2026-10` AS OF VERSION &lt;snapshot_id&gt;</span>
+        <span class="code-line">  RETAIN 180 DAYS;</span>
+      </div>
+      <div class="bt-def bt-def-branch at" style="left: 1120px; top: 676px">
+        <p class="item-name">Branch</p>
+        <p class="item-line">Its own line of commits, apart from main</p>
+      </div>
+      <div class="bt-def bt-def-tag at" style="left: 1120px; top: 820px">
+        <p class="item-name">Tag</p>
+        <p class="item-line">A fixed name for one snapshot</p>
+      </div>
+      <aside class="notes">
+        <p>A branch is a named line of snapshots and a tag is a name fixed to one snapshot, much like in git; every table already has one branch, main, which normal reads and writes use.</p>
+        <p>Creating the audit branch adds only a name. A write that names the branch, like this DELETE on branch_audit, commits a snapshot that only the branch sees, so the table’s readers stay on S4 while you check the change.</p>
+        <p>That pattern is called write-audit-publish: if the checks pass and main hasn’t moved, the fast_forward procedure moves main up to the branch.</p>
+        <p>The tag eom-2026-10 marks the snapshot from the end of October, so a month-end report can be rerun on exactly that data. Retention says how long a name is kept: snapshot expiry never removes the snapshot a branch or tag points to, and it drops the name once that snapshot is older than the retention.</p>
+        <p>You read a branch or a tag by name, with VERSION AS OF 'audit' in Spark SQL or FOR VERSION AS OF 'eom-2026-10' in Trino.</p>
+        <p>Not in the lab: try it later on a scratch table, such as the copy notebook 03 makes for its rollback exercise.</p>
+      </aside>
+    </section>
+
   </main>
 </div>
 <script src="../vendor/gsap.min.js"></script>
@@ -714,5 +884,9 @@
 <script src="slides/16-design-callouts.js"></script>
 <script src="slides/17-snapshots.js"></script>
 <script src="slides/18-conflict.js"></script>
+<script src="slides/19-cow-mor.js"></script>
+<script src="slides/20-merge.js"></script>
+<script src="slides/21-time-travel.js"></script>
+<script src="slides/22-branches-tags.js"></script>
 </body>
 </html>

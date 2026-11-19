@@ -46,7 +46,10 @@
  *                             (left/top/width/height in px, set by the module); glacier tint with
  *                             a glacier left edge on abyss, current tint on .is-light. Put bands
  *                             before the lines so the text paints on top.
- *          check / cross      <svg class="check" viewBox="0 0 56 56">
+ *          .odo               rolling number built by Kit.odometer(el, '1,200') and moved with
+ *                             Kit.roll(tl, el, '1,207'): a counter that ticks (slides 20, 21);
+ *                             set font and colour on the element (buoy once it has changed)
+ *          check / cross     <svg class="check" viewBox="0 0 56 56">
  *                               <rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/>
  *                               <path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
  *                             cross: class="check is-cross" with
@@ -82,7 +85,7 @@
  *                             .on-dark, .mono, .is-end, .is-middle (text-anchor)
  *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
  *   Motion and drawing helpers: src/kit.js (window.Kit: draw, enter, fade, type, use, svg, curve,
- *          pointer, snap, page, box).
+ *          pointer, snap, page, odometer, roll, box).
  */
 
 /* 1. Fonts ------------------------------------------------------------------------------------ */
@@ -569,6 +572,13 @@ kbd {
 }
 .code.is-light .code-band { border-left-color: var(--current); background: rgba(31, 122, 134, 0.10); }
 
+/* Rolling number (Kit.odometer): one clipped column of 0-9 per digit; the strip moves by
+   yPercent -10 per digit. Size and colour the number on the .odo element itself. */
+.odo { display: inline-flex; align-items: flex-start; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.odo-col { display: inline-block; height: 1.15em; overflow: hidden; }
+.odo-strip { display: block; line-height: 1.15em; white-space: pre; }
+.odo-sep { display: inline-block; line-height: 1.15em; }
+
 /* Check and cross marks (56x56 viewBox). The default is the ticked state. */
 .check { width: 56px; height: 56px; overflow: visible; }
 .check-box { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
@@ -807,3 +817,36 @@ kbd {
 
 /* 18. Two writers, one commit at a time. */
 .cf-chip { transform: translateX(-50%); }
+
+/* 19. Two ways to change a few rows: copy-on-write (left) and merge-on-read (right). Files, rows,
+   delete marks and pointers are drawn by slides/19-cow-mor.js. A file's rows are bars inside its
+   page; a row that changed is buoy (new). */
+.cm-chip { transform: translateX(-50%); }
+.cm-row { fill: var(--glacier); }
+.cm-row.is-new { fill: var(--buoy); }
+.cm-pick { fill: none; stroke: var(--abyss); stroke-width: 2; }            /* a row about to change */
+.cm-strike, .cm-entry { fill: none; stroke: var(--buoy); stroke-width: 3; stroke-linecap: round; }
+.cm-split { stroke: var(--abyss-12); stroke-width: 2; }
+.file.cm-del { --file-fill: var(--ice); }                                  /* a delete file: buoy outline */
+
+/* 20. MERGE sorts changes into updates and inserts. Source rows are tokens (an id in a rounded
+   box) that move into the two lanes; the target's row count is a Kit.odometer. */
+.mg-name { font-size: var(--fs-small); line-height: 1.3; color: var(--abyss); }
+.mg-count { margin-left: 16px; font-size: var(--fs-small); line-height: 1.3; color: var(--text-2); }
+.mg-token rect { fill: var(--ice); stroke: var(--current); stroke-width: 2; }
+.mg-token text { font: 400 var(--fs-small) var(--font-mono); fill: var(--abyss); text-anchor: middle; }
+.mg-slot { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-dasharray: 6 7; }   /* where a source row was */
+.mg-counter { display: flex; align-items: baseline; gap: 14px; margin: 0; }
+.mg-num { font: 600 64px var(--font-head); color: var(--abyss); }
+.mg-rows { font-size: var(--fs-label); color: var(--text-2); }
+
+/* 21. Read the table as it was. Each reader is its chip followed by its result; the "read as of"
+   reader moves as one block (GSAP x on the box, which has no CSS transform of its own). */
+.tt-reader { display: flex; align-items: center; gap: 18px; }
+.tt-value { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.tt-num { font: 600 44px var(--font-body); color: var(--abyss); }
+.tt-rows { font-size: var(--fs-line); color: var(--text-2); }
+
+/* 22. Branches and tags give snapshots names: refs are a mono name plus its retention, joined to
+   their snapshot by a pointer. */
+.bt-ref-name { font: 400 var(--fs-label) var(--font-mono); fill: var(--abyss); }   /* Plex Mono ships in 400 only */

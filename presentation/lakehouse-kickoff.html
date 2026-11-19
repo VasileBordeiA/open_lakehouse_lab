@@ -54,7 +54,10 @@
  *                             (left/top/width/height in px, set by the module); glacier tint with
  *                             a glacier left edge on abyss, current tint on .is-light. Put bands
  *                             before the lines so the text paints on top.
- *          check / cross      <svg class="check" viewBox="0 0 56 56">
+ *          .odo               rolling number built by Kit.odometer(el, '1,200') and moved with
+ *                             Kit.roll(tl, el, '1,207'): a counter that ticks (slides 20, 21);
+ *                             set font and colour on the element (buoy once it has changed)
+ *          check / cross     <svg class="check" viewBox="0 0 56 56">
  *                               <rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/>
  *                               <path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
  *                             cross: class="check is-cross" with
@@ -90,7 +93,7 @@
  *                             .on-dark, .mono, .is-end, .is-middle (text-anchor)
  *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
  *   Motion and drawing helpers: src/kit.js (window.Kit: draw, enter, fade, type, use, svg, curve,
- *          pointer, snap, page, box).
+ *          pointer, snap, page, odometer, roll, box).
  */
 
 /* 1. Fonts ------------------------------------------------------------------------------------ */
@@ -577,6 +580,13 @@ kbd {
 }
 .code.is-light .code-band { border-left-color: var(--current); background: rgba(31, 122, 134, 0.10); }
 
+/* Rolling number (Kit.odometer): one clipped column of 0-9 per digit; the strip moves by
+   yPercent -10 per digit. Size and colour the number on the .odo element itself. */
+.odo { display: inline-flex; align-items: flex-start; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.odo-col { display: inline-block; height: 1.15em; overflow: hidden; }
+.odo-strip { display: block; line-height: 1.15em; white-space: pre; }
+.odo-sep { display: inline-block; line-height: 1.15em; }
+
 /* Check and cross marks (56x56 viewBox). The default is the ticked state. */
 .check { width: 56px; height: 56px; overflow: visible; }
 .check-box { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
@@ -815,6 +825,39 @@ kbd {
 
 /* 18. Two writers, one commit at a time. */
 .cf-chip { transform: translateX(-50%); }
+
+/* 19. Two ways to change a few rows: copy-on-write (left) and merge-on-read (right). Files, rows,
+   delete marks and pointers are drawn by slides/19-cow-mor.js. A file's rows are bars inside its
+   page; a row that changed is buoy (new). */
+.cm-chip { transform: translateX(-50%); }
+.cm-row { fill: var(--glacier); }
+.cm-row.is-new { fill: var(--buoy); }
+.cm-pick { fill: none; stroke: var(--abyss); stroke-width: 2; }            /* a row about to change */
+.cm-strike, .cm-entry { fill: none; stroke: var(--buoy); stroke-width: 3; stroke-linecap: round; }
+.cm-split { stroke: var(--abyss-12); stroke-width: 2; }
+.file.cm-del { --file-fill: var(--ice); }                                  /* a delete file: buoy outline */
+
+/* 20. MERGE sorts changes into updates and inserts. Source rows are tokens (an id in a rounded
+   box) that move into the two lanes; the target's row count is a Kit.odometer. */
+.mg-name { font-size: var(--fs-small); line-height: 1.3; color: var(--abyss); }
+.mg-count { margin-left: 16px; font-size: var(--fs-small); line-height: 1.3; color: var(--text-2); }
+.mg-token rect { fill: var(--ice); stroke: var(--current); stroke-width: 2; }
+.mg-token text { font: 400 var(--fs-small) var(--font-mono); fill: var(--abyss); text-anchor: middle; }
+.mg-slot { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-dasharray: 6 7; }   /* where a source row was */
+.mg-counter { display: flex; align-items: baseline; gap: 14px; margin: 0; }
+.mg-num { font: 600 64px var(--font-head); color: var(--abyss); }
+.mg-rows { font-size: var(--fs-label); color: var(--text-2); }
+
+/* 21. Read the table as it was. Each reader is its chip followed by its result; the "read as of"
+   reader moves as one block (GSAP x on the box, which has no CSS transform of its own). */
+.tt-reader { display: flex; align-items: center; gap: 18px; }
+.tt-value { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.tt-num { font: 600 44px var(--font-body); color: var(--abyss); }
+.tt-rows { font-size: var(--fs-line); color: var(--text-2); }
+
+/* 22. Branches and tags give snapshots names: refs are a mono name plus its retention, joined to
+   their snapshot by a pointer. */
+.bt-ref-name { font: 400 var(--fs-label) var(--font-mono); fill: var(--abyss); }   /* Plex Mono ships in 400 only */
 </style>
 </head>
 <body>
@@ -1504,6 +1547,176 @@ kbd {
         <p>Writer 1 finishes first, and the catalog swaps the table’s pointer from S1 to S2. Writer 2 then asks the catalog to replace S1 with its own snapshot, but the pointer now says S2, so the catalog refuses: that check-and-swap in one step is what keeps commits atomic.</p>
         <p>Writer 2 doesn’t start over: it refreshes, checks that Writer 1’s changes don’t clash with its own, re-applies its changes on top of S2, reusing the data files it already wrote, and commits S3. Two appends never clash, so a retry like this succeeds; if both writers changed the same rows, for example with overlapping updates or deletes, the check fails and the second job must be rerun.</p>
         <p>These guarantees hold per table: Iceberg does not make a change across several tables atomic. The lab runs one writer at a time, but every commit you make in notebook 03 goes through this same swap.</p>
+      </aside>
+    </section>
+
+    <!-- 19. Two ways to change a few rows (copy-on-write and merge-on-read) =========== -->
+    <section class="slide" data-id="cow-mor" data-title="Copy-on-write or merge-on-read" data-layout="waterline" style="--waterline-y: 420px">
+      <h1>Two ways to change a few rows</h1>
+      <!-- Left half: copy-on-write. Right half: merge-on-read. The same data file and the same
+           change (2 of its 6 rows) on both sides; files, rows, labels and pointers are drawn by
+           slides/19-cow-mor.js. Readers sit above the water, files below it. -->
+      <div class="cm-head at" style="left: 120px; top: 250px">
+        <p class="item-name">Copy-on-write</p>
+        <p class="item-line">Spark, as set on the lab’s table</p>
+      </div>
+      <div class="cm-head at" style="left: 1080px; top: 250px">
+        <p class="item-name">Merge-on-read</p>
+        <p class="item-line">Spark if the table says so; Trino always</p>
+      </div>
+      <svg class="stage-svg cm-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="cm-label">
+        <title id="cm-label">The same data file of six rows, and the same change to two of its rows, handled two ways. Copy-on-write writes a new copy of the whole file with the two rows changed; the old file is no longer used by the new snapshot but is kept for older ones, and a reader reads just the new file. Merge-on-read leaves the file as it is and writes a small delete file that marks the two old rows as deleted, plus a small data file with their new versions; a reader reads all three and merges them.</title>
+        <g class="cm-files"></g>
+        <g class="cm-lines"></g>
+        <g class="cm-labels"></g>
+      </svg>
+      <span class="chip cm-chip cm-reader-cow at" style="left: 630px; top: 344px">Reader</span>
+      <span class="chip cm-chip cm-reader-mor at" style="left: 1400px; top: 344px">Reader</span>
+      <div class="cm-trade cm-trade-cow at" style="left: 120px; top: 790px">
+        <p class="item-name">Slower writes, fastest reads</p>
+        <p class="item-line">Fine for occasional changes</p>
+      </div>
+      <div class="cm-trade cm-trade-mor at" style="left: 1080px; top: 790px">
+        <p class="item-name">Fast small writes, slower reads</p>
+        <p class="item-line">Compaction later folds the deletes in</p>
+      </div>
+      <p class="body bottom-line cm-uses at">Used for GDPR deletes, corrections and upserts; delete files need format v2.</p>
+      <aside class="notes">
+        <p>Changing single rows is an everyday job for a table: honouring a GDPR deletion request, fixing a wrong value, or upserting a batch of changes.</p>
+        <p>There are two ways to write such a change. Copy-on-write, on the left, writes a new copy of every data file that holds a changed row, and the next snapshot uses the copy instead of the old file. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and every reader merges them at query time.</p>
+        <p>So copy-on-write makes writes slower and keeps reads as fast as possible, while merge-on-read makes small writes cheap and reads do extra work until a compaction rewrites the files. On a copy of the lab’s table, changing one row with copy-on-write rewrote a 325-row file; with merge-on-read it wrote one small delete file and a one-row data file.</p>
+        <p>Delete files came with version 2 of the format; Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties, while Trino always writes delete files, and either way the old file stays in storage for older snapshots.</p>
+        <p>Your lab table is format version 2 and copy-on-write, set when notebook 01 creates it, and in notebook 03 you’ll see the rewritten files appear in the storage console.</p>
+      </aside>
+    </section>
+
+    <!-- 20. MERGE sorts changes into updates and inserts ============================== -->
+    <section class="slide" data-id="merge" data-title="MERGE INTO" data-layout="content">
+      <h1>MERGE sorts changes into updates and inserts</h1>
+      <!-- The statement is notebook 03's MERGE. Source rows (the 15 changes, ordered by event time),
+           lanes and arrows are drawn by slides/20-merge.js; the counter is a Kit.odometer. -->
+      <div class="code is-lines at mg-code" style="left: 120px; top: 256px; width: 880px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">MERGE INTO open_lakehouse.events_enriched AS target</span>
+        <span class="code-line">USING event_changes AS source</span>
+        <span class="code-line">ON target.event_id = source.event_id</span>
+        <span class="code-line">WHEN MATCHED THEN UPDATE SET *</span>
+        <span class="code-line">WHEN NOT MATCHED THEN INSERT *</span>
+      </div>
+      <div class="mg-source at" style="left: 1110px; top: 272px">
+        <span class="mono mg-name">event_changes</span><span class="mg-count">15 rows</span>
+      </div>
+      <div class="mg-lane mg-lane-1 at" style="left: 120px; top: 640px">
+        <p class="item-name">Matched: update</p>
+        <p class="item-line">8 corrections replace their rows</p>
+      </div>
+      <div class="mg-lane mg-lane-2 at" style="left: 120px; top: 790px">
+        <p class="item-name">Not matched: insert</p>
+        <p class="item-line">7 late events are added</p>
+      </div>
+      <svg class="stage-svg mg-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mg-label">
+        <title id="mg-label">A MERGE INTO statement in Spark SQL, with events_enriched as the target and the view event_changes as the source, matched on event_id. Fifteen source rows sort into two lanes: the 8 corrections whose event id is already in the table are updated, and the 7 late events whose id is new are inserted. The table goes from 1,200 to 1,207 rows: updates replace rows, inserts add them.</title>
+        <g class="mg-arrows"></g>
+        <g class="mg-tokens"></g>
+      </svg>
+      <div class="mg-target at" style="left: 1560px; top: 686px">
+        <p class="mono mg-name">events_enriched</p>
+      </div>
+      <p class="mg-counter at" style="left: 1560px; top: 850px"><span class="mg-num">1,200</span> <span class="mg-rows">rows</span></p>
+      <p class="body bottom-line mg-commit at">One statement, one commit: readers see all 15 changes or none.</p>
+      <aside class="notes">
+        <p>MERGE INTO compares a source with a target table, matches rows on a key and decides row by row: update the rows that match, insert the ones that don’t. Doing both in one statement is called an upsert.</p>
+        <p>In notebook 03 the source is event_changes, a temporary view over a file of 15 changes: 8 corrections to purchases already in the table, and 7 late events that hadn’t arrived yet.</p>
+        <p>The 8 matched rows take every column from the source and replace their old versions, so the count doesn’t move. The 7 unmatched ones are inserted, which takes the table from 1,200 to 1,207 rows.</p>
+        <p>It all lands in one commit, so one snapshot: anyone reading the table sees none of the 15 changes or all of them. If an event_id already in the table appeared twice in the source, Spark couldn’t tell which change should win and would stop with an error, so the notebook checks the ids first.</p>
+        <p>You’ll run this exact statement in notebook 03 and then count the rows from Trino.</p>
+      </aside>
+    </section>
+
+    <!-- 21. Time travel ================================================================= -->
+    <section class="slide" data-id="time-travel" data-title="Time travel" data-layout="content">
+      <h1>Read the table as it was</h1>
+      <!-- The lab's three snapshots after notebook 03 (create, MERGE, UPDATE) under a local
+           waterline; the live table reads the current one, the "read as of" reader moves back to
+           S1 and its result changes. Drawn by slides/21-time-travel.js. -->
+      <svg class="stage-svg tt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="tt-label">
+        <title id="tt-label">Three snapshots of the lab's table: S1 from the first load, S2 from the MERGE and S3, the current one, from the UPDATE. The live table reads S3 and has 1,207 rows. A query that reads as of a snapshot first reads S3, then moves back to S1 and returns 1,200 rows, while the live table still has 1,207. Below, the same query in Trino and in Spark SQL, by snapshot id or by time.</title>
+        <g class="tt-water"></g>
+        <g class="tt-links"></g>
+        <g class="tt-nodes"></g>
+        <g class="tt-pointers"></g>
+      </svg>
+      <div class="tt-reader tt-live at" style="left: 1425px; top: 250px">
+        <span class="chip tt-chip">Live table</span>
+        <p class="tt-value"><span class="tt-num">1,207</span> <span class="tt-rows">rows</span></p>
+      </div>
+      <div class="tt-reader tt-asof at" style="left: 920px; top: 250px">
+        <span class="chip tt-chip">Read as of</span>
+        <p class="tt-value"><span class="tt-num">1,207</span> <span class="tt-rows">rows</span></p>
+      </div>
+      <div class="code is-lines at tt-code tt-code-trino" style="left: 120px; top: 630px; width: 946px">
+        <span class="code-tag">Trino</span>
+        <span class="code-line">SELECT count(*)</span>
+        <span class="code-line">FROM iceberg.open_lakehouse.events_enriched</span>
+        <span class="code-line">FOR VERSION AS OF &lt;snapshot_id&gt;</span>
+        <span class="code-line quiet">-- or by time:</span>
+        <span class="code-line">FOR TIMESTAMP AS OF TIMESTAMP '2026-11-19 09:00:00 UTC'</span>
+      </div>
+      <div class="code is-lines at tt-code tt-code-spark" style="left: 1106px; top: 630px; width: 694px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">SELECT count(*)</span>
+        <span class="code-line">FROM open_lakehouse.events_enriched</span>
+        <span class="code-line">VERSION AS OF &lt;snapshot_id&gt;</span>
+        <span class="code-line quiet">-- or by time:</span>
+        <span class="code-line">TIMESTAMP AS OF '2026-11-19 09:00:00'</span>
+      </div>
+      <p class="body bottom-line tt-uses at">Audit a past report, reproduce a training set, recover from a mistake.</p>
+      <aside class="notes">
+        <p>Every snapshot stays readable until it is expired, so you can query the table as it was at any of them: that is time travel.</p>
+        <p>These are your table’s snapshots at the end of notebook 03: S1 from the first load in notebook 01, S2 from the MERGE and S3 from the UPDATE. The live table reads S3 and has 1,207 rows; reading as of S1 gives 1,200, the count before the MERGE.</p>
+        <p>Time travel only reads: afterwards the live table still has 1,207 rows, and making an old snapshot current again is a rollback, a separate procedure.</p>
+        <p>You pick the snapshot by its id, or by a time, which selects the snapshot that was current then. Trino puts FOR VERSION AS OF or FOR TIMESTAMP AS OF after the table name, and Spark SQL uses VERSION AS OF and TIMESTAMP AS OF; Spark reads the time in the session’s time zone, which is UTC in the lab.</p>
+        <p>That is how you audit what a report saw last month, rebuild a model’s training set exactly, or find and undo a bad write. In notebook 03 you’ll list the snapshots, read the first one from Spark and from Trino, and can roll a scratch copy back.</p>
+      </aside>
+    </section>
+
+    <!-- 22. Branches and tags ========================================================= -->
+    <section class="slide" data-id="branches-tags" data-title="Branches and tags" data-layout="content">
+      <h1>Branches and tags give snapshots names</h1>
+      <!-- A git-like graph: main S1-S4, the audit branch (made at S4, then one commit of its own),
+           the eom-2026-10 tag on S2, with retention. Each step types the statement that does it.
+           Drawn by slides/22-branches-tags.js. -->
+      <svg class="stage-svg bt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="bt-label">
+        <title id="bt-label">A table's main branch with snapshots S1 to S4; S4 is current. Creating the branch audit, kept for 7 days, adds a name that points at S4. A DELETE written to the audit branch commits a new snapshot, S5, that only the branch sees, and the audit name moves to it, while main stays on S4. The tag eom-2026-10, kept for 180 days, is a fixed name for S2.</title>
+        <g class="bt-links"></g>
+        <g class="bt-nodes"></g>
+        <g class="bt-refs"></g>
+      </svg>
+      <div class="code is-lines at bt-code" style="left: 120px; top: 636px; width: 920px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">  CREATE BRANCH audit RETAIN 7 DAYS;</span>
+        <span class="code-line">DELETE FROM open_lakehouse.events_scratch.branch_audit</span>
+        <span class="code-line">  WHERE region = 'north';</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">  CREATE TAG `eom-2026-10` AS OF VERSION &lt;snapshot_id&gt;</span>
+        <span class="code-line">  RETAIN 180 DAYS;</span>
+      </div>
+      <div class="bt-def bt-def-branch at" style="left: 1120px; top: 676px">
+        <p class="item-name">Branch</p>
+        <p class="item-line">Its own line of commits, apart from main</p>
+      </div>
+      <div class="bt-def bt-def-tag at" style="left: 1120px; top: 820px">
+        <p class="item-name">Tag</p>
+        <p class="item-line">A fixed name for one snapshot</p>
+      </div>
+      <aside class="notes">
+        <p>A branch is a named line of snapshots and a tag is a name fixed to one snapshot, much like in git; every table already has one branch, main, which normal reads and writes use.</p>
+        <p>Creating the audit branch adds only a name. A write that names the branch, like this DELETE on branch_audit, commits a snapshot that only the branch sees, so the table’s readers stay on S4 while you check the change.</p>
+        <p>That pattern is called write-audit-publish: if the checks pass and main hasn’t moved, the fast_forward procedure moves main up to the branch.</p>
+        <p>The tag eom-2026-10 marks the snapshot from the end of October, so a month-end report can be rerun on exactly that data. Retention says how long a name is kept: snapshot expiry never removes the snapshot a branch or tag points to, and it drops the name once that snapshot is older than the retention.</p>
+        <p>You read a branch or a tag by name, with VERSION AS OF 'audit' in Spark SQL or FOR VERSION AS OF 'eom-2026-10' in Trino.</p>
+        <p>Not in the lab: try it later on a scratch table, such as the copy notebook 03 makes for its rollback exercise.</p>
       </aside>
     </section>
 
@@ -2903,6 +3116,14 @@ kbd {
  *                                        folded corner, as #g-meta draws it, without the text
  *                                        lines): <g class="file is-meta [cls]">, for files that
  *                                        hold content, such as a metadata file with snapshots
+ *   Kit.odometer(el, text)               turn an HTML element into a rolling number showing text
+ *                                        (e.g. '1,200'): each digit becomes a clipped column of
+ *                                        0-9 (.odo-col, data-audit="ignore"); other characters stay
+ *                                        as they are. Returns el. Style the number on el (.odo)
+ *   Kit.roll(tl, el, text, vars?, pos?)  roll an odometer to text (same format, e.g. '1,207'):
+ *                                        changed digits tick through the digits between
+ *                                        (power1.inOut, 0.7 s). Call in timeline order: each roll
+ *                                        starts from the value the previous one left
  *   Kit.box(el)                          an HTML element's box in stage pixels:
  *                                        { x, y, w, h, r (right), b (bottom), cx, cy }
  *   Kit.length(el)                       stroke length of a path, line, polyline, rect or circle
@@ -3043,6 +3264,49 @@ kbd {
         'M' + (x + w - f) + ',' + y + ' V' + (y + f - 4) + ' Q' + (x + w - f) + ',' + (y + f) + ' ' +
         (x + w - f + 4) + ',' + (y + f) + ' H' + (x + w) });
       return g;
+    },
+
+    // A digit column shows digit d at yPercent -10 * d (its strip holds the ten digits, one per
+    // line). The columns are clipped on purpose, so they carry data-audit="ignore".
+    odometer: function (el, text) {
+      el.textContent = '';
+      el.classList.add('odo');
+      el.setAttribute('aria-label', text);
+      el._odo = { text: text, strips: [] };
+      text.split('').forEach(function (ch) {
+        var span = document.createElement('span');
+        if (/[0-9]/.test(ch)) {
+          span.className = 'odo-col';
+          span.setAttribute('data-audit', 'ignore');
+          span.setAttribute('aria-hidden', 'true');
+          var strip = document.createElement('span');
+          strip.className = 'odo-strip';
+          strip.textContent = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9';
+          span.appendChild(strip);
+          gsap.set(strip, { yPercent: -10 * Number(ch) });
+          el._odo.strips.push(strip);
+        } else {
+          span.className = 'odo-sep';
+          span.setAttribute('aria-hidden', 'true');
+          span.textContent = ch;
+          el._odo.strips.push(null);
+        }
+        el.appendChild(span);
+      });
+      return el;
+    },
+
+    roll: function (tl, el, text, vars, pos) {
+      var v = assign({ duration: 0.7, ease: 'power1.inOut' }, vars);
+      var from = el._odo.text;
+      var sub = gsap.timeline();
+      el._odo.strips.forEach(function (strip, i) {
+        if (!strip || from.charAt(i) === text.charAt(i)) return;
+        sub.fromTo(strip, { yPercent: -10 * Number(from.charAt(i)) },
+          { yPercent: -10 * Number(text.charAt(i)), duration: v.duration, ease: v.ease, immediateRender: false }, 0);
+      });
+      el._odo.text = text;
+      return tl.add(sub, pos);
     },
 
     box: function (el) {
@@ -4076,6 +4340,544 @@ Deck.register('flow', {
       tl.to([bPending, linkB], { autoAlpha: 0, duration: 0.3, ease: 'power1.inOut' }, '<');
       moveMarker(tl, G.b, '-=0.1');
       tl.addLabel('commit');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 19, two ways to change a few rows (row-level changes, format v2). The same data file of
+ * six rows on both sides of the slide, and the same change to two of its rows. Steps:
+ *   change         the two rows that change are picked out in both files
+ *   copy-on-write  left: a new copy of the whole file is written (buoy: new) with the two rows
+ *                  changed; the old file fades but stays, for older snapshots
+ *   merge-on-read  right: the file stays as it is; a small delete file (buoy) marks the two old
+ *                  rows as deleted (pointers, strike-through) and a small data file (buoy) holds
+ *                  their new versions
+ *   read           a reader on each side: one file on the left, three files merged on the right;
+ *                  the trade-offs appear under each side
+ *   uses           the bottom line: what row-level changes are for
+ * Everything is drawn from the geometry table G; reader pointers start under the measured chips.
+ */
+(function () {
+  var STEPS = ['change', 'copy-on-write', 'merge-on-read', 'read', 'uses'];
+
+  var G = {
+    top: 470, w: 180, h: 228,                         // a full data file (the #g-file page, x3)
+    row: { x: 24, w: 132, h: 14, top: 64, pitch: 26, n: 6 },
+    picked: [1, 4],                                    // the two rows that change
+    cowOld: 220, cowNew: 540,                          // left edges, copy-on-write side
+    morOld: 1100,                                      // left edge, merge-on-read side
+    small: { w: 90, h: 114, del: 1390, add: 1560 },    // delete file and new-rows file (left edges)
+    smallRows: [50, 74],                               // entry offsets inside a small file
+    labelY: 746,                                       // baseline of the labels under the files
+    split: { x: 990, y1: 462, y2: 880 },
+    chipGap: 10
+  };
+
+  Deck.register('cow-mor', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var filesG = one('.cm-files'), linesG = one('.cm-lines'), labelsG = one('.cm-labels');
+      var R = G.row, smallTop = G.top + G.h - G.small.h;
+
+      function rowY(k) { return G.top + R.top + k * R.pitch; }
+      function rowCy(k) { return rowY(k) + R.h / 2; }
+
+      // A full data file with its six rows; changed: rows that hold new values (buoy).
+      function dataFile(x, cls, changed) {
+        var g = Kit.svg(filesG, 'g', { 'class': 'cm-file' });
+        Kit.use(g, 'g-file', x, G.top, G.w, G.h, 'file' + (cls ? ' ' + cls : ''));
+        var rows = [];
+        for (var k = 0; k < R.n; k++) {
+          var isNew = changed && G.picked.indexOf(k) !== -1;
+          rows.push(Kit.svg(g, 'rect', { 'class': 'cm-row' + (isNew ? ' is-new' : ''),
+            x: x + R.x, y: rowY(k), width: R.w, height: R.h, rx: 3 }));
+        }
+        g.rows = rows;
+        return g;
+      }
+      // Outlines around the rows that are about to change.
+      function picks(x) {
+        return G.picked.map(function (k) {
+          return Kit.svg(filesG, 'rect', { 'class': 'cm-pick', x: x + R.x - 6, y: rowY(k) - 5,
+            width: R.w + 12, height: R.h + 10, rx: 6 });
+        });
+      }
+      function label(cx, text) {
+        return Kit.svg(labelsG, 'text', { 'class': 'd-label is-quiet is-middle', x: cx, y: G.labelY }, text);
+      }
+
+      // ---- Copy-on-write (left).
+      var cowOld = dataFile(G.cowOld, '', false);
+      var cowPicks = picks(G.cowOld);
+      var cowNew = dataFile(G.cowNew, 'is-new', true);
+      var arrowY = G.top + G.h / 2;
+      var cowArrow = Kit.svg(linesG, 'path', { 'class': 'arrow', d: 'M' + (G.cowOld + G.w + 18) + ',' + arrowY +
+        ' H' + (G.cowNew - 22) });
+      var cowHead = Kit.svg(linesG, 'path', { 'class': 'arrow-head', d: 'M-16,-9 L0,0 L-16,9 Z',
+        transform: 'translate(' + (G.cowNew - 12) + ' ' + arrowY + ')' });
+      var cowOldCx = G.cowOld + G.w / 2, cowNewCx = G.cowNew + G.w / 2;
+      var cowLabelPick = label(cowOldCx, '2 of 6 rows change');
+      var cowLabelKept = label(cowOldCx, 'kept for older snapshots');
+      var cowLabelNew = label(cowNewCx, 'new copy, all 6 rows');
+
+      // ---- Merge-on-read (right).
+      var morOld = dataFile(G.morOld, '', false);
+      var morPicks = picks(G.morOld);
+      var S = G.small;
+      var del = Kit.svg(filesG, 'g', { 'class': 'cm-small' });
+      Kit.use(del, 'g-file', S.del, smallTop, S.w, S.h, 'file is-new cm-del');
+      var entries = G.smallRows.map(function (dy) {
+        return Kit.svg(del, 'path', { 'class': 'cm-entry', d: 'M' + (S.del + 16) + ',' + (smallTop + dy) + ' H' + (S.del + 60) });
+      });
+      var add = Kit.svg(filesG, 'g', { 'class': 'cm-small' });
+      Kit.use(add, 'g-file', S.add, smallTop, S.w, S.h, 'file is-new');
+      G.smallRows.forEach(function (dy) {
+        Kit.svg(add, 'rect', { 'class': 'cm-row is-new', x: S.add + 14, y: smallTop + dy - 7, width: 52, height: R.h, rx: 3 });
+      });
+      // The delete file points at the old rows it hides; those rows are struck through.
+      var rowEnd = G.morOld + R.x + R.w + 8;
+      var delPtrs = G.picked.map(function (k, i) {
+        var a = { x: S.del - 6, y: smallTop + G.smallRows[i] }, b = { x: rowEnd, y: rowCy(k) };
+        var mid = (a.x + b.x) / 2;
+        var line = Kit.svg(linesG, 'path', { 'class': 'pointer is-change',
+          d: 'M' + a.x + ',' + a.y + ' C' + mid + ',' + a.y + ' ' + mid + ',' + b.y + ' ' + b.x + ',' + b.y });
+        var dot = Kit.svg(linesG, 'circle', { 'class': 'pointer-dot is-change', cx: b.x, cy: b.y, r: 5 });
+        return { line: line, dot: dot };
+      });
+      var strikes = G.picked.map(function (k) {
+        return Kit.svg(filesG, 'path', { 'class': 'cm-strike',
+          d: 'M' + (G.morOld + R.x - 4) + ',' + rowCy(k) + ' H' + (G.morOld + R.x + R.w + 4) });
+      });
+      var struckRows = G.picked.map(function (k) { return morOld.rows[k]; });
+      var morOldCx = G.morOld + G.w / 2;
+      var morLabelPick = label(morOldCx, '2 of 6 rows change');
+      var morLabelKept = label(morOldCx, 'file stays as it is');
+      var delLabel = label(S.del + S.w / 2, 'delete file');
+      var addLabel = label(S.add + S.w / 2, '2 new rows');
+
+      var split = Kit.svg(linesG, 'path', { 'class': 'cm-split', d: 'M' + G.split.x + ',' + G.split.y1 + ' V' + G.split.y2 });
+      linesG.insertBefore(split, linesG.firstChild);
+
+      // ---- Readers (above the water): one file on the left, three merged on the right.
+      function readerPointers(chipSel, targets) {
+        var chip = one(chipSel), b = Kit.box(chip);
+        var start = { x: b.cx, y: b.b + G.chipGap };
+        return { chip: chip, ptrs: targets.map(function (t) { return Kit.pointer(linesG, start, t); }) };
+      }
+      var cowRead = readerPointers('.cm-reader-cow', [{ x: cowNewCx, y: G.top }]);
+      var morRead = readerPointers('.cm-reader-mor', [
+        { x: morOldCx - 16, y: G.top }, { x: S.del + S.w / 2 - 6, y: smallTop }, { x: S.add + S.w / 2 - 6, y: smallTop }]);
+
+      function strokes(r) { return r.ptrs.map(function (p) { return p.line; }); }
+      function heads(r) { return r.ptrs.map(function (p) { return p.dot; }); }
+
+      var tl = gsap.timeline({ paused: true });
+
+      // 1. The change: two of the six rows, in the same file on both sides.
+      Kit.draw(tl, cowPicks.concat(morPicks), { duration: 0.5, stagger: 0.06 });
+      Kit.fade(tl, [cowLabelPick, morLabelPick], {}, '-=0.2');
+      tl.addLabel('change');
+
+      // 2. Copy-on-write: a new copy of the whole file, with the two rows changed. The old file
+      //    leaves the current snapshot but stays in storage.
+      Kit.draw(tl, cowArrow, { duration: 0.4 });
+      Kit.fade(tl, cowHead, { duration: 0.15 }, '-=0.1');
+      Kit.enter(tl, cowNew, { y: 12, duration: 0.5 }, '-=0.1');
+      Kit.enter(tl, cowNew.rows, { y: 6, duration: 0.3, stagger: 0.05 }, '<0.1');
+      tl.fromTo(cowOld, { opacity: 1 }, { opacity: 0.35, duration: 0.5, ease: 'power1.inOut' }, '-=0.1');
+      tl.to(cowPicks, { autoAlpha: 0, duration: 0.3, ease: 'power1.inOut' }, '<');
+      tl.to(cowLabelPick, { autoAlpha: 0, duration: 0.25, ease: 'power1.inOut' }, '<');
+      Kit.fade(tl, [cowLabelKept, cowLabelNew], { duration: 0.35 }, '-=0.05');
+      tl.addLabel('copy-on-write');
+
+      // 3. Merge-on-read: the file stays; a delete file marks the old rows, a small file holds
+      //    the new ones.
+      Kit.enter(tl, del, { y: 12, duration: 0.45 });
+      Kit.draw(tl, entries, { duration: 0.25, stagger: 0.08 }, '-=0.15');
+      Kit.draw(tl, delPtrs.map(function (p) { return p.line; }), { duration: 0.4, stagger: 0.1 }, '-=0.05');
+      Kit.fade(tl, delPtrs.map(function (p) { return p.dot; }), { duration: 0.15, stagger: 0.1 }, '-=0.15');
+      Kit.draw(tl, strikes, { duration: 0.3, stagger: 0.1, ease: 'power2.out' }, '-=0.1');
+      tl.fromTo(struckRows, { opacity: 1 }, { opacity: 0.4, duration: 0.3, ease: 'power1.inOut' }, '<');
+      tl.to(morPicks, { autoAlpha: 0, duration: 0.3, ease: 'power1.inOut' }, '<');
+      Kit.enter(tl, add, { y: 12, duration: 0.45 }, '-=0.05');
+      tl.to(morLabelPick, { autoAlpha: 0, duration: 0.25, ease: 'power1.inOut' }, '<');
+      Kit.fade(tl, [morLabelKept, delLabel, addLabel], { duration: 0.35, stagger: 0.06 }, '-=0.2');
+      tl.addLabel('merge-on-read');
+
+      // 4. Reading: one file on the left; the file, its delete file and the new rows on the right.
+      Kit.fade(tl, [cowRead.chip, morRead.chip], { duration: 0.35, stagger: 0.1 });
+      Kit.draw(tl, strokes(cowRead), { duration: 0.4 }, '-=0.15');
+      Kit.fade(tl, heads(cowRead), { duration: 0.2 }, '-=0.1');
+      Kit.draw(tl, strokes(morRead), { duration: 0.45, stagger: 0.12 }, '<-0.05');
+      Kit.fade(tl, heads(morRead), { duration: 0.2, stagger: 0.12 }, '-=0.2');
+      Kit.enter(tl, [one('.cm-trade-cow'), one('.cm-trade-mor')], { stagger: 0.12 }, '-=0.1');
+      tl.addLabel('read');
+
+      // 5. What it is for.
+      Kit.enter(tl, one('.cm-uses'));
+      tl.addLabel('uses');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 20, MERGE sorts changes into updates and inserts: notebook 03's MERGE INTO on the lab
+ * table. Steps:
+ *   statement    the statement types out; the target table appears with its 1,200 rows
+ *   source       the source, event_changes, appears: 15 rows (ids of the real corrections file,
+ *                ordered by event time); the USING line is highlighted
+ *   matched      WHEN MATCHED: the 8 rows whose event_id is already in the table move to the
+ *                update lane and flow into the table; the count stays 1,200 (they replace rows)
+ *   not-matched  WHEN NOT MATCHED: the 7 late events move to the insert lane; the count ticks
+ *                to 1,207 (buoy: a changed number)
+ *   commit       one statement, one commit
+ * Tokens move with attribute transforms (translate strings), so seeks stay exact.
+ */
+(function () {
+  var STEPS = ['statement', 'source', 'matched', 'not-matched', 'commit'];
+
+  // The 15 changes in data/corrections/corrections.json, ordered by event_ts.
+  var IDS = ['late_04', 'e0060', 'late_05', 'late_07', 'e0306', 'e0416', 'e0474', 'e0482',
+    'e0562', 'e0721', 'late_06', 'late_02', 'late_01', 'e1063', 'late_03'];
+
+  // With these positions every row's straight path clears the code panel, the labels and the
+  // target (measured frame by frame during the moves).
+  var G = {
+    tok: { w: 126, h: 44, rx: 10 },
+    pitch: { x: 138, y: 56 },
+    source: { x: 1110, y: 346, cols: 5 },              // top-left of the source grid
+    lanes: [{ x: 880, y: 640 }, { x: 880, y: 790 }],   // top-left of each lane grid (4 columns)
+    laneCols: 4,
+    table: { x: 1560, y: 730, w: 220, h: 104 }          // the target table glyph
+  };
+
+  Deck.register('merge', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var tokG = one('.mg-tokens'), arrowG = one('.mg-arrows');
+      var T = G.tok, P = G.pitch;
+
+      // ---- Code panel: the highlight band, placed on a line by the module.
+      var code = one('.mg-code');
+      var lines = Array.prototype.slice.call(code.querySelectorAll('.code-line'));
+      var band = document.createElement('span');
+      band.className = 'code-band';
+      band.style.left = '22px';
+      band.style.width = (code.clientWidth - 44) + 'px';
+      band.style.height = (lines[0].offsetHeight + 4) + 'px';
+      band.style.top = (lines[1].offsetTop - 2) + 'px';
+      code.insertBefore(band, lines[0]);
+      function bandTop(i) { return lines[i].offsetTop - 2; }
+
+      // ---- The target: name, table glyph, row count.
+      var target = Kit.svg(arrowG, 'g', { 'class': 'mg-table' });
+      Kit.use(target, 'g-table', G.table.x, G.table.y, G.table.w, G.table.h);
+      var num = Kit.odometer(one('.mg-num'), '1,200');
+
+      // ---- Source tokens in a 5-column grid; each knows its lane cell.
+      var laneFill = [0, 0];
+      // Paint order: slots, then the late events, then the corrections, so the rows that move in a
+      // step pass over the rows that stay (the corrections move first).
+      var slotG = Kit.svg(tokG, 'g', { 'class': 'mg-slots' });
+      var lateG = Kit.svg(tokG, 'g'), correctionG = Kit.svg(tokG, 'g');
+      var laneG = [correctionG, lateG];                  // by lane: 0 update, 1 insert
+      var tokens = IDS.map(function (id, i) {
+        var sx = G.source.x + (i % G.source.cols) * P.x;
+        var sy = G.source.y + Math.floor(i / G.source.cols) * P.y;
+        var lane = id.indexOf('late') === 0 ? 1 : 0;
+        var n = laneFill[lane]++;
+        var lx = G.lanes[lane].x + (n % G.laneCols) * P.x;
+        var ly = G.lanes[lane].y + Math.floor(n / G.laneCols) * P.y;
+        var slot = Kit.svg(slotG, 'rect', { 'class': 'mg-slot', x: sx, y: sy, width: T.w, height: T.h, rx: T.rx });
+        // The outer group enters (GSAP y); the inner one moves (attribute transform).
+        var g = Kit.svg(laneG[lane], 'g', { 'class': 'mg-token' });
+        var mover = Kit.svg(g, 'g', { transform: 'translate(0 0)' });
+        Kit.svg(mover, 'rect', { x: sx, y: sy, width: T.w, height: T.h, rx: T.rx });
+        Kit.svg(mover, 'text', { x: sx + T.w / 2, y: sy + T.h / 2 + 8 }, id);
+        return { g: g, mover: mover, slot: slot, lane: lane, to: 'translate(' + (lx - sx) + ' ' + (ly - sy) + ')' };
+      });
+      function inLane(k) { return tokens.filter(function (t) { return t.lane === k; }); }
+
+      // ---- Arrows from each lane into the table.
+      function laneArrow(k, endY) {
+        var cols = G.laneCols, rows = Math.ceil(inLane(k).length / cols);
+        var a = { x: G.lanes[k].x + cols * P.x + 6, y: G.lanes[k].y + (rows * P.y - (P.y - T.h)) / 2 };
+        var b = { x: G.table.x - 14, y: endY };
+        var mid = (a.x + b.x) / 2;
+        var line = Kit.svg(arrowG, 'path', { 'class': 'arrow',
+          d: 'M' + a.x + ',' + a.y + ' C' + mid + ',' + a.y + ' ' + mid + ',' + b.y + ' ' + b.x + ',' + b.y });
+        var head = Kit.svg(arrowG, 'path', { 'class': 'arrow-head', d: 'M-16,-9 L0,0 L-16,9 Z',
+          transform: 'translate(' + (G.table.x - 2) + ' ' + endY + ')' });
+        return { line: line, head: head };
+      }
+      var arrow1 = laneArrow(0, G.table.y + 36);
+      var arrow2 = laneArrow(1, G.table.y + 76);
+
+      function move(tl, list, pos) {
+        list.forEach(function (t, i) {
+          tl.fromTo(t.mover, { attr: { transform: 'translate(0 0)' } },
+            { attr: { transform: t.to }, duration: 0.6, ease: 'power1.inOut', immediateRender: false },
+            i === 0 ? pos : '<0.06');
+        });
+      }
+
+      var tl = gsap.timeline({ paused: true });
+
+      // 1. The statement: target, source, the key, and what to do in each case.
+      Kit.type(tl, lines, { duration: 0.32, stagger: 0.16 });
+      Kit.enter(tl, [one('.mg-target'), target, one('.mg-counter')], { stagger: 0.06 }, '-=0.1');
+      tl.addLabel('statement');
+
+      // 2. The source: event_changes, 15 rows.
+      Kit.fade(tl, band, { duration: 0.3 });
+      Kit.fade(tl, one('.mg-source'), { duration: 0.3 }, '<');
+      Kit.enter(tl, tokens.map(function (t) { return t.g; }), { y: 10, duration: 0.35, stagger: 0.04 }, '<0.1');
+      // The dashed slots behind the tokens show where each source row was once it has moved.
+      Kit.fade(tl, tokens.map(function (t) { return t.slot; }), { duration: 0.2 }, '>');
+      tl.addLabel('source');
+
+      // 3. WHEN MATCHED: the 8 corrections replace their rows; the count doesn't change.
+      tl.fromTo(band, { top: bandTop(1) }, { top: bandTop(3), duration: 0.4, ease: 'power1.inOut', immediateRender: false });
+      Kit.enter(tl, one('.mg-lane-1'), {}, '<');
+      move(tl, inLane(0), '-=0.1');
+      Kit.draw(tl, arrow1.line, { duration: 0.4 }, '-=0.2');
+      Kit.fade(tl, arrow1.head, { duration: 0.15 }, '-=0.1');
+      tl.addLabel('matched');
+
+      // 4. WHEN NOT MATCHED: the 7 late events are added; 1,200 becomes 1,207.
+      tl.fromTo(band, { top: bandTop(3) }, { top: bandTop(4), duration: 0.4, ease: 'power1.inOut', immediateRender: false });
+      Kit.enter(tl, one('.mg-lane-2'), {}, '<');
+      move(tl, inLane(1), '-=0.1');
+      Kit.draw(tl, arrow2.line, { duration: 0.4 }, '-=0.2');
+      Kit.fade(tl, arrow2.head, { duration: 0.15 }, '-=0.1');
+      tl.fromTo(num, { color: token('--abyss') }, { color: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, '-=0.05');
+      Kit.roll(tl, num, '1,207', {}, '<');
+      tl.addLabel('not-matched');
+
+      // 5. One commit: all 15 changes, or none.
+      Kit.enter(tl, one('.mg-commit'));
+      tl.addLabel('commit');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 21, read the table as it was (time travel). The lab table's three snapshots at the end of
+ * notebook 03 sit under a local waterline: S1 (create, 1,200 rows), S2 (MERGE) and S3 (UPDATE,
+ * current, 1,207 rows). Step 0: the live table reads S3. Steps:
+ *   as-of  a "read as of" reader appears, reading S3 too: 1,207 rows
+ *   back   it moves back to S1 (its pointer turns buoy: it is changing) and its result rolls to
+ *          1,200 (buoy); the live table still reads S3 and still has 1,207 rows
+ *   sql    the same query in Trino and in Spark SQL, by snapshot id or by time
+ *   uses   what time travel is for
+ * The "read as of" reader is one HTML box, chip then result (moved with GSAP x), plus one SVG
+ * pointer group (moved with an attribute transform) over the same distance and ease.
+ */
+(function () {
+  var STEPS = ['as-of', 'back', 'sql', 'uses'];
+
+  var G = {
+    xs: [520, 900, 1280], cy: 450, size: 72,           // S1..S3
+    ops: ['create', 'MERGE', 'UPDATE'],
+    opY: 530,                                          // baseline of the labels under the nodes
+    water: { y: 360, h: 230 },                         // local waterline and its fading water
+    land: 14,                                          // two pointers into one node land apart
+    chipGap: 10
+  };
+
+  Deck.register('time-travel', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var waterG = one('.tt-water'), linksG = one('.tt-links'), nodesG = one('.tt-nodes'), ptrG = one('.tt-pointers');
+      var half = G.size / 2, top = G.cy - half;
+
+      // ---- The local waterline: readers above it, snapshots (metadata) below it.
+      Kit.svg(waterG, 'rect', { x: 0, y: G.water.y, width: 1920, height: G.water.h, fill: 'url(#g-water-fade)' });
+      Kit.svg(waterG, 'line', { 'class': 'waterline-line', x1: 0, y1: G.water.y, x2: 1920, y2: G.water.y });
+
+      // ---- Snapshots S1..S3, S3 current.
+      G.xs.forEach(function (x, i) {
+        if (i > 0) Kit.svg(linksG, 'path', { 'class': 'snap-link', d: 'M' + (G.xs[i - 1] + half) + ',' + G.cy + ' H' + (x - half) });
+        var s = Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { cls: i === 2 ? 'is-current' : '' });
+        Kit.svg(nodesG, 'text', { 'class': 'd-label is-quiet is-middle', x: x, y: G.opY }, G.ops[i]);
+        return s;
+      });
+
+      // ---- Readers: the live table reads S3; "read as of" starts on S3 and moves to S1.
+      function reader(sel, landX) {
+        var box = one(sel), chip = box.querySelector('.tt-chip'), b = Kit.box(chip);
+        var g = Kit.svg(ptrG, 'g', { transform: 'translate(0 0)' });
+        var a = { x: b.cx, y: b.b + G.chipGap };
+        var line = Kit.svg(g, 'path', { 'class': 'pointer', d: Kit.curve(a, { x: landX, y: top }) });
+        var dot = Kit.svg(g, 'circle', { 'class': 'pointer-dot', cx: landX, cy: top, r: 6 });
+        return { box: box, g: g, line: line, dot: dot, num: box.querySelector('.tt-num') };
+      }
+      var live = reader('.tt-live', G.xs[2] + G.land);
+      var asof = reader('.tt-asof', G.xs[2] - G.land);
+      Kit.odometer(live.num, '1,207');
+      Kit.odometer(asof.num, '1,207');
+      var dx = G.xs[0] - G.xs[2];
+
+      var tl = gsap.timeline({ paused: true });
+      // Step 0 shows the live table on S3; its pointer is drawn from the start.
+
+      // 1. A query that reads as of a snapshot: on S3, it sees what the live table sees.
+      Kit.enter(tl, asof.box, { y: -16 });
+      Kit.draw(tl, asof.line, { duration: 0.45 }, '-=0.15');
+      Kit.fade(tl, asof.dot, { duration: 0.2 }, '-=0.1');
+      tl.addLabel('as-of');
+
+      // 2. Back to S1: the pointer turns buoy (it is changing) and moves; the result changes.
+      tl.addLabel('move', '+=0.05');
+      tl.fromTo(asof.line, { stroke: token('--current') }, { stroke: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move');
+      tl.fromTo(asof.dot, { fill: token('--current') }, { fill: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move');
+      tl.fromTo(asof.g, { attr: { transform: 'translate(0 0)' } },
+        { attr: { transform: 'translate(' + dx + ' 0)' }, duration: 0.8, ease: 'power1.inOut', immediateRender: false }, 'move+=0.15');
+      tl.fromTo(asof.box, { x: 0 }, { x: dx, duration: 0.8, ease: 'power1.inOut', immediateRender: false }, 'move+=0.15');
+      tl.fromTo(asof.num, { color: token('--abyss') }, { color: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move+=0.85');
+      Kit.roll(tl, asof.num, '1,200', { duration: 0.6 }, 'move+=0.85');
+      tl.addLabel('back');
+
+      // 3. The same query in both engines: by snapshot id, or by time.
+      Kit.enter(tl, [one('.tt-code-trino'), one('.tt-code-spark')], { stagger: 0.12 });
+      tl.addLabel('sql');
+
+      // 4. What it is for.
+      Kit.enter(tl, one('.tt-uses'));
+      tl.addLabel('uses');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 22, branches and tags give snapshots names (a git-like graph). Step 0: main, S1 to S4, S4
+ * current, and an empty Spark SQL panel. Each step types the statement that makes it happen:
+ *   branch  CREATE BRANCH audit RETAIN 7 DAYS: a new name, "audit", pointing at S4 (no new data)
+ *   write   DELETE FROM ….branch_audit: a snapshot on the branch only (buoy: new); the audit name
+ *           moves to it (its pointer turns buoy while it moves); main stays on S4
+ *   tag     CREATE TAG `eom-2026-10` AS OF VERSION … RETAIN 180 DAYS: a fixed name on S2
+ * A ref is a mono name plus its retention, joined to its snapshot by a pointer: from above for
+ * main and the tag, from below for the branch.
+ */
+(function () {
+  var STEPS = ['branch', 'write', 'tag'];
+
+  var G = {
+    size: 72,
+    main: { cy: 360, xs: [156, 436, 716, 996] },      // S1..S4 on main (S1 on the 120px margin)
+    branch: { cx: 1276, cy: 500 },                     // the audit branch's own snapshot
+    tagged: 1,                                         // the tag sits on S2
+    refAbove: 268,                                     // baseline of names above the main row
+    refBelowGap: 66,                                   // node bottom to the baseline of a name below
+    gap: 14                                            // between a name and its retention
+  };
+
+  Deck.register('branches-tags', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var linksG = one('.bt-links'), nodesG = one('.bt-nodes'), refsG = one('.bt-refs');
+      var half = G.size / 2, M = G.main, B = G.branch;
+      var mainTop = M.cy - half, s4 = M.xs[3];
+
+      // ---- Main: S1..S4, S4 current.
+      M.xs.forEach(function (x, i) {
+        if (i > 0) Kit.svg(linksG, 'path', { 'class': 'snap-link', d: 'M' + (M.xs[i - 1] + half) + ',' + M.cy + ' H' + (x - half) });
+        Kit.snap(nodesG, x, M.cy, 'S' + (i + 1), { cls: i === 3 ? 'is-current' : '' });
+      });
+
+      // A ref: name (+ retention) centred on x, on one baseline.
+      function ref(parent, x, baseline, name, keep) {
+        var g = Kit.svg(parent, 'g', { 'class': 'bt-ref' });
+        var n = Kit.svg(g, 'text', { 'class': 'bt-ref-name', x: 0, y: baseline }, name);
+        var k = keep ? Kit.svg(g, 'text', { 'class': 'd-label is-quiet', x: 0, y: baseline }, keep) : null;
+        var wn = n.getComputedTextLength(), wk = k ? k.getComputedTextLength() + G.gap : 0;
+        var x0 = x - (wn + wk) / 2;
+        n.setAttribute('x', x0);
+        if (k) k.setAttribute('x', x0 + wn + G.gap);
+        return g;
+      }
+      // A pointer from a name above down to a node's top, or from a name below up to its bottom.
+      function down(parent, x, baseline, cls) {
+        return Kit.pointer(parent, { x: x, y: baseline + 12 }, { x: x, y: mainTop }, cls);
+      }
+
+      // ---- main, named above S4.
+      ref(refsG, s4, G.refAbove, 'main');
+      down(refsG, s4, G.refAbove);
+
+      // ---- The audit branch: a name under S4, which later moves under its own snapshot.
+      var nodeBottom = M.cy + half;
+      var audit = Kit.svg(refsG, 'g', { 'class': 'bt-audit', transform: 'translate(0 0)' });
+      var auditName = ref(audit, s4, nodeBottom + G.refBelowGap, 'audit', 'kept 7 days');
+      var auditPtr = Kit.pointer(audit, { x: s4, y: nodeBottom + G.refBelowGap - 30 }, { x: s4, y: nodeBottom });
+      var move = 'translate(' + (B.cx - s4) + ' ' + (B.cy - M.cy) + ')';
+
+      // Its own snapshot, forked from S4: the table's fifth snapshot, seen only by the branch.
+      var fork = Kit.svg(linksG, 'path', { 'class': 'snap-link', d: 'M' + (s4 + half) + ',' + M.cy +
+        ' C' + (s4 + half + 90) + ',' + M.cy + ' ' + (B.cx - half - 90) + ',' + B.cy + ' ' + (B.cx - half) + ',' + B.cy });
+      var s5 = Kit.snap(nodesG, B.cx, B.cy, 'S5', { cls: 'is-new' });
+
+      // ---- The tag on S2.
+      var tagX = M.xs[G.tagged];
+      var tag = Kit.svg(refsG, 'g', { 'class': 'bt-tag' });
+      ref(tag, tagX, G.refAbove, 'eom-2026-10', 'kept 180 days');
+      var tagPtr = down(tag, tagX, G.refAbove);
+
+      // ---- Code: each step types its own statement.
+      var lines = Array.prototype.slice.call(el.querySelectorAll('.bt-code .code-line'));
+      var typing = { duration: 0.32, stagger: 0.16 };
+
+      var tl = gsap.timeline({ paused: true });
+
+      // 1. CREATE BRANCH: a second name for the current snapshot. No data is written.
+      Kit.type(tl, lines.slice(0, 2), typing);
+      Kit.fade(tl, auditName, { duration: 0.35 }, '-=0.05');
+      Kit.draw(tl, auditPtr.line, { duration: 0.3 }, '<');
+      Kit.fade(tl, auditPtr.dot, { duration: 0.15 }, '-=0.05');
+      Kit.enter(tl, one('.bt-def-branch'), {}, '<');
+      tl.addLabel('branch');
+
+      // 2. A write to the branch commits a snapshot that only the branch sees; the name moves on.
+      Kit.type(tl, lines.slice(2, 4), typing);
+      Kit.draw(tl, fork, { duration: 0.45 }, '-=0.05');
+      Kit.enter(tl, s5, { y: 10, duration: 0.4 }, '-=0.15');
+      tl.addLabel('move', '-=0.1');
+      tl.fromTo(auditPtr.line, { stroke: token('--current') }, { stroke: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move');
+      tl.fromTo(auditPtr.dot, { fill: token('--current') }, { fill: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move');
+      tl.fromTo(audit, { attr: { transform: 'translate(0 0)' } },
+        { attr: { transform: move }, duration: 0.7, ease: 'power1.inOut', immediateRender: false }, 'move+=0.15');
+      tl.addLabel('write');
+
+      // 3. CREATE TAG: a fixed name for an older snapshot, kept for 180 days.
+      Kit.type(tl, lines.slice(4), typing);
+      Kit.fade(tl, tag.querySelectorAll('text'), { duration: 0.35 }, '-=0.05');
+      Kit.draw(tl, tagPtr.line, { duration: 0.3 }, '<');
+      Kit.fade(tl, tagPtr.dot, { duration: 0.15 }, '-=0.05');
+      Kit.enter(tl, one('.bt-def-tag'), {}, '<');
+      tl.addLabel('tag');
       return tl;
     }
   });
