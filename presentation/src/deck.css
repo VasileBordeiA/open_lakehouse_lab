@@ -77,7 +77,10 @@ body {
 }
 
 /* Slides stack on the stage; only the current one is shown. Hidden slides keep their layout
-   (opacity, not display) so timelines can measure them and audit() can check them. */
+   (opacity, not display) so timelines can measure them and audit() can check them.
+   Crossfade: the entering slide (.is-current, on top) fades in over the slide being left
+   (.is-leaving, opaque underneath), so the stage never shows through; the engine then drops
+   .is-leaving and the old slide disappears instantly under the new one. */
 .slide {
   position: absolute;
   inset: 0;
@@ -87,12 +90,14 @@ body {
   opacity: 0;
   pointer-events: none;
 }
-.slide.is-current { opacity: 1; pointer-events: auto; z-index: 1; }
-.deck-ready .slide { transition: opacity var(--deck-crossfade) var(--ease-in-out); }
+.slide.is-leaving { opacity: 1; z-index: 1; }
+.slide.is-current { opacity: 1; pointer-events: auto; z-index: 2; }
+.deck-ready .slide.is-current { transition: opacity var(--deck-crossfade) var(--ease-in-out); }
 .notes { display: none !important; }
 
-/* Divider hook: the engine adds .is-rising to .waterline elements when a divider is entered.
-   Set --waterline-rise-from on the element to the distance it rises (default: its own height). */
+/* Divider hook: when the presenter moves forward into a divider, the engine adds .is-rising to its
+   .waterline elements (not on back, jumps or reload). Set --waterline-rise-from on the element to
+   the distance it rises (default: its own height). */
 @keyframes deck-waterline-rise {
   from { transform: translateY(var(--waterline-rise-from, 100%)); }
   to { transform: translateY(0); }
@@ -135,6 +140,8 @@ body {
 .deck-overlay-title { margin: 0 0 20px; font: 600 32px/1.15 var(--font-head); }
 
 .deck-overview { padding: 28px 40px 48px; background: var(--abyss); }
+.deck-ov-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.deck-ov-head .deck-overlay-title { margin: 0; }
 .deck-ov-grid {
   display: grid;
   grid-template-columns: repeat(var(--ov-cols, 4), minmax(0, 1fr));
@@ -260,13 +267,10 @@ kbd {
 .pv-notes-body { overflow: auto; min-height: 0; padding-right: 8px; font: 400 20px/1.5 var(--font-body); }
 .pv-notes-body p { margin: 0 0 0.8em; max-width: 60ch; }
 
-/* Reduced motion: no crossfade, no waterline rise; the engine seeks timelines instead of playing. */
+/* Reduced motion: no crossfade, no waterline rise; the engine seeks timelines instead of playing.
+   engine.js mirrors prefers-reduced-motion into this class, so one switch drives JS and CSS. */
 .deck-reduced-motion .slide { transition: none !important; }
 .deck-reduced-motion .waterline.is-rising { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .slide { transition: none !important; }
-  .waterline.is-rising { animation: none !important; }
-}
 
 /* Print / PDF: one 1920x1080 page per slide, each at its final state (the engine seeks every
    timeline to its end on beforeprint), no notes, overlays or presenter chrome. */

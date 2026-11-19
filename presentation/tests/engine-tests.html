@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Deck engine tests</title>
 <link rel="stylesheet" href="../src/deck.css">
 <style>
@@ -12,6 +13,8 @@
   .fx-box:nth-of-type(2) { left: 600px; }
   .fx-box:nth-of-type(3) { left: 1080px; }
   .fx-title { position: absolute; left: 120px; top: 96px; margin: 0; font: 600 80px/1.1 var(--font-head); }
+  .fx-svg { position: absolute; left: 1100px; top: 160px; }
+  .fx-water { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: var(--current); }
   #results { position: fixed; z-index: 1000; right: 8px; bottom: 8px; max-width: 46vw; max-height: 60vh; overflow: auto;
     margin: 0; padding: 12px; background: #fff; color: #000; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
 </style>
@@ -27,9 +30,19 @@
       <h1 class="fx-title">Two-step fixture</h1>
       <div class="fx-box"></div>
       <div class="fx-box"></div>
+      <svg class="fx-svg" width="300" height="120" viewBox="0 0 300 120" role="img" aria-labelledby="fx-svg-title">
+        <title id="fx-svg-title">Fixture gradient and arrow</title>
+        <defs>
+          <linearGradient id="fx-grad"><stop offset="0" stop-color="#1F7A86"/><stop offset="1" stop-color="#7FC8CC"/></linearGradient>
+          <marker id="fx-arrow" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker>
+        </defs>
+        <rect x="0" y="0" width="200" height="60" fill="url(#fx-grad)"/>
+        <line x1="0" y1="90" x2="250" y2="90" stroke="#0A2A33" stroke-width="3" marker-end="url(#fx-arrow)"/>
+      </svg>
       <aside class="notes">Two-step notes.</aside>
     </section>
     <section class="slide" data-id="three-step" data-title="Three-step fixture" data-layout="divider">
+      <div class="waterline fx-water"></div>
       <h1 class="fx-title">Three-step fixture</h1>
       <div class="fx-box"></div>
       <div class="fx-box"></div>
@@ -52,6 +65,12 @@
       return orig.apply(console, arguments);
     };
   })();
+  // Record everything on the sync channel from the very start (the engine announces itself at init).
+  window.__bcLog = [];
+  try {
+    window.__bc = new BroadcastChannel('lakehouse-deck');
+    window.__bc.onmessage = function (e) { window.__bcLog.push(e.data); };
+  } catch (e) { window.__bc = null; }
 </script>
 <script src="../vendor/gsap.min.js"></script>
 <script src="../src/engine.js"></script>
@@ -61,6 +80,8 @@
   Deck.register('two-step', {
     steps: FIX.steps['two-step'],
     build: function (el, gsap) {
+      FIX.fontsAtBuild = document.fonts.check('600 80px "IBM Plex Sans Condensed"') &&
+        document.fonts.check('400 32px "IBM Plex Sans"');
       var boxes = el.querySelectorAll('.fx-box');
       var tl = gsap.timeline({ paused: true });
       tl.from(boxes[0], { opacity: 0, x: -60, duration: 0.4, ease: 'power2.out' }).addLabel('a')
@@ -108,6 +129,21 @@
     function at(i, k, what) {
       eq(JSON.stringify(where()), JSON.stringify([i, k]), what + ' (index, step)');
     }
+    function key(k, opts) {
+      var init = { key: k, bubbles: true, cancelable: true };
+      for (var o in (opts || {})) init[o] = opts[o];
+      document.dispatchEvent(new KeyboardEvent('keydown', init));
+    }
+    function slideEl(i) { return document.querySelectorAll('#stage > .slide')[i]; }
+    // Messages this page's deck published on the BroadcastChannel (recorded since page load). Other
+    // deck tabs on the same origin share the channel, so keep only this document's messages.
+    function ownDeck(m) {
+      return !!m && m.type === 'deck' && m.role === 'deck' && typeof m.doc === 'string' &&
+        m.doc.indexOf(location.pathname + '|') === 0;
+    }
+    function deckMessages() { return window.__bcLog.filter(ownDeck); }
+    function docKey() { var m = deckMessages()[0]; return m ? m.doc : undefined; }
+    function deckSender() { var m = deckMessages()[0]; return m ? m.sender : undefined; }
     function settled() { return sleep(1200); }
 
     test('count-and-titles', function () {
@@ -185,10 +221,12 @@
 
     test('hash-ignores-presenter', async function () {
       Deck.go(1, 1);
+      var saved = location.hash;
       location.hash = '#presenter';
       await sleep(150);
       at(1, 1, 'after hash #presenter');
-      Deck.go(1, 1);
+      history.replaceState(null, '', saved);
+      eq(location.hash, '#2', 'hash restored');
     });
 
     test('rapid-input', async function () {
@@ -198,7 +236,7 @@
       var flat = [];
       for (var i = 0; i < 3; i++) for (var k = 0; k <= Deck.stepsOf(i); k++) flat.push([i, k]);
       var pos = 2; // (1, 1)
-      var seq = 'NNPNNNPPNNNPNPNPP'; // 10 next, 7 prev
+      var seq = 'NNPNNNPPNPNPNPPNN'; // 10 next, 7 prev, ends on a next() that starts a step tween
       var start = performance.now();
       for (var c = 0; c < seq.length; c++) {
         if (seq[c] === 'N') { Deck.next(); pos = Math.min(pos + 1, flat.length - 1); }
@@ -207,7 +245,14 @@
       }
       var took = performance.now() - start;
       if (took > 50) fail('input burst took ' + took.toFixed(1) + ' ms (> 50)');
+      // Immediately after the burst: the state is the model's, and the timeline sits between the
+      // previous label and the target label (never past it, never stuck before the previous one).
       at(flat[pos][0], flat[pos][1], 'right after the burst');
+      var bi = Deck.index(), bk = Deck.step();
+      var bt = tl(bi).time();
+      if (!(bk > 0 && bt >= stepTime(bi, bk - 1) - 1e-6 && bt <= stepTime(bi, bk) + 1e-6)) {
+        fail('right after the burst, time ' + bt + ' is outside step ' + (bk - 1) + '..' + bk);
+      }
       await settled();
       at(flat[pos][0], flat[pos][1], 'after settling');
       near(tl(Deck.index()).time(), stepTime(Deck.index(), Deck.step()), 'timeline at the step label');
@@ -343,6 +388,225 @@
       at(2, 3, 'foreign message ignored');
     });
 
+    test('audit-near-threshold-clip', async function () {
+      // A clipped card holding a tight heading and body text: the heading's glyph overhang must not
+      // hide a small clip of the last body line.
+      // overflow:hidden clips at the padding box, so "clip" = how far the text passes that edge.
+      var card = document.createElement('div');
+      card.id = 'audit-card';
+      card.innerHTML = '<h2 style="margin:0;font:600 84px/1.05 var(--font-head)">Card heading</h2>' +
+        '<p style="margin:0;font-size:32px;line-height:1.35">First paragraph of body text in the card.</p>' +
+        '<p style="margin:0;font-size:32px;line-height:1.35">Second paragraph, whose last line gets clipped.</p>';
+      slideEl(0).appendChild(card);
+      function reported() {
+        var r = Deck.audit(0);
+        return r.length > 0 && r[0].overflow.some(function (s) { return s.indexOf('#audit-card') !== -1; });
+      }
+      try {
+        [0, 24].forEach(function (pad) {
+          card.style.cssText = 'position:absolute;left:1100px;top:300px;width:600px;box-sizing:border-box;' +
+            'overflow:hidden;background:#fff;padding:' + pad + 'px';
+          var natural = card.offsetHeight;
+          card.style.height = natural + 'px';
+          eq(reported(), false, 'padding ' + pad + ': exact fit is clean');
+          [10, 4].forEach(function (clip) {
+            card.style.height = (natural - pad - clip) + 'px';
+            if (!reported()) fail('padding ' + pad + ': a ' + clip + ' px clip of the last line is not reported: ' +
+              JSON.stringify(Deck.audit(0)));
+          });
+        });
+      } finally {
+        card.remove();
+      }
+    });
+
+    test('rise-only-forward', async function () {
+      Deck._forceReducedMotion(false);
+      var water = slideEl(2).querySelector('.waterline');
+      Deck.go(1, 'end');
+      await sleep(400);
+      water.classList.remove('is-rising');
+      Deck.next(); // forward into the divider
+      eq(water.classList.contains('is-rising'), true, 'rises on forward entry');
+      await sleep(900);
+      water.classList.remove('is-rising');
+      Deck.go(0, 0);
+      await sleep(400);
+      Deck.go(2); // jump
+      eq(water.classList.contains('is-rising'), false, 'no rise on a jump');
+      Deck.go(0, 0);
+      await sleep(400);
+      location.hash = '#3'; // hash navigation
+      await sleep(150);
+      eq(water.classList.contains('is-rising'), false, 'no rise on hash navigation');
+    });
+
+    test('jump-buffer-clears', async function () {
+      Deck._forceReducedMotion(true);
+      try {
+        Deck.go(0, 0);
+        var toast = document.querySelector('.deck-toast');
+        key('3');
+        eq(toast.hidden, false, 'prompt shown after a digit');
+        key('ArrowRight');
+        eq(toast.hidden, true, 'prompt hidden after a non-digit key');
+        at(1, 0, 'the non-digit key still navigates');
+        key('Enter');
+        at(1, 0, 'Enter after a cleared buffer does not jump');
+        key('2');
+        key('Shift', { shiftKey: true });
+        eq(toast.hidden, false, 'a modifier key alone keeps the prompt');
+        key('o');
+        eq(toast.hidden, true, 'opening an overlay clears the prompt');
+        key('Escape');
+        key('Enter');
+        at(1, 0, 'no jump after the overlay');
+      } finally {
+        Deck._forceReducedMotion(null);
+      }
+    });
+
+    test('clone-ids-unique', async function () {
+      key('o');
+      try {
+        var ids = Array.prototype.map.call(document.querySelectorAll('[id]'), function (n) { return n.id; });
+        var dups = ids.filter(function (id, n) { return ids.indexOf(id) !== n; });
+        eq(JSON.stringify(dups), '[]', 'duplicate ids while the overview is open');
+        var item = document.querySelector('.deck-ov-item[data-index="1"]');
+        var refs = [
+          ['fill', item.querySelector('rect').getAttribute('fill'), 'fx-grad'],
+          ['marker-end', item.querySelector('line').getAttribute('marker-end'), 'fx-arrow'],
+          ['aria-labelledby', '#' + item.querySelector('svg').getAttribute('aria-labelledby'), 'fx-svg-title']
+        ];
+        refs.forEach(function (ref) {
+          var id = /#([^'")\s]+)/.exec(ref[1])[1];
+          if (id === ref[2] || !item.querySelector('[id="' + id + '"]')) {
+            fail('clone ' + ref[0] + ' points at "' + id + '", not at an element inside the clone');
+          }
+        });
+        eq(document.querySelector('#stage rect').getAttribute('fill'), 'url(#fx-grad)', 'original reference untouched');
+      } finally {
+        key('Escape');
+      }
+    });
+
+    test('overview-tab-trap-and-close', async function () {
+      key('o');
+      var ov = document.querySelector('.deck-overview');
+      try {
+        var close = ov.querySelector('.deck-ov-close');
+        if (!close) fail('no close control in the overview');
+        var items = ov.querySelectorAll('.deck-ov-item');
+        var last = items[items.length - 1];
+        last.focus();
+        key('Tab');
+        eq(document.activeElement === close, true, 'Tab from the last thumbnail wraps to Close');
+        key('Tab', { shiftKey: true });
+        eq(document.activeElement === last, true, 'Shift+Tab from Close wraps to the last thumbnail');
+        key('Tab', { shiftKey: true });
+        eq(ov.contains(document.activeElement), true, 'focus stays inside the overview');
+        close.click();
+        eq(ov.hidden, true, 'Close closes the overview');
+      } finally {
+        if (!ov.hidden) key('Escape');
+      }
+    });
+
+    test('crossfade-keeps-leaving-opaque', async function () {
+      Deck._forceReducedMotion(false);
+      Deck.go(0, 0);
+      await sleep(400);
+      var s0 = slideEl(0), s1 = slideEl(1);
+      Deck.next();
+      await sleep(100);
+      var o0 = Number(getComputedStyle(s0).opacity), o1 = Number(getComputedStyle(s1).opacity);
+      eq(o0, 1, 'leaving slide stays opaque while the new one fades in');
+      if (!(o1 > 0 && o1 < 1)) fail('entering slide should be mid-fade, opacity ' + o1);
+      if (!(Number(getComputedStyle(s1).zIndex) > Number(getComputedStyle(s0).zIndex))) fail('entering slide is not on top');
+      await sleep(400);
+      eq(Number(getComputedStyle(s0).opacity), 0, 'leaving slide hidden after the fade');
+      eq(Number(getComputedStyle(s1).opacity), 1, 'entering slide fully shown');
+    });
+
+    test('ready-after-fonts', async function () {
+      if (typeof Deck.ready !== 'function') fail('Deck.ready is not a function');
+      var p = Deck.ready();
+      if (!p || typeof p.then !== 'function') fail('Deck.ready() must return a promise');
+      await p;
+      eq(FIX.fontsAtBuild, true, 'fonts were loaded when build() ran');
+    });
+
+    test('sync-init-broadcasts-state', function () {
+      var first = deckMessages()[0];
+      if (!first) fail('the deck sent nothing on the BroadcastChannel at load: ' + JSON.stringify(window.__bcLog));
+      eq(first.action, 'state', 'action');
+      eq(first.fresh, true, 'fresh flag');
+      eq(JSON.stringify([first.index, first.step]), '[0,0]', 'state at load');
+      if (typeof first.doc !== 'string' || first.doc.indexOf('engine-tests.html') === -1) fail('doc key: ' + first.doc);
+      if (typeof first.sender !== 'string' || typeof first.seq !== 'number') fail('sender/seq missing');
+    });
+
+    test('sync-messages-carry-doc-and-role', async function () {
+      Deck.go(0, 0);
+      await sleep(50);
+      var before = window.__bcLog.length;
+      Deck.next();
+      await sleep(100);
+      var mine = window.__bcLog.slice(before).filter(ownDeck);
+      eq(mine.length, 1, 'one message per local change');
+      var m = mine[0];
+      eq(JSON.stringify([m.type, m.action, m.index, m.step]), '["deck","state",1,0]', 'shape');
+      eq(m.doc, docKey(), 'document key');
+      eq(m.sender, deckSender(), 'sender');
+    });
+
+    test('sync-drops-own-echo', async function () {
+      Deck.go(0, 0);
+      await sleep(50);
+      var echo = { type: 'deck', action: 'go', index: 2, step: 0, sender: deckSender(), seq: 1e9, doc: docKey(), role: 'presenter' };
+      window.postMessage(echo, '*');
+      window.__bc.postMessage(echo);
+      await sleep(150);
+      at(0, 0, 'own echo ignored on both channels');
+    });
+
+    test('sync-presenter-messages-applied-once-and-not-resent', async function () {
+      var doc = docKey();
+      Deck.go(0, 0);
+      await sleep(50);
+      var before = window.__bcLog.length;
+      var msg = { type: 'deck', action: 'state', index: 2, step: 1, sender: 'fake-presenter', seq: 1, doc: doc, role: 'presenter' };
+      window.__bc.postMessage(msg);
+      await sleep(150);
+      at(2, 1, 'presenter state applied');
+      eq(window.__bcLog.slice(before).filter(ownDeck).length, 0,
+        'a remote change is not re-sent');
+      Deck.go(0, 0);
+      await sleep(50);
+      window.__bc.postMessage(msg);
+      await sleep(150);
+      at(0, 0, 'the same sender + seq again is dropped');
+      Deck.go(1, 0);
+      await sleep(50);
+      var nx = { type: 'deck', action: 'next', sender: 'fake-presenter', seq: 2, doc: doc, role: 'presenter' };
+      window.__bc.postMessage(nx);
+      window.postMessage(nx, '*');
+      await sleep(150);
+      at(1, 1, 'a next() delivered on both channels is applied once');
+    });
+
+    test('sync-ignores-other-docs-and-decks', async function () {
+      Deck.go(0, 0);
+      await sleep(50);
+      window.__bc.postMessage({ type: 'deck', action: 'go', index: 2, step: 0, sender: 'other-file', seq: 1,
+        doc: '/elsewhere/deck.html|3', role: 'presenter' });
+      window.__bc.postMessage({ type: 'deck', action: 'go', index: 2, step: 0, sender: 'no-doc', seq: 1, role: 'presenter' });
+      window.__bc.postMessage({ type: 'deck', action: 'state', index: 1, step: 1, sender: 'second-deck-tab', seq: 1,
+        doc: docKey(), role: 'deck' });
+      await sleep(150);
+      at(0, 0, 'messages from another file, without a document key, or from another deck window are ignored');
+    });
+
     test('no-uncaught-errors', function () {
       eq(JSON.stringify(window.__errors), '[]', 'errors');
     });
@@ -361,7 +625,10 @@
       out.textContent = JSON.stringify({ passed: passed, failed: failures.length, failures: failures }, null, 1);
       out.setAttribute('data-done', 'true');
     }
-    window.addEventListener('load', function () { setTimeout(run, 100); });
+    window.addEventListener('load', function () {
+      var ready = window.Deck && typeof Deck.ready === 'function' ? Deck.ready() : Promise.resolve();
+      ready.then(function () { setTimeout(run, 150); }, function () { setTimeout(run, 150); });
+    });
   })();
 </script>
 </body>

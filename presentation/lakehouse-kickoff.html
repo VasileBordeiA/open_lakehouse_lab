@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Build an open lakehouse: lab kickoff</title>
 <style>
 /*
@@ -84,7 +85,10 @@ body {
 }
 
 /* Slides stack on the stage; only the current one is shown. Hidden slides keep their layout
-   (opacity, not display) so timelines can measure them and audit() can check them. */
+   (opacity, not display) so timelines can measure them and audit() can check them.
+   Crossfade: the entering slide (.is-current, on top) fades in over the slide being left
+   (.is-leaving, opaque underneath), so the stage never shows through; the engine then drops
+   .is-leaving and the old slide disappears instantly under the new one. */
 .slide {
   position: absolute;
   inset: 0;
@@ -94,12 +98,14 @@ body {
   opacity: 0;
   pointer-events: none;
 }
-.slide.is-current { opacity: 1; pointer-events: auto; z-index: 1; }
-.deck-ready .slide { transition: opacity var(--deck-crossfade) var(--ease-in-out); }
+.slide.is-leaving { opacity: 1; z-index: 1; }
+.slide.is-current { opacity: 1; pointer-events: auto; z-index: 2; }
+.deck-ready .slide.is-current { transition: opacity var(--deck-crossfade) var(--ease-in-out); }
 .notes { display: none !important; }
 
-/* Divider hook: the engine adds .is-rising to .waterline elements when a divider is entered.
-   Set --waterline-rise-from on the element to the distance it rises (default: its own height). */
+/* Divider hook: when the presenter moves forward into a divider, the engine adds .is-rising to its
+   .waterline elements (not on back, jumps or reload). Set --waterline-rise-from on the element to
+   the distance it rises (default: its own height). */
 @keyframes deck-waterline-rise {
   from { transform: translateY(var(--waterline-rise-from, 100%)); }
   to { transform: translateY(0); }
@@ -142,6 +148,8 @@ body {
 .deck-overlay-title { margin: 0 0 20px; font: 600 32px/1.15 var(--font-head); }
 
 .deck-overview { padding: 28px 40px 48px; background: var(--abyss); }
+.deck-ov-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.deck-ov-head .deck-overlay-title { margin: 0; }
 .deck-ov-grid {
   display: grid;
   grid-template-columns: repeat(var(--ov-cols, 4), minmax(0, 1fr));
@@ -267,13 +275,10 @@ kbd {
 .pv-notes-body { overflow: auto; min-height: 0; padding-right: 8px; font: 400 20px/1.5 var(--font-body); }
 .pv-notes-body p { margin: 0 0 0.8em; max-width: 60ch; }
 
-/* Reduced motion: no crossfade, no waterline rise; the engine seeks timelines instead of playing. */
+/* Reduced motion: no crossfade, no waterline rise; the engine seeks timelines instead of playing.
+   engine.js mirrors prefers-reduced-motion into this class, so one switch drives JS and CSS. */
 .deck-reduced-motion .slide { transition: none !important; }
 .deck-reduced-motion .waterline.is-rising { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .slide { transition: none !important; }
-  .waterline.is-rising { animation: none !important; }
-}
 
 /* Print / PDF: one 1920x1080 page per slide, each at its final state (the engine seeks every
    timeline to its end on beforeprint), no notes, overlays or presenter chrome. */
@@ -425,9 +430,12 @@ kbd {
  *      </section>
  *
  *    data-layout is one of title | content | divider | waterline. A divider slide may contain
- *    elements with class "waterline": the engine adds .is-rising to them when the slide is entered,
- *    which plays the CSS waterline-rise animation (see deck.css). Style slides with .slide-based
- *    selectors, never #stage, so overview and presenter thumbnails (clones) look the same.
+ *    elements with class "waterline": when the presenter moves forward into the divider, the engine
+ *    adds .is-rising to them, which plays the CSS waterline-rise animation (see deck.css). Going
+ *    back, jumps, reload and the overview show the divider as it ends up, without the rise.
+ *    Style slides with .slide-based selectors, never #stage, so overview and presenter thumbnails
+ *    (clones) look the same. Inline SVG may use ids (gradients, markers): clones get suffixed ids
+ *    and their url(#id) / href="#id" / aria-* references are rewritten to match.
  *
  * 2. A slide with no module is static (0 steps). For an animated slide, add src/slides/NN-id.js,
  *    load it with a script tag after engine.js in index.html, and register it:
@@ -456,17 +464,22 @@ kbd {
  *    - Moving forward one step plays the timeline to the next label (tl.tweenTo). Going back, jumps,
  *      reload, overview, print and thumbnails seek instantly, with callbacks suppressed. So the
  *      state at every label must be fully described by tweens: do not rely on onComplete/call().
- *    - build() runs once, at load, for every slide (hidden slides are laid out, so measuring works).
+ *    - build() runs once per slide, after the web fonts have loaded (so text measures correctly)
+ *      and before Deck.ready() resolves. Hidden slides are laid out, so measuring works.
  *      Slides that are not current rest at their final state.
  *    - Use power2.out for entrances and power1.inOut for moves, 0.3 to 0.7 s per tween.
  *    - Reduced motion: the engine seeks instead of playing, so steps still reveal, without movement.
  *    - loop() starts when the slide becomes current and is stopped on the first key press or
  *      navigation. It never runs in the presenter window, under reduced motion or when printing.
- *    - Check a slide with Deck.go(i, 'end'); Deck.audit(i) -> [] means nothing leaves the stage and
- *      no text overflows its box. Mark intentional bleed with data-audit="ignore".
+ *    - Check a slide in a script with: await Deck.ready(); Deck.go(i, 'end'); Deck.audit(i).
+ *      An empty array means nothing leaves the stage and no content overflows its box by more
+ *      than 1px. Mark intentional bleed with data-audit="ignore" (on the outermost bleeding
+ *      element: it skips that element and everything inside it).
  *
  * PUBLIC API (window.Deck)
  * ------------------------
+ *   ready()            Promise, resolved once fonts are loaded and every timeline is built. Until
+ *                      then count() is 0 and navigation does nothing; audit() logs an error.
  *   register(id, { steps, build, loop? })   see above; call before or after load
  *   count()            number of slides
  *   index()            current slide, 0-based
@@ -477,8 +490,9 @@ kbd {
  *   notes(i)           plain-text speaker notes of slide i (paragraphs joined by a blank line)
  *   title(i)           data-title of slide i
  *   audit(i?)          [{slide, id, overflow: [string]}] for slides (all, or slide i) that, at their
- *                      final state, have elements leaving the 1920x1080 stage or text overflowing
- *                      its box; slide is 0-based; an empty array means clean
+ *                      final state, have elements leaving the 1920x1080 stage or content overflowing
+ *                      its box by more than 1px; slide is 0-based; an empty array means clean.
+ *                      Synchronous; call it after ready().
  *   on('change', fn)   fn({index, step, steps, count, from, fromStep, source}) after every change;
  *                      source is 'local' | 'hash' | 'remote' | 'sync'; returns an unsubscribe function
  *   _forceReducedMotion(true | false | null)   test hook; null follows prefers-reduced-motion
@@ -487,10 +501,21 @@ kbd {
  * Enter jump; O overview; ? help; F full screen; S presenter window; R resets the presenter timer;
  * Esc closes overlays. Touch: swipe left or right.
  *
- * Presenter window: S opens this same file with #presenter. Both windows keep each other in sync with
- * messages {type:'deck', action:'state'|'go'|'next'|'prev'|'hello', index, step, sender, seq} sent
+ * PRESENTER SYNC
+ * --------------
+ * S opens this same file with #presenter. Windows exchange
+ *   {type:'deck', action:'state'|'go'|'next'|'prev'|'hello', index, step,
+ *    doc, role:'deck'|'presenter', sender, seq, fresh?}
  * with postMessage(msg, '*') (opener / opened window) and BroadcastChannel('lakehouse-deck').
- * 'hello' asks the other window for its state; sender + seq drop echoes and duplicates.
+ * - doc (path + slide count) scopes messages to one deck file; other files and the test page are
+ *   ignored. sender + seq drop our own echoes and the second copy of a message (two channels).
+ * - A deck window follows presenter windows only (never another deck tab). A presenter follows
+ *   only the deck window it is paired with: its opener (postMessage from window.opener), or, when
+ *   it has no opener, the first deck that answers it (re-pairing to a deck that just loaded).
+ * - 'hello' (presenter to deck) asks for the deck's state. A deck announces its state with
+ *   fresh: true when it loads, so a presenter left open across a deck reload asks again and
+ *   resyncs. Changes received from another window are never re-sent.
+ * - Messages posted by the page to itself (window.postMessage) are trusted as local input.
  */
 (function () {
   'use strict';
@@ -501,6 +526,7 @@ kbd {
   var CHANNEL_NAME = 'lakehouse-deck';
   var PRESENTER_HASH = '#presenter';
   var PRESENTER_WINDOW = 'lakehouse-presenter';
+  var FONT_TIMEOUT_MS = 3000;
   var EPS = 1e-6;
 
   var root = document.documentElement;
@@ -521,6 +547,8 @@ kbd {
   var leaveTimers = {};
   var printing = false;
   var animateSlideChanges = false; // false until the first paint, so load and reload never fade
+  var resolveReady;
+  var readyPromise = new Promise(function (resolve) { resolveReady = resolve; });
 
   /* ------------------------------------------------------------------ helpers */
 
@@ -690,36 +718,37 @@ kbd {
     var n = Math.floor(Number(i));
     if (isNaN(n)) return;
     n = clamp(n, 0, slides.length - 1);
-    navigate(n, resolveStep(n, step), false);
+    navigate(n, resolveStep(n, step), 'jump');
   }
 
   function next() {
     if (!slides.length) return;
     settle();
-    if (curStep < stepsOf(cur)) navigate(cur, curStep + 1, true);
-    else if (cur < slides.length - 1) navigate(cur + 1, 0, false);
+    if (curStep < stepsOf(cur)) navigate(cur, curStep + 1, 'step');
+    else if (cur < slides.length - 1) navigate(cur + 1, 0, 'forward');
     else stopLoop();
   }
 
   function prev() {
     if (!slides.length) return;
     settle();
-    if (curStep > 0) navigate(cur, curStep - 1, false);
-    else if (cur > 0) navigate(cur - 1, stepsOf(cur - 1), false);
+    if (curStep > 0) navigate(cur, curStep - 1, 'jump');
+    else if (cur > 0) navigate(cur - 1, stepsOf(cur - 1), 'jump');
     else stopLoop();
   }
 
-  // The single place where the deck state changes.
-  function navigate(i, k, animate) {
+  // The single place where the deck state changes. mode: 'step' (play one step forward),
+  // 'forward' (enter the next slide at step 0) or 'jump' (land instantly: back, go, hash, sync).
+  function navigate(i, k, mode) {
     stopLoop();
     settle();
     if (i === cur && k === curStep) return;
     var from = cur;
     var fromStep = curStep;
     if (i !== cur) {
-      showSlide(i, from);
+      showSlide(i, from, mode === 'forward');
       seekStep(i, k);
-    } else if (animate) {
+    } else if (mode === 'step') {
       playStep(i, k);
     } else {
       seekStep(i, k);
@@ -737,29 +766,34 @@ kbd {
 
   function setInactive(el, inactive) {
     el.classList.toggle('is-current', !inactive);
+    if (!inactive) el.classList.remove('is-leaving');
     el.setAttribute('aria-hidden', inactive ? 'true' : 'false');
     if (inactive) el.setAttribute('inert', ''); else el.removeAttribute('inert');
   }
 
-  function showSlide(i, from) {
+  function showSlide(i, from, forward) {
     var leaving = slides[from];
     var entering = slides[i];
     clearTimeout(leaveTimers[i]);
     delete leaveTimers[i];
+    slides.forEach(function (s) { s.el.classList.remove('is-leaving'); });
     setInactive(leaving.el, true);
     setInactive(entering.el, false);
     var animated = animateSlideChanges && !reduced();
-    // The slide we leave rests at its final state once it has faded out (print, thumbnails).
     if (animated) {
+      // The slide we leave stays opaque underneath while the new one fades in on top, so the
+      // stage never shows through. Once covered, it is hidden and rests at its final state.
+      leaving.el.classList.add('is-leaving');
       clearTimeout(leaveTimers[from]);
       leaveTimers[from] = setTimeout(function () {
         delete leaveTimers[from];
+        leaving.el.classList.remove('is-leaving');
         if (from !== cur) seekFinal(from);
       }, CROSSFADE_MS + 50);
     } else {
       seekFinal(from);
     }
-    if (animated && entering.el.getAttribute('data-layout') === 'divider') rise(entering.el);
+    if (animated && forward && entering.el.getAttribute('data-layout') === 'divider') rise(entering.el);
   }
 
   // Divider hook: restart the CSS waterline-rise animation on .waterline elements.
@@ -899,43 +933,87 @@ kbd {
     return t;
   }
 
-  // With a tight line-height, Chrome counts the font's content area (about 1.3em for Plex) in
-  // scrollHeight, so a headline at line-height 1.05 "overflows" its line box by about 0.13em. That
-  // is not visible overflow: allow it (generously, 1.4em) for text an element holds.
-  function glyphOverhang(node, cs) {
-    var hasText = Array.prototype.some.call(node.childNodes, function (c) {
-      return c.nodeType === 3 && c.nodeValue.trim();
-    });
-    if (!hasText) return 0;
-    var lh = parseFloat(cs.lineHeight);
-    var fs = parseFloat(cs.fontSize);
-    if (isNaN(lh) || isNaN(fs)) return 0; // line-height: normal fits the content area
-    return Math.max(0, (1.4 * fs - lh) / 2);
+  // The element whose box holds a text node: the nearest ancestor that is not display inline.
+  function boxOf(node, slideEl, styles) {
+    for (var a = node; a && a !== slideEl; a = a.parentElement) {
+      var d = (styles.get(a) || getComputedStyle(a)).display;
+      if (d !== 'inline' && d !== 'contents') return a;
+    }
+    return null;
   }
 
+  /*
+   * Overflow, per element with a box:
+   * - horizontal: scrollWidth > clientWidth + 1.
+   * - vertical, element that holds text directly: scrollHeight > clientHeight + 1 + overhang.
+   *   With a tight line-height, Chrome counts the font's content area (measured here from a text
+   *   range, about 1.35em for Plex) in scrollHeight, so a headline at line-height 1.05 "overflows"
+   *   its line box by about 0.15em without anything being cut. That allowance applies only to the
+   *   element holding the text, never to its ancestors.
+   * - vertical, other HTML elements: the lowest border-box bottom of the descendants it contains
+   *   (not clipped by a box in between, not positioned against something outside) must not pass
+   *   the bottom of its padding box by more than 1px. Border boxes do not include glyph overhang,
+   *   so clipped body text in a card that also holds a tight heading is caught.
+   */
   function measure(slideEl, origin, scale) {
     var found = [];
-    var cache = new Map();
-    var styles = new Map();
-    var overhang = new Map(); // element -> largest glyph overhang of text inside it
     var r1 = function (v) { return Math.round(v * 10) / 10; };
+    var styles = new Map();
+    var hiddenCache = new Map();
     var nodes = Array.prototype.filter.call(slideEl.querySelectorAll('*'), function (node) {
       return !node.closest('.notes, [data-audit="ignore"]');
     });
-    nodes.forEach(function (node) {
-      var cs = getComputedStyle(node);
-      styles.set(node, cs);
-      var o = glyphOverhang(node, cs);
-      for (var a = node; o > 0 && a && a !== slideEl; a = a.parentElement) {
-        if ((overhang.get(a) || 0) >= o) break; // its ancestors already allow at least o
-        overhang.set(a, o);
+    nodes.forEach(function (node) { styles.set(node, getComputedStyle(node)); });
+    var visible = nodes.filter(function (node) {
+      var cs = styles.get(node);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return false;
+      return !transparent(node, slideEl, hiddenCache);
+    });
+    var rects = new Map();
+    visible.forEach(function (node) { rects.set(node, node.getBoundingClientRect()); });
+
+    // Glyph overhang of the text each box holds directly.
+    var holdsText = new Set();
+    var overhang = new Map();
+    var range = document.createRange();
+    visible.forEach(function (node) {
+      if (node.closest('svg')) return;
+      Array.prototype.forEach.call(node.childNodes, function (c) {
+        if (c.nodeType !== 3 || !c.nodeValue.trim()) return;
+        var box = boxOf(node, slideEl, styles);
+        if (!box) return;
+        holdsText.add(box);
+        var lh = parseFloat(styles.get(node).lineHeight);
+        if (isNaN(lh)) return; // line-height: normal fits the content area
+        range.selectNodeContents(c);
+        var h = 0;
+        Array.prototype.forEach.call(range.getClientRects(), function (r) { h = Math.max(h, r.height / scale); });
+        var o = Math.max(0, (h - lh) / 2);
+        if (o > (overhang.get(box) || 0)) overhang.set(box, o);
+      });
+    });
+
+    // Lowest descendant border-box bottom per containing element.
+    var deepest = new Map();
+    visible.forEach(function (d) {
+      var r = rects.get(d);
+      if (!r.width && !r.height) return;
+      var cs = styles.get(d);
+      if (cs.position === 'fixed') return;
+      var a = d.parentElement;
+      if (cs.position === 'absolute' && d instanceof HTMLElement) {
+        a = d.offsetParent; // its containing block; boxes in between do not contain it
+        if (!a || a === slideEl || !slideEl.contains(a)) return;
+      }
+      var bottom = (r.bottom - origin.top) / scale;
+      for (; a && a !== slideEl; a = a.parentElement) {
+        if ((deepest.has(a) ? deepest.get(a) : -Infinity) < bottom) deepest.set(a, bottom);
+        if ((styles.get(a) || getComputedStyle(a)).overflowY !== 'visible') break; // clipped here
       }
     });
-    nodes.forEach(function (node) {
-      var cs = styles.get(node);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return;
-      if (transparent(node, slideEl, cache)) return;
-      var r = node.getBoundingClientRect();
+
+    visible.forEach(function (node) {
+      var r = rects.get(node);
       if (r.width > 0 || r.height > 0) {
         var x = (r.left - origin.left) / scale;
         var y = (r.top - origin.top) / scale;
@@ -948,16 +1026,28 @@ kbd {
       }
       var cw = node.clientWidth;
       var ch = node.clientHeight;
-      var slackY = 1 + (overhang.get(node) || 0);
-      if ((cw > 0 || ch > 0) && (node.scrollWidth > cw + 1 || node.scrollHeight > ch + slackY)) {
-        found.push(describe(node) + ' content ' + node.scrollWidth + 'x' + node.scrollHeight +
-          ' overflows its box ' + cw + 'x' + ch);
+      if (!(cw > 0 || ch > 0)) return;
+      var contentH = null;
+      if (holdsText.has(node)) {
+        if (node.scrollHeight > ch + 1 + (overhang.get(node) || 0)) contentH = node.scrollHeight;
+      } else if (node instanceof HTMLElement && deepest.has(node)) {
+        var top = (r.top - origin.top) / scale + (parseFloat(styles.get(node).borderTopWidth) || 0);
+        var bottom = deepest.get(node);
+        if (bottom > top + ch + 1) contentH = Math.round(bottom - top);
+      }
+      if (node.scrollWidth > cw + 1 || contentH !== null) {
+        found.push(describe(node) + ' content ' + node.scrollWidth + 'x' +
+          (contentH !== null ? contentH : node.scrollHeight) + ' overflows its box ' + cw + 'x' + ch);
       }
     });
     return found;
   }
 
   function audit(only) {
+    if (!initialized) {
+      console.error('Deck.audit(): called before Deck.ready() resolved (fonts and timelines not ready yet)');
+      return [];
+    }
     if (!slides.length) return [];
     var list = [];
     if (only === undefined) {
@@ -982,10 +1072,46 @@ kbd {
 
   /* ------------------------------------------------------------------ thumbnails */
 
+  var cloneSeq = 0;
+  var ID_LIST_ATTRS = ['aria-labelledby', 'aria-describedby', 'aria-controls', 'aria-owns', 'aria-flowto',
+    'aria-activedescendant', 'aria-details', 'aria-errormessage', 'for', 'headers', 'list', 'form'];
+
+  // Give every id in a clone a unique suffix and point the clone's own references at the new ids,
+  // so inline SVG gradients, markers and clip paths keep working without duplicate ids.
+  function suffixIds(copy) {
+    var suffix = '--clone' + (++cloneSeq);
+    var all = [copy].concat(Array.prototype.slice.call(copy.querySelectorAll('*')));
+    var map = {};
+    all.forEach(function (n) {
+      if (n.id) { map[n.id] = n.id + suffix; n.id = map[n.id]; }
+    });
+    if (!Object.keys(map).length) return;
+    var urlRef = /url\(\s*(['"]?)#([^'")\s]+)\1\s*\)/g;
+    all.forEach(function (n) {
+      Array.prototype.forEach.call(n.attributes, function (attr) {
+        var v = attr.value;
+        var nv = v;
+        if ((attr.name === 'href' || attr.name === 'xlink:href') && v.charAt(0) === '#') {
+          if (map[v.slice(1)]) nv = '#' + map[v.slice(1)];
+        } else if (ID_LIST_ATTRS.indexOf(attr.name) !== -1) {
+          nv = v.split(/\s+/).map(function (t) { return map[t] || t; }).join(' ');
+        } else if (v.indexOf('url(') !== -1) {
+          nv = v.replace(urlRef, function (m, q, id) { return map[id] ? 'url(' + q + '#' + map[id] + q + ')' : m; });
+        }
+        if (nv !== v) attr.value = nv;
+      });
+      if (n.tagName && n.tagName.toLowerCase() === 'style' && n.textContent.indexOf('url(') !== -1) {
+        n.textContent = n.textContent.replace(urlRef, function (m, q, id) {
+          return map[id] ? 'url(' + q + '#' + map[id] + q + ')' : m;
+        });
+      }
+    });
+  }
+
   // A static copy of slide i at its final state, for the overview and the presenter preview.
   function finalClone(i) {
     var copy = withFinalState(i, function () { return slides[i].el.cloneNode(true); });
-    copy.classList.remove('is-current');
+    copy.classList.remove('is-current', 'is-leaving');
     copy.classList.add('is-clone');
     copy.removeAttribute('inert');
     copy.setAttribute('aria-hidden', 'true');
@@ -994,6 +1120,7 @@ kbd {
     copy.querySelectorAll('a, button, input, select, textarea, [tabindex]').forEach(function (n) {
       n.setAttribute('tabindex', '-1');
     });
+    suffixIds(copy);
     var box = make('div', { className: 'stage stage-clone' }, [copy]);
     return make('div', { className: 'deck-thumb', 'aria-hidden': 'true' }, [box]);
   }
@@ -1024,10 +1151,18 @@ kbd {
 
     // Overview grid.
     ui.ovGrid = make('div', { className: 'deck-ov-grid', role: 'list' });
+    ui.ovClose = make('button', { type: 'button', className: 'deck-button deck-ov-close', text: 'Close' });
+    ui.ovClose.addEventListener('click', closeOverview);
     ui.overview = make('div', {
       className: 'deck-overlay deck-overview', role: 'dialog', 'aria-modal': 'true',
-      'aria-label': 'Overview of all slides', 'data-thumb-scale-host': ''
-    }, [make('h2', { className: 'deck-overlay-title', text: 'All slides' }), ui.ovGrid]);
+      'aria-labelledby': 'deck-ov-title', 'data-thumb-scale-host': ''
+    }, [
+      make('div', { className: 'deck-ov-head' }, [
+        make('h2', { className: 'deck-overlay-title', id: 'deck-ov-title', text: 'All slides' }),
+        ui.ovClose
+      ]),
+      ui.ovGrid
+    ]);
     ui.overview.hidden = true;
     ui.ovGrid.addEventListener('click', function (e) {
       var item = e.target.closest('.deck-ov-item');
@@ -1082,6 +1217,7 @@ kbd {
 
   function openOverview() {
     if (overviewOpen || !slides.length) return;
+    setJump('');
     closeHelp();
     settle();
     stopLoop();
@@ -1120,6 +1256,7 @@ kbd {
 
   function openHelp() {
     if (helpOpen) return;
+    setJump('');
     closeOverview();
     lastFocus = document.activeElement;
     ui.help.hidden = false;
@@ -1141,8 +1278,22 @@ kbd {
     else if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   }
 
+  function focusItem(el) {
+    el.focus();
+    if (el.classList.contains('deck-ov-item')) el.scrollIntoView({ block: 'nearest' });
+  }
+
   function overviewKey(e) {
     var items = Array.prototype.slice.call(ui.ovGrid.querySelectorAll('.deck-ov-item'));
+    if (e.key === 'Tab') {
+      // Keep focus inside the dialog: Close, then the thumbnails, wrapping both ways.
+      var ring = [ui.ovClose].concat(items);
+      var pos = ring.indexOf(document.activeElement);
+      var nextPos = e.shiftKey ? (pos <= 0 ? ring.length - 1 : pos - 1) : (pos === -1 || pos === ring.length - 1 ? 0 : pos + 1);
+      focusItem(ring[nextPos]);
+      e.preventDefault();
+      return;
+    }
     var at = items.indexOf(document.activeElement);
     var cols = getComputedStyle(ui.ovGrid).gridTemplateColumns.split(' ').length || 1;
     var to = -1;
@@ -1158,20 +1309,23 @@ kbd {
     }
     e.preventDefault();
     if (at === -1) to = cur;
-    to = clamp(to, 0, items.length - 1);
-    items[to].focus();
-    items[to].scrollIntoView({ block: 'nearest' });
+    focusItem(items[clamp(to, 0, items.length - 1)]);
   }
 
   /* ------------------------------------------------------------------ keyboard, touch, fullscreen */
 
+  var MODIFIER_KEYS = /^(Shift|Control|Alt|AltGraph|Meta|OS|CapsLock|Fn|FnLock|NumLock)$/;
   var jumpBuffer = '';
   var jumpTimer = null;
 
   function setJump(text) {
+    var had = jumpBuffer !== '';
     jumpBuffer = text;
     clearTimeout(jumpTimer);
-    if (!jumpBuffer) { ui.toast.hidden = true; return; }
+    if (!jumpBuffer) {
+      if (had && ui.toast) ui.toast.hidden = true;
+      return;
+    }
     clearTimeout(toastTimer);
     ui.toast.textContent = 'Go to slide ' + jumpBuffer + ' (Enter)';
     ui.toast.hidden = false;
@@ -1187,6 +1341,7 @@ kbd {
     if (overviewOpen) { overviewKey(e); return; }
     if (helpOpen) {
       if (key === 'Escape' || key === '?') { closeHelp(); e.preventDefault(); }
+      else if (key === 'Tab') { ui.helpClose.focus(); e.preventDefault(); } // the only control: keep focus
       return;
     }
     if (/^[0-9]$/.test(key)) { setJump((jumpBuffer + key).slice(-4)); e.preventDefault(); return; }
@@ -1199,7 +1354,9 @@ kbd {
         return;
       }
       if (key === 'Backspace') { setJump(jumpBuffer.slice(0, -1)); e.preventDefault(); return; }
-      if (key === 'Escape') { setJump(''); e.preventDefault(); return; }
+      if (MODIFIER_KEYS.test(key)) return; // e.g. Shift on keyboards that need it for digits
+      setJump(''); // any other key cancels the jump, then does its own job
+      if (key === 'Escape') { e.preventDefault(); return; }
     }
     switch (key) {
       case 'ArrowRight': case 'PageDown': case ' ': case 'Spacebar': next(); break;
@@ -1270,18 +1427,28 @@ kbd {
   /* ------------------------------------------------------------------ sync between windows */
 
   var SENDER = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var DOC_KEY = '';         // set at init: path + slide count
   var seq = 0;
   var lastSeq = {};
   var peers = [];
   var channel = null;
+  var openerWin = null;
+  var pairedDeck = null;    // presenter only: sender id of the deck window it follows
+  var probed = {};          // presenter only: deck senders we already asked for their state
   var awaitingSync = false;
 
   function addPeer(w) {
     if (w && w !== window && peers.indexOf(w) === -1) peers.push(w);
   }
 
+  function hasOpener() {
+    try { return !!openerWin && !openerWin.closed; } catch (err) { return false; }
+  }
+
   function send(msg) {
     msg.type = 'deck';
+    msg.doc = DOC_KEY;
+    msg.role = presenterMode ? 'presenter' : 'deck';
     msg.sender = SENDER;
     msg.seq = ++seq;
     peers = peers.filter(function (w) {
@@ -1296,8 +1463,10 @@ kbd {
     }
   }
 
-  function sendState() {
-    if (peers.length || channel) send({ action: 'state', index: cur, step: curStep });
+  function sendState(extra) {
+    var msg = { action: 'state', index: cur, step: curStep };
+    if (extra) Object.keys(extra).forEach(function (k) { msg[k] = extra[k]; });
+    send(msg);
   }
 
   function positionAfter(i, k) {
@@ -1320,19 +1489,39 @@ kbd {
     else go(i, k);
   }
 
+  // Should this window act on a message from another window of the same deck file?
+  function accepts(data, fromOpener) {
+    if (!presenterMode) return data.role === 'presenter'; // a deck follows presenters, not other decks
+    if (data.role !== 'deck' || data.action === 'hello') return false;
+    if (fromOpener) return true;                          // the deck window that opened us
+    if (hasOpener()) return !!data.sender && data.sender === pairedDeck;
+    return pairedDeck === null || data.sender === pairedDeck || data.fresh === true;
+  }
+
+  // A presenter hears a deck it does not follow (for example its deck window was reloaded and has
+  // a new sender id): ask its opener for the state once; the opener's reply re-pairs it.
+  function probe(data) {
+    if (!presenterMode || awaitingSync || data.role !== 'deck' || !data.sender) return;
+    if (probed[data.sender] || !hasOpener()) return;
+    probed[data.sender] = true;
+    send({ action: 'hello' });
+  }
+
   function receive(data, source) {
     if (!data || typeof data !== 'object' || data.type !== 'deck' || typeof data.action !== 'string') return;
-    if (data.sender === SENDER) return; // our own echo
+    if (!initialized || !slides.length) return;
+    if (data.sender && data.sender === SENDER) return;   // our own echo
+    var self = source === window;                        // posted by this page's own scripts
+    if (!self && data.doc !== DOC_KEY) return;           // another deck file, or the test page
+    if (source && !self) addPeer(source);
+    var fromOpener = !self && !!source && source === openerWin;
+    if (!self && !accepts(data, fromOpener)) { probe(data); return; }
     if (data.sender && typeof data.seq === 'number') {
       if ((lastSeq[data.sender] || 0) >= data.seq) return; // same message via the other channel
       lastSeq[data.sender] = data.seq;
     }
-    addPeer(source);
-    if (!initialized || !slides.length) return;
-    if (data.action === 'hello') {
-      if (!presenterMode) send({ action: 'state', index: cur, step: curStep });
-      return;
-    }
+    if (presenterMode && !self) pairedDeck = data.sender;
+    if (data.action === 'hello') { sendState(); return; } // only a deck gets here (from a presenter)
     var hasIndex = typeof data.index === 'number' && isFinite(data.index);
     var src = 'remote';
     if (data.action === 'state' && awaitingSync) { src = 'sync'; awaitingSync = false; }
@@ -1351,6 +1540,7 @@ kbd {
   }
 
   function setupSync() {
+    DOC_KEY = location.pathname + '|' + slides.length;
     window.addEventListener('message', function (e) { receive(e.data, e.source); });
     if (typeof BroadcastChannel === 'function') {
       try {
@@ -1358,7 +1548,8 @@ kbd {
         channel.onmessage = function (e) { receive(e.data, null); };
       } catch (err) { channel = null; }
     }
-    try { addPeer(window.opener); } catch (err) { /* no opener */ }
+    try { openerWin = window.opener || null; } catch (err) { openerWin = null; }
+    addPeer(openerWin);
   }
 
   function openPresenter() {
@@ -1465,7 +1656,7 @@ kbd {
   function init() {
     if (initialized) return;
     stage = document.getElementById('stage');
-    if (!stage) { console.error('Deck: no element with id="stage"'); return; }
+    if (!stage) { console.error('Deck: no element with id="stage"'); resolveReady(window.Deck); return; }
     initialized = true;
     viewport = stage.parentElement;
     var els = stage.querySelectorAll('section.slide');
@@ -1515,9 +1706,13 @@ kbd {
     });
     if (slides.length) updateHash();
     setupSync();
-    if (presenterMode) {
-      awaitingSync = true;
-      send({ action: 'hello' });
+    if (slides.length) {
+      if (presenterMode) {
+        awaitingSync = true;
+        send({ action: 'hello' });
+      } else {
+        sendState({ fresh: true }); // lets a presenter left open across a reload resync
+      }
     }
     startLoop(cur);
     // Enable the crossfade only after the first paint, so load and reload never fade in.
@@ -1527,9 +1722,26 @@ kbd {
         root.classList.add('deck-ready');
       });
     });
+    resolveReady(window.Deck);
+  }
+
+  // Load every declared web font before building timelines and measuring, so text sizes are final.
+  function loadFonts() {
+    if (!document.fonts || typeof document.fonts.forEach !== 'function') return Promise.resolve();
+    var loads = [];
+    document.fonts.forEach(function (face) {
+      loads.push(face.load().catch(function () { /* a missing face falls back; do not block */ }));
+    });
+    var timeout = new Promise(function (resolve) { setTimeout(resolve, FONT_TIMEOUT_MS); });
+    return Promise.race([Promise.all(loads), timeout]);
+  }
+
+  function start() {
+    loadFonts().then(init, init);
   }
 
   window.Deck = {
+    ready: function () { return readyPromise; },
     register: register,
     count: function () { return slides.length; },
     index: function () { return cur; },
@@ -1548,9 +1760,9 @@ kbd {
     }
   };
 
-  // Slide modules load after this file, so build once the whole document has been parsed.
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else setTimeout(init, 0);
+  // Slide modules load after this file: wait for the whole document, then for the fonts.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else setTimeout(start, 0);
 })();
 </script>
 <script>
