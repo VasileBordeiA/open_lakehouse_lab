@@ -15,8 +15,9 @@
  *   Layouts (section[data-layout]):
  *     title      hero slide; h1 at display size (--fs-display)
  *     content    h1 top-left on the 120px margin; diagram or body below (from --content-top)
- *     divider    abyss slide: .divider-part ("Part 2") + h1 + optional .divider-sub, and
- *                <div class="waterline divider-water"> which rises when entered forward
+ *     divider    abyss slide: <div class="waterline divider-water"> first (it rises when the
+ *                slide is entered forward), then .divider-part ("Part 2") and the h1. An optional
+ *                .divider-sub goes inside the water div so it surfaces with it (slide 9)
  *     waterline  content layout plus a full-width waterline at --waterline-y (default 540px;
  *                override per slide: style="--waterline-y: 600px"); below it the water tint
  *
@@ -34,6 +35,15 @@
  *          <pre class="code">  code panel (abyss, ice text); .code.is-light on ice; put a
  *                             <span class="code-tag">Trino</span> (or "Spark SQL") first inside
  *                             every panel. Add .at + inline left/top/width to place it.
+ *          .code.is-lines     a panel built from <span class="code-line"> children, one per line
+ *                             (no newlines needed between them): each line is a block only as
+ *                             wide as its text, so Kit.type can type it out and modules can
+ *                             measure, recolour or point at single lines. Inside any panel,
+ *                             .quiet is secondary text (ice 74% on abyss, abyss 74% on light).
+ *          .code-band         highlight behind code lines: absolutely placed inside the panel
+ *                             (left/top/width/height in px, set by the module); glacier tint with
+ *                             a glacier left edge on abyss, current tint on .is-light. Put bands
+ *                             before the lines so the text paints on top.
  *          check / cross      <svg class="check" viewBox="0 0 56 56">
  *                               <rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/>
  *                               <path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
@@ -62,7 +72,7 @@
  *          .d-label           24px diagram text; .is-quiet, .is-strong, .is-big (26px),
  *                             .on-dark, .mono, .is-end, .is-middle (text-anchor)
  *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
- *   Motion helpers: src/kit.js (window.Kit: draw, enter, fade, use, box).
+ *   Motion helpers: src/kit.js (window.Kit: draw, enter, fade, type, use, box).
  */
 
 /* 1. Fonts ------------------------------------------------------------------------------------ */
@@ -428,7 +438,9 @@ kbd {
 }
 
 /* divider: abyss slide, part number + title above the water, which rises on forward entry
-   (engine hook: .waterline.is-rising; --waterline-rise-from defaults to the element's height). */
+   (engine hook: .waterline.is-rising; --waterline-rise-from defaults to the element's height).
+   Markup (slide 9): <div class="waterline divider-water"><p class="divider-sub">…</p></div>
+   <p class="divider-part">Part N</p> <h1>Title</h1>. */
 .slide[data-layout="divider"] { background: var(--abyss); color: var(--ice); }
 .slide[data-layout="divider"] h1 {
   top: 392px;
@@ -454,10 +466,10 @@ kbd {
   border-top: 2px solid var(--glacier);
   background: linear-gradient(180deg, rgba(127, 200, 204, 0.16), rgba(127, 200, 204, 0) 75%);
 }
-.divider-sub {
+.divider-sub {                 /* put it inside .divider-water, so it rises with the water */
   position: absolute;
   left: var(--margin);
-  top: 690px;
+  top: 69px;                     /* below the water's 2px line: stage y 690 */
   max-width: 1100px;
   font-size: var(--fs-sub);
   line-height: 1.3;
@@ -531,6 +543,20 @@ kbd {
   color: var(--glacier);
 }
 .code.is-light .code-tag { color: var(--current); }
+.code .quiet { color: var(--ice-74); }
+.code.is-light .quiet { color: var(--text-2); }
+/* Line-built panels: whitespace between the line spans collapses; each line keeps its own
+   spaces (indentation) and is only as wide as its text, so a clip in % maps to characters. */
+.code.is-lines { white-space: normal; }
+.code-line { position: relative; display: block; width: fit-content; white-space: pre; }
+.code-band {
+  position: absolute;
+  box-sizing: border-box;
+  border-left: 3px solid var(--glacier);
+  border-radius: 4px;
+  background: rgba(127, 200, 204, 0.16);
+}
+.code.is-light .code-band { border-left-color: var(--current); background: rgba(31, 122, 134, 0.10); }
 
 /* Check and cross marks (56x56 viewBox). The default is the ticked state. */
 .check { width: 56px; height: 56px; overflow: visible; }
@@ -712,3 +738,28 @@ kbd {
   color: var(--text-2);
 }
 .flow-swatch { width: 48px; height: 26px; border-radius: 999px; background: var(--current); }
+
+/* 9. Part 2 divider: uses the divider layout as is (section 4.1). */
+
+/* 10. One table, kept in two places: the Hive-style folder tree (object storage) and the
+   metastore. slides/10-hive-layout.js draws the pointers and places the listing bands. */
+.hive-tree { left: var(--margin); top: 330px; width: 640px; }
+.hive-meta { left: 1160px; top: 330px; width: 640px; }
+.hive-caption { left: 1160px; width: 640px; }
+.hive-links .hive-in { stroke: var(--glacier); }   /* the part of a pointer over the abyss panel */
+.hive-links .hive-in-dot { fill: var(--glacier); }
+
+/* 11. Where folders of files break: four clusters in a 2x2 grid, each under its own rule. */
+.limit { width: 760px; }
+.limit-rule { height: 2px; background: var(--abyss-12); transform-origin: 0 50%; }
+.limit-head { display: flex; align-items: center; gap: 24px; margin-top: 26px; }
+.limit .check { flex: none; width: 44px; height: 44px; }   /* neutral cross: what the layout lacks */
+.limit .limit-items { margin: 12px 0 0 68px; }   /* .limit beats .slide ul's margin reset */
+.limit-items li { font-size: var(--fs-line); line-height: 1.35; color: var(--text-2); }
+.limit-items li + li { margin-top: 8px; }
+
+/* 12. What we needed: two needs above the water, two below, beside a sketch of the table with
+   the layer between it and its files still missing (dashed). */
+.needs-row { left: var(--margin); font: 600 var(--fs-sub)/1.25 var(--font-body); color: var(--abyss); }
+.needs-gap { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
+.needs-link { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 2 8; stroke-linecap: round; }

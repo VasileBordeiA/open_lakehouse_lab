@@ -7,6 +7,10 @@
  *   Kit.fade(tl, targets, vars?, pos?)   fade in without movement (power2.out, 0.4 s)
  *   Kit.draw(tl, targets, vars?, pos?)   draw strokes from their start point to their end
  *                                        (power1.inOut, 0.6 s); path direction = draw direction
+ *   Kit.type(tl, lines, vars?, pos?)    type code lines out one after another, a whole character
+ *                                        at a time (Plex Mono); lines are .code-line elements
+ *                                        (0.22 s per line, a new line every 0.075 s by default;
+ *                                        vars: { duration, stagger })
  *   Kit.use(parent, symbolId, x, y, w, h, className)
  *                                        append <use href="#symbolId"> (file glyphs etc.)
  *   Kit.box(el)                          an HTML element's box in stage pixels:
@@ -75,6 +79,19 @@
       tl.fromTo(list, { opacity: 0 }, show, pos);
       return tl.fromTo(list,
         { strokeDashoffset: function (i, el) { return Number(el.getAttribute('data-len')); } }, v, '<');
+    },
+
+    // Each line is clipped from the right and opened in steps of one character: a .code-line is
+    // only as wide as its text (deck.css), so one step is exactly one monospace character.
+    type: function (tl, lines, vars, pos) {
+      var v = assign({ duration: 0.22, stagger: 0.075 }, vars);
+      var sub = gsap.timeline();
+      gsap.utils.toArray(lines).forEach(function (line, i) {
+        var chars = Math.max(1, line.textContent.length);
+        sub.fromTo(line, { clipPath: 'inset(0% 100% 0% 0%)' },
+          { clipPath: 'inset(0% 0% 0% 0%)', duration: v.duration, ease: 'steps(' + chars + ')' }, i * v.stagger);
+      });
+      return tl.add(sub, pos);
     },
 
     use: function (parent, symbolId, x, y, w, h, className) {

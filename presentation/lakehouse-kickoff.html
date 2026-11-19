@@ -23,8 +23,9 @@
  *   Layouts (section[data-layout]):
  *     title      hero slide; h1 at display size (--fs-display)
  *     content    h1 top-left on the 120px margin; diagram or body below (from --content-top)
- *     divider    abyss slide: .divider-part ("Part 2") + h1 + optional .divider-sub, and
- *                <div class="waterline divider-water"> which rises when entered forward
+ *     divider    abyss slide: <div class="waterline divider-water"> first (it rises when the
+ *                slide is entered forward), then .divider-part ("Part 2") and the h1. An optional
+ *                .divider-sub goes inside the water div so it surfaces with it (slide 9)
  *     waterline  content layout plus a full-width waterline at --waterline-y (default 540px;
  *                override per slide: style="--waterline-y: 600px"); below it the water tint
  *
@@ -42,6 +43,15 @@
  *          <pre class="code">  code panel (abyss, ice text); .code.is-light on ice; put a
  *                             <span class="code-tag">Trino</span> (or "Spark SQL") first inside
  *                             every panel. Add .at + inline left/top/width to place it.
+ *          .code.is-lines     a panel built from <span class="code-line"> children, one per line
+ *                             (no newlines needed between them): each line is a block only as
+ *                             wide as its text, so Kit.type can type it out and modules can
+ *                             measure, recolour or point at single lines. Inside any panel,
+ *                             .quiet is secondary text (ice 74% on abyss, abyss 74% on light).
+ *          .code-band         highlight behind code lines: absolutely placed inside the panel
+ *                             (left/top/width/height in px, set by the module); glacier tint with
+ *                             a glacier left edge on abyss, current tint on .is-light. Put bands
+ *                             before the lines so the text paints on top.
  *          check / cross      <svg class="check" viewBox="0 0 56 56">
  *                               <rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/>
  *                               <path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
@@ -70,7 +80,7 @@
  *          .d-label           24px diagram text; .is-quiet, .is-strong, .is-big (26px),
  *                             .on-dark, .mono, .is-end, .is-middle (text-anchor)
  *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
- *   Motion helpers: src/kit.js (window.Kit: draw, enter, fade, use, box).
+ *   Motion helpers: src/kit.js (window.Kit: draw, enter, fade, type, use, box).
  */
 
 /* 1. Fonts ------------------------------------------------------------------------------------ */
@@ -436,7 +446,9 @@ kbd {
 }
 
 /* divider: abyss slide, part number + title above the water, which rises on forward entry
-   (engine hook: .waterline.is-rising; --waterline-rise-from defaults to the element's height). */
+   (engine hook: .waterline.is-rising; --waterline-rise-from defaults to the element's height).
+   Markup (slide 9): <div class="waterline divider-water"><p class="divider-sub">…</p></div>
+   <p class="divider-part">Part N</p> <h1>Title</h1>. */
 .slide[data-layout="divider"] { background: var(--abyss); color: var(--ice); }
 .slide[data-layout="divider"] h1 {
   top: 392px;
@@ -462,10 +474,10 @@ kbd {
   border-top: 2px solid var(--glacier);
   background: linear-gradient(180deg, rgba(127, 200, 204, 0.16), rgba(127, 200, 204, 0) 75%);
 }
-.divider-sub {
+.divider-sub {                 /* put it inside .divider-water, so it rises with the water */
   position: absolute;
   left: var(--margin);
-  top: 690px;
+  top: 69px;                     /* below the water's 2px line: stage y 690 */
   max-width: 1100px;
   font-size: var(--fs-sub);
   line-height: 1.3;
@@ -539,6 +551,20 @@ kbd {
   color: var(--glacier);
 }
 .code.is-light .code-tag { color: var(--current); }
+.code .quiet { color: var(--ice-74); }
+.code.is-light .quiet { color: var(--text-2); }
+/* Line-built panels: whitespace between the line spans collapses; each line keeps its own
+   spaces (indentation) and is only as wide as its text, so a clip in % maps to characters. */
+.code.is-lines { white-space: normal; }
+.code-line { position: relative; display: block; width: fit-content; white-space: pre; }
+.code-band {
+  position: absolute;
+  box-sizing: border-box;
+  border-left: 3px solid var(--glacier);
+  border-radius: 4px;
+  background: rgba(127, 200, 204, 0.16);
+}
+.code.is-light .code-band { border-left-color: var(--current); background: rgba(31, 122, 134, 0.10); }
 
 /* Check and cross marks (56x56 viewBox). The default is the ticked state. */
 .check { width: 56px; height: 56px; overflow: visible; }
@@ -720,6 +746,31 @@ kbd {
   color: var(--text-2);
 }
 .flow-swatch { width: 48px; height: 26px; border-radius: 999px; background: var(--current); }
+
+/* 9. Part 2 divider: uses the divider layout as is (section 4.1). */
+
+/* 10. One table, kept in two places: the Hive-style folder tree (object storage) and the
+   metastore. slides/10-hive-layout.js draws the pointers and places the listing bands. */
+.hive-tree { left: var(--margin); top: 330px; width: 640px; }
+.hive-meta { left: 1160px; top: 330px; width: 640px; }
+.hive-caption { left: 1160px; width: 640px; }
+.hive-links .hive-in { stroke: var(--glacier); }   /* the part of a pointer over the abyss panel */
+.hive-links .hive-in-dot { fill: var(--glacier); }
+
+/* 11. Where folders of files break: four clusters in a 2x2 grid, each under its own rule. */
+.limit { width: 760px; }
+.limit-rule { height: 2px; background: var(--abyss-12); transform-origin: 0 50%; }
+.limit-head { display: flex; align-items: center; gap: 24px; margin-top: 26px; }
+.limit .check { flex: none; width: 44px; height: 44px; }   /* neutral cross: what the layout lacks */
+.limit .limit-items { margin: 12px 0 0 68px; }   /* .limit beats .slide ul's margin reset */
+.limit-items li { font-size: var(--fs-line); line-height: 1.35; color: var(--text-2); }
+.limit-items li + li { margin-top: 8px; }
+
+/* 12. What we needed: two needs above the water, two below, beside a sketch of the table with
+   the layer between it and its files still missing (dashed). */
+.needs-row { left: var(--margin); font: 600 var(--fs-sub)/1.25 var(--font-body); color: var(--abyss); }
+.needs-gap { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
+.needs-link { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 2 8; stroke-linecap: round; }
 </style>
 </head>
 <body>
@@ -1101,6 +1152,139 @@ kbd {
         <p>Data arrives as events or files, through tools like Kafka and NiFi. Processing engines clean and join it, Flink for streams and Spark for batches, and land the result in Iceberg tables.</p>
         <p>Consumers then read those same tables: Trino for SQL, notebooks for Python and machine learning, and BI tools for dashboards.</p>
         <p>The last press fills in what you run in the lab: Spark, Iceberg, Trino and notebooks. In the lab a folder of raw JSON files stands in for the streaming tools, so there is nothing to set up for ingestion.</p>
+      </aside>
+    </section>
+
+    <!-- 9. Part 2 divider ============================================================ -->
+    <section class="slide" data-id="part-2" data-title="Part 2: Why a new table format" data-layout="divider">
+      <div class="waterline divider-water"><p class="divider-sub">Where folders of files fall short</p></div>
+      <p class="divider-part">Part 2</p>
+      <h1>Why a new table format</h1>
+      <aside class="notes">
+        <p>Part 2 is short: why the lake needed a new table format at all.</p>
+        <p>For more than a decade, most tables on a data lake followed the layout that Apache Hive introduced, and Spark and other engines adopted it too. It worked well for years, at terabyte scale on HDFS clusters.</p>
+        <p>Cloud object storage and much bigger tables exposed its limits. The next three slides show how that layout works, where it breaks, and what a replacement had to do.</p>
+        <p>The lab only uses Iceberg tables, so this part is background rather than something you practise.</p>
+      </aside>
+    </section>
+
+    <!-- 10. One table, kept in two places =========================================== -->
+    <section class="slide" data-id="hive-layout" data-title="One table, kept in two places" data-layout="content">
+      <h1>One table, kept in two places</h1>
+      <div class="code is-lines at hive-tree">
+        <span class="code-tag">Object storage</span>
+        <span class="code-line hive-dir"><span class="hive-ref">warehouse/sales.db/orders/</span></span>
+        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-01/</span></span>
+        <span class="code-line hive-file">    part-0000.parquet</span>
+        <span class="code-line hive-file">    part-0001.parquet</span>
+        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-02/</span></span>
+        <span class="code-line hive-file">    part-0000.parquet</span>
+        <span class="code-line hive-file">    part-0001.parquet</span>
+        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-03/</span></span>
+        <span class="code-line hive-file">    part-0000.parquet</span>
+      </div>
+      <!-- data-points: the tree line (0-based) that a metastore row points at. -->
+      <div class="code is-light is-lines at hive-meta">
+        <span class="code-tag">Metastore (a database)</span>
+        <span class="code-line hive-row" data-points="0"><span class="quiet">table       </span>sales.orders</span>
+        <span class="code-line hive-row"><span class="quiet">schema      </span>id, amount, day</span>
+        <span class="code-line hive-row" data-points="1"><span class="quiet">partitions  </span>day=2026-10-01</span>
+        <span class="code-line hive-row" data-points="4">            day=2026-10-02</span>
+        <span class="code-line hive-row" data-points="7">            day=2026-10-03</span>
+        <span class="code-line hive-row hive-untracked"><span class="quiet">files       </span>not tracked</span>
+      </div>
+      <!-- After the panels, so the pointers can enter the tree panel. Pointers from the metastore rows to the folders they name: slides/10-hive-layout.js. -->
+      <svg class="stage-svg hive-links" viewBox="0 0 1920 1080" role="img" aria-labelledby="hive-label">
+        <title id="hive-label">A Hive-style table in object storage is a folder, sales.db/orders, with one subfolder per day and Parquet files inside each. The metastore, a separate database, stores the table name, its schema and its partitions, each pointing at a day folder. It does not track the files: an engine finds them by listing each folder.</title>
+      </svg>
+      <div class="hive-caption at" style="top: 706px">
+        <p class="item-name">Files are found by listing folders</p>
+        <p class="item-line">Every query lists the folders it reads</p>
+      </div>
+      <aside class="notes">
+        <p>Before Iceberg, a table on a data lake was mostly a folder. Each partition is a subfolder named after its value, like day=2026-10-01, and the data files sit inside it. The first press types out that tree.</p>
+        <p>The second press adds the metastore, a relational database that stores the table’s name, its schema and its list of partitions, each one pointing at its folder.</p>
+        <p>The third press shows the catch: the metastore never records the data files, so every query lists the partition folders in storage to find them. Table state lives in two places that must agree, and nothing changes both at once.</p>
+        <p>In notebook 01 you’ll open an Iceberg table’s folder in the storage console: the data files still sit in one folder per day, but a metadata folder next to them lists every file, and engines read that list instead of listing folders.</p>
+      </aside>
+    </section>
+
+    <!-- 11. Where folders of files break ============================================ -->
+    <section class="slide" data-id="limits" data-title="Where folders of files break" data-layout="content">
+      <h1>Where folders of files break</h1>
+      <div class="limit limit-1 at" style="left: 120px; top: 310px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Correctness</p></div>
+        <ul class="limit-items">
+          <li>No atomic commits</li>
+          <li>Readers can see half-written data</li>
+        </ul>
+      </div>
+      <div class="limit limit-2 at" style="left: 1000px; top: 310px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Performance</p></div>
+        <ul class="limit-items">
+          <li>Folder listings are slow on object stores</li>
+          <li>Stats sit in file footers or a strained metastore</li>
+          <li>A rename on S3 is a copy and a delete</li>
+        </ul>
+      </div>
+      <div class="limit limit-3 at" style="left: 120px; top: 650px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Flexibility</p></div>
+        <ul class="limit-items">
+          <li>Partitions are fixed folder names</li>
+          <li>Changing partitioning rewrites the table</li>
+          <li>Schema changes depend on the file format</li>
+        </ul>
+      </div>
+      <div class="limit limit-4 at" style="left: 1000px; top: 650px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">History</p></div>
+        <ul class="limit-items">
+          <li>No versions of the table</li>
+          <li>No time travel or rollback</li>
+        </ul>
+      </div>
+      <aside class="notes">
+        <p>These are the classic limits of that layout, grouped into four themes, one per press.</p>
+        <p>Correctness: a write is just files landing in folders, with no atomic commit, so a reader can see half of a job’s output and two writers can step on each other.</p>
+        <p>Performance: listing folders on object storage is slow and paged, and column statistics sit in each file’s footer or in a metastore that strains under many partitions. Object stores also have no real rename, so a job that commits by renaming its output copies every file.</p>
+        <p>Flexibility: partitions are literal folder names, so going from daily to hourly partitions rewrites the whole table, and schema changes behave differently per file format, so renaming or dropping a column can misread old files.</p>
+        <p>History: the folders hold only the current state, so there is no time travel, no rollback and no record of what changed.</p>
+        <p>Part 3 shows how Iceberg answers each one, and you’ll use its history in notebook 03.</p>
+      </aside>
+    </section>
+
+    <!-- 12. What we needed =========================================================== -->
+    <section class="slide" data-id="needs" data-title="What we needed" data-layout="waterline" style="--waterline-y: 580px">
+      <h1>What we needed</h1>
+      <!-- Above the water, what people using the table get; below it, how storage must work. -->
+      <p class="needs-row at" style="top: 362px">Commit changes atomically</p>
+      <p class="needs-row at" style="top: 452px">Keep the table’s history</p>
+      <p class="needs-row at" style="top: 652px">Track files in metadata, not folder listings</p>
+      <p class="needs-row at" style="top: 742px">Scale on object storage</p>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="needs-label">
+        <title id="needs-label">A table above the waterline and its data files below it, with an empty dashed box between them: the layer that should track the files is still missing.</title>
+        <text class="d-label is-quiet is-end" x="1266" y="566">one table</text>
+        <use href="#g-table" x="1290" y="476" width="220" height="104"/>
+        <path class="needs-link" d="M1400,592 V636"/>
+        <rect class="needs-gap" x="1200" y="644" width="400" height="88" rx="14"/>
+        <text class="d-label is-quiet is-middle" x="1400" y="697">a layer that tracks the files</text>
+        <path class="needs-link" d="M1400,740 V780"/>
+        <use href="#g-file" class="file" x="1213" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1279" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1345" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1411" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1477" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1543" y="792" width="44" height="56"/>
+      </svg>
+      <aside class="notes">
+        <p>So this is what a new table format had to do.</p>
+        <p>Above the water, for the people using the table: commit atomically, so readers see all of a change or none of it, and keep history, so you can query an older version or roll back a mistake.</p>
+        <p>Below the water: track every data file in metadata instead of listing folders, which also lets partitions and schemas live in metadata rather than in folder names. And scale on object storage, with no renames, no listings and statistics kept next to the file list.</p>
+        <p>The dashed box is the missing piece, a metadata layer between the table and its files, and Part 3 fills it in.</p>
+        <p>You’ll see that layer for real in notebook 01, in the table’s metadata folder.</p>
       </aside>
     </section>
 
@@ -2477,6 +2661,10 @@ kbd {
  *   Kit.fade(tl, targets, vars?, pos?)   fade in without movement (power2.out, 0.4 s)
  *   Kit.draw(tl, targets, vars?, pos?)   draw strokes from their start point to their end
  *                                        (power1.inOut, 0.6 s); path direction = draw direction
+ *   Kit.type(tl, lines, vars?, pos?)    type code lines out one after another, a whole character
+ *                                        at a time (Plex Mono); lines are .code-line elements
+ *                                        (0.22 s per line, a new line every 0.075 s by default;
+ *                                        vars: { duration, stagger })
  *   Kit.use(parent, symbolId, x, y, w, h, className)
  *                                        append <use href="#symbolId"> (file glyphs etc.)
  *   Kit.box(el)                          an HTML element's box in stage pixels:
@@ -2545,6 +2733,19 @@ kbd {
       tl.fromTo(list, { opacity: 0 }, show, pos);
       return tl.fromTo(list,
         { strokeDashoffset: function (i, el) { return Number(el.getAttribute('data-len')); } }, v, '<');
+    },
+
+    // Each line is clipped from the right and opened in steps of one character: a .code-line is
+    // only as wide as its text (deck.css), so one step is exactly one monospace character.
+    type: function (tl, lines, vars, pos) {
+      var v = assign({ duration: 0.22, stagger: 0.075 }, vars);
+      var sub = gsap.timeline();
+      gsap.utils.toArray(lines).forEach(function (line, i) {
+        var chars = Math.max(1, line.textContent.length);
+        sub.fromTo(line, { clipPath: 'inset(0% 100% 0% 0%)' },
+          { clipPath: 'inset(0% 0% 0% 0%)', duration: v.duration, ease: 'steps(' + chars + ')' }, i * v.stagger);
+      });
+      return tl.add(sub, pos);
     },
 
     use: function (parent, symbolId, x, y, w, h, className) {
@@ -2918,6 +3119,144 @@ Deck.register('flow', {
     return tl;
   }
 });
+</script>
+<script>
+/*
+ * Slide 10, one table kept in two places (the Hive-style layout). Steps:
+ *   tree       the folder tree types out, line by line, in object storage
+ *   metastore  the metastore appears; its table and partition rows point at the folders they name,
+ *              and those folder names turn glacier (the metastore knows them)
+ *   listing    the files: a band opens over each folder's files (found only by listing that
+ *              folder), the metastore's "files: not tracked" row and the caption appear
+ * Pointers and bands are laid out from the measured lines, so editing the tree keeps them attached.
+ */
+(function () {
+  var STEPS = ['tree', 'metastore', 'listing'];
+
+  Deck.register('hive-layout', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      function all(s) { return Array.prototype.slice.call(el.querySelectorAll(s)); }
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+
+      var tree = one('.hive-tree');
+      var meta = one('.hive-meta');
+      var svg = one('.hive-links');
+      var lines = all('.hive-tree .code-line');
+      var treeBox = Kit.box(tree);
+      var metaBox = Kit.box(meta);
+
+      // Pointers: from the metastore's left edge at a row to the folder that row names. Outside
+      // the tree panel the line is current (an S curve with level ends); over the abyss panel it
+      // turns glacier and runs level to just past the folder's name, where the dot sits. A
+      // .code-line is only as wide as its text, so its right edge is the end of the name.
+      var DOT_GAP = 16;
+      var outer = [];
+      var inner = [];
+      var dots = [];
+      function svgEl(tag, cls, attrs) {
+        var n = document.createElementNS(Kit.SVG_NS, tag);
+        n.setAttribute('class', cls);
+        Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+        svg.appendChild(n);
+        return n;
+      }
+      all('.hive-meta .code-line[data-points]').forEach(function (row) {
+        var line = Kit.box(lines[Number(row.getAttribute('data-points'))]);
+        var a = { x: metaBox.x, y: Kit.box(row).cy };
+        var e = { x: treeBox.r, y: line.cy };
+        var b = { x: line.r + DOT_GAP, y: line.cy };
+        var mid = (a.x + e.x) / 2;
+        outer.push(svgEl('path', 'pointer', {
+          d: 'M' + a.x + ',' + a.y + ' C' + mid + ',' + a.y + ' ' + mid + ',' + e.y + ' ' + e.x + ',' + e.y
+        }));
+        inner.push(svgEl('path', 'pointer hive-in', { d: 'M' + e.x + ',' + e.y + ' H' + b.x }));
+        dots.push(svgEl('circle', 'pointer-dot hive-in-dot', { cx: b.x, cy: b.y, r: 6 }));
+      });
+
+      // Listing bands: one per folder, over the files listed under it (panel-relative px).
+      var bands = [];
+      var group = null;
+      lines.forEach(function (line) {
+        if (line.classList.contains('hive-dir')) { group = null; return; }
+        if (!group) { group = []; bands.push(group); }
+        group.push(line);
+      });
+      bands = bands.map(function (files) {
+        var first = files[0];
+        var last = files[files.length - 1];
+        var charW = first.offsetWidth / first.textContent.length;
+        var indent = first.textContent.length - first.textContent.replace(/^ +/, '').length;
+        var left = first.offsetLeft + indent * charW - 14;
+        var band = document.createElement('span');
+        band.className = 'code-band';
+        band.style.left = left + 'px';
+        band.style.top = (first.offsetTop - 2) + 'px';
+        band.style.width = (tree.clientWidth - 24 - left) + 'px';
+        band.style.height = (last.offsetTop + last.offsetHeight - first.offsetTop + 4) + 'px';
+        tree.insertBefore(band, lines[0]); // before the lines, so the text paints on top
+        return band;
+      });
+
+      var tl = gsap.timeline({ paused: true });
+
+      // 1. The tree: a table is a folder, partitions are subfolders, data files sit inside.
+      Kit.type(tl, lines);
+      tl.addLabel('tree');
+
+      // 2. The metastore: table, schema and partitions, each partition pointing at its folder.
+      // Each pointer crosses the gap, then enters the panel; its folder turns glacier as it lands.
+      Kit.enter(tl, meta);
+      tl.addLabel('point', '-=0.15');
+      Kit.draw(tl, outer, { duration: 0.4, stagger: 0.08 }, 'point');
+      Kit.draw(tl, inner, { duration: 0.25, stagger: 0.08, ease: 'power2.out' }, 'point+=0.38');
+      Kit.fade(tl, dots, { duration: 0.2, stagger: 0.08 }, 'point+=0.58');
+      tl.fromTo(all('.hive-ref'), { color: token('--ice') },
+        { color: token('--glacier'), duration: 0.3, stagger: 0.08, ease: 'power2.out' }, 'point+=0.58');
+      tl.addLabel('metastore');
+
+      // 3. The files: only a listing of each folder finds them; the metastore does not track them.
+      tl.fromTo(bands, { clipPath: 'inset(0% 0% 100% 0%)' },
+        { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.4, stagger: 0.15, ease: 'power2.out' });
+      Kit.fade(tl, one('.hive-untracked'), {}, '-=0.2');
+      Kit.enter(tl, one('.hive-caption'), {}, '-=0.2');
+      tl.addLabel('listing');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 11, where folders of files break. The original twelve limits, regrouped into four
+ * clusters; each step draws a cluster's rule, crosses it off (the neutral cross, the counterpart
+ * of slide 6's ticks), then shows its name and its two or three items.
+ */
+(function () {
+  var STEPS = ['correctness', 'performance', 'flexibility', 'history'];
+
+  Deck.register('limits', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      var tl = gsap.timeline({ paused: true });
+      STEPS.forEach(function (label, i) {
+        var cluster = el.querySelector('.limit-' + (i + 1));
+        tl.fromTo(cluster.querySelector('.limit-rule'), { scaleX: 0 },
+          { scaleX: 1, duration: 0.5, ease: 'power1.inOut' });
+        Kit.fade(tl, cluster.querySelector('.check-box'), { duration: 0.3 }, '-=0.3');
+        Kit.draw(tl, cluster.querySelector('.check-cross'), { duration: 0.4, ease: 'power2.out' }, '<0.1');
+        Kit.enter(tl, cluster.querySelector('.item-name'), {}, '<');
+        Kit.enter(tl, cluster.querySelectorAll('.limit-items li'), { y: 10, stagger: 0.07, duration: 0.4 }, '-=0.3');
+        tl.addLabel(label);
+      });
+      return tl;
+    }
+  });
+})();
 </script>
 </body>
 </html>

@@ -389,6 +389,139 @@
       </aside>
     </section>
 
+    <!-- 9. Part 2 divider ============================================================ -->
+    <section class="slide" data-id="part-2" data-title="Part 2: Why a new table format" data-layout="divider">
+      <div class="waterline divider-water"><p class="divider-sub">Where folders of files fall short</p></div>
+      <p class="divider-part">Part 2</p>
+      <h1>Why a new table format</h1>
+      <aside class="notes">
+        <p>Part 2 is short: why the lake needed a new table format at all.</p>
+        <p>For more than a decade, most tables on a data lake followed the layout that Apache Hive introduced, and Spark and other engines adopted it too. It worked well for years, at terabyte scale on HDFS clusters.</p>
+        <p>Cloud object storage and much bigger tables exposed its limits. The next three slides show how that layout works, where it breaks, and what a replacement had to do.</p>
+        <p>The lab only uses Iceberg tables, so this part is background rather than something you practise.</p>
+      </aside>
+    </section>
+
+    <!-- 10. One table, kept in two places =========================================== -->
+    <section class="slide" data-id="hive-layout" data-title="One table, kept in two places" data-layout="content">
+      <h1>One table, kept in two places</h1>
+      <div class="code is-lines at hive-tree">
+        <span class="code-tag">Object storage</span>
+        <span class="code-line hive-dir"><span class="hive-ref">warehouse/sales.db/orders/</span></span>
+        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-01/</span></span>
+        <span class="code-line hive-file">    part-0000.parquet</span>
+        <span class="code-line hive-file">    part-0001.parquet</span>
+        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-02/</span></span>
+        <span class="code-line hive-file">    part-0000.parquet</span>
+        <span class="code-line hive-file">    part-0001.parquet</span>
+        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-03/</span></span>
+        <span class="code-line hive-file">    part-0000.parquet</span>
+      </div>
+      <!-- data-points: the tree line (0-based) that a metastore row points at. -->
+      <div class="code is-light is-lines at hive-meta">
+        <span class="code-tag">Metastore (a database)</span>
+        <span class="code-line hive-row" data-points="0"><span class="quiet">table       </span>sales.orders</span>
+        <span class="code-line hive-row"><span class="quiet">schema      </span>id, amount, day</span>
+        <span class="code-line hive-row" data-points="1"><span class="quiet">partitions  </span>day=2026-10-01</span>
+        <span class="code-line hive-row" data-points="4">            day=2026-10-02</span>
+        <span class="code-line hive-row" data-points="7">            day=2026-10-03</span>
+        <span class="code-line hive-row hive-untracked"><span class="quiet">files       </span>not tracked</span>
+      </div>
+      <!-- After the panels, so the pointers can enter the tree panel. Pointers from the metastore rows to the folders they name: slides/10-hive-layout.js. -->
+      <svg class="stage-svg hive-links" viewBox="0 0 1920 1080" role="img" aria-labelledby="hive-label">
+        <title id="hive-label">A Hive-style table in object storage is a folder, sales.db/orders, with one subfolder per day and Parquet files inside each. The metastore, a separate database, stores the table name, its schema and its partitions, each pointing at a day folder. It does not track the files: an engine finds them by listing each folder.</title>
+      </svg>
+      <div class="hive-caption at" style="top: 706px">
+        <p class="item-name">Files are found by listing folders</p>
+        <p class="item-line">Every query lists the folders it reads</p>
+      </div>
+      <aside class="notes">
+        <p>Before Iceberg, a table on a data lake was mostly a folder. Each partition is a subfolder named after its value, like day=2026-10-01, and the data files sit inside it. The first press types out that tree.</p>
+        <p>The second press adds the metastore, a relational database that stores the table’s name, its schema and its list of partitions, each one pointing at its folder.</p>
+        <p>The third press shows the catch: the metastore never records the data files, so every query lists the partition folders in storage to find them. Table state lives in two places that must agree, and nothing changes both at once.</p>
+        <p>In notebook 01 you’ll open an Iceberg table’s folder in the storage console: the data files still sit in one folder per day, but a metadata folder next to them lists every file, and engines read that list instead of listing folders.</p>
+      </aside>
+    </section>
+
+    <!-- 11. Where folders of files break ============================================ -->
+    <section class="slide" data-id="limits" data-title="Where folders of files break" data-layout="content">
+      <h1>Where folders of files break</h1>
+      <div class="limit limit-1 at" style="left: 120px; top: 310px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Correctness</p></div>
+        <ul class="limit-items">
+          <li>No atomic commits</li>
+          <li>Readers can see half-written data</li>
+        </ul>
+      </div>
+      <div class="limit limit-2 at" style="left: 1000px; top: 310px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Performance</p></div>
+        <ul class="limit-items">
+          <li>Folder listings are slow on object stores</li>
+          <li>Stats sit in file footers or a strained metastore</li>
+          <li>A rename on S3 is a copy and a delete</li>
+        </ul>
+      </div>
+      <div class="limit limit-3 at" style="left: 120px; top: 650px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Flexibility</p></div>
+        <ul class="limit-items">
+          <li>Partitions are fixed folder names</li>
+          <li>Changing partitioning rewrites the table</li>
+          <li>Schema changes depend on the file format</li>
+        </ul>
+      </div>
+      <div class="limit limit-4 at" style="left: 1000px; top: 650px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">History</p></div>
+        <ul class="limit-items">
+          <li>No versions of the table</li>
+          <li>No time travel or rollback</li>
+        </ul>
+      </div>
+      <aside class="notes">
+        <p>These are the classic limits of that layout, grouped into four themes, one per press.</p>
+        <p>Correctness: a write is just files landing in folders, with no atomic commit, so a reader can see half of a job’s output and two writers can step on each other.</p>
+        <p>Performance: listing folders on object storage is slow and paged, and column statistics sit in each file’s footer or in a metastore that strains under many partitions. Object stores also have no real rename, so a job that commits by renaming its output copies every file.</p>
+        <p>Flexibility: partitions are literal folder names, so going from daily to hourly partitions rewrites the whole table, and schema changes behave differently per file format, so renaming or dropping a column can misread old files.</p>
+        <p>History: the folders hold only the current state, so there is no time travel, no rollback and no record of what changed.</p>
+        <p>Part 3 shows how Iceberg answers each one, and you’ll use its history in notebook 03.</p>
+      </aside>
+    </section>
+
+    <!-- 12. What we needed =========================================================== -->
+    <section class="slide" data-id="needs" data-title="What we needed" data-layout="waterline" style="--waterline-y: 580px">
+      <h1>What we needed</h1>
+      <!-- Above the water, what people using the table get; below it, how storage must work. -->
+      <p class="needs-row at" style="top: 362px">Commit changes atomically</p>
+      <p class="needs-row at" style="top: 452px">Keep the table’s history</p>
+      <p class="needs-row at" style="top: 652px">Track files in metadata, not folder listings</p>
+      <p class="needs-row at" style="top: 742px">Scale on object storage</p>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="needs-label">
+        <title id="needs-label">A table above the waterline and its data files below it, with an empty dashed box between them: the layer that should track the files is still missing.</title>
+        <text class="d-label is-quiet is-end" x="1266" y="566">one table</text>
+        <use href="#g-table" x="1290" y="476" width="220" height="104"/>
+        <path class="needs-link" d="M1400,592 V636"/>
+        <rect class="needs-gap" x="1200" y="644" width="400" height="88" rx="14"/>
+        <text class="d-label is-quiet is-middle" x="1400" y="697">a layer that tracks the files</text>
+        <path class="needs-link" d="M1400,740 V780"/>
+        <use href="#g-file" class="file" x="1213" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1279" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1345" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1411" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1477" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1543" y="792" width="44" height="56"/>
+      </svg>
+      <aside class="notes">
+        <p>So this is what a new table format had to do.</p>
+        <p>Above the water, for the people using the table: commit atomically, so readers see all of a change or none of it, and keep history, so you can query an older version or roll back a mistake.</p>
+        <p>Below the water: track every data file in metadata instead of listing folders, which also lets partitions and schemas live in metadata rather than in folder names. And scale on object storage, with no renames, no listings and statistics kept next to the file list.</p>
+        <p>The dashed box is the missing piece, a metadata layer between the table and its files, and Part 3 fills it in.</p>
+        <p>You’ll see that layer for real in notebook 01, in the table’s metadata folder.</p>
+      </aside>
+    </section>
+
   </main>
 </div>
 <script src="../vendor/gsap.min.js"></script>
@@ -400,5 +533,7 @@
 <script src="slides/06-checklist.js"></script>
 <script src="slides/07-one-copy.js"></script>
 <script src="slides/08-flow.js"></script>
+<script src="slides/10-hive-layout.js"></script>
+<script src="slides/11-limits.js"></script>
 </body>
 </html>
