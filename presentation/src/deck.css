@@ -115,6 +115,7 @@
   --abyss-12: rgba(10, 42, 51, 0.12);  /* hairline rules */
   --abyss-06: rgba(10, 42, 51, 0.06);  /* faint fills */
   --ice-74: rgba(238, 245, 246, 0.74); /* secondary text on abyss */
+  --ice-55: rgba(238, 245, 246, 0.55); /* translucent ice: boxes over the water tint (slides 24-25) */
   --glacier-35: #C7E5E7;               /* glacier 35% into ice: data-file fill, table headers */
   --buoy-wash: #ECD8B5;                /* buoy 35% into ice: fill of a new or rewritten file */
   --water-tint: linear-gradient(180deg, rgba(31, 122, 134, 0.12), rgba(10, 42, 51, 0.14));
@@ -868,10 +869,11 @@ kbd {
 
 /* 24. Filter on the timestamp, skip the days: one box per partition holding its data file. The
    same partition box is used on slide 25. */
-.hp-box, .pe-box { fill: rgba(238, 245, 246, 0.55); stroke: var(--abyss-40); stroke-width: 2; }
+.hp-box, .pe-box { fill: var(--ice-55); stroke: var(--abyss-40); stroke-width: 2; }
 
 /* 25. Change the partitioning without a rewrite: month partitions, the change of spec (dashed),
    day partitions, and the query's range under them. */
+.pe-code { min-height: 245px; }   /* the 3-line ALTER panel as tall as the 4-line query beside it */
 .pe-divider { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
 .pe-range { fill: none; stroke: var(--current); stroke-width: 3; stroke-linecap: round; }
 

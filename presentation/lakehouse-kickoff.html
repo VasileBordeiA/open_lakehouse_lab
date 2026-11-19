@@ -123,6 +123,7 @@
   --abyss-12: rgba(10, 42, 51, 0.12);  /* hairline rules */
   --abyss-06: rgba(10, 42, 51, 0.06);  /* faint fills */
   --ice-74: rgba(238, 245, 246, 0.74); /* secondary text on abyss */
+  --ice-55: rgba(238, 245, 246, 0.55); /* translucent ice: boxes over the water tint (slides 24-25) */
   --glacier-35: #C7E5E7;               /* glacier 35% into ice: data-file fill, table headers */
   --buoy-wash: #ECD8B5;                /* buoy 35% into ice: fill of a new or rewritten file */
   --water-tint: linear-gradient(180deg, rgba(31, 122, 134, 0.12), rgba(10, 42, 51, 0.14));
@@ -876,10 +877,11 @@ kbd {
 
 /* 24. Filter on the timestamp, skip the days: one box per partition holding its data file. The
    same partition box is used on slide 25. */
-.hp-box, .pe-box { fill: rgba(238, 245, 246, 0.55); stroke: var(--abyss-40); stroke-width: 2; }
+.hp-box, .pe-box { fill: var(--ice-55); stroke: var(--abyss-40); stroke-width: 2; }
 
 /* 25. Change the partitioning without a rewrite: month partitions, the change of spec (dashed),
    day partitions, and the query's range under them. */
+.pe-code { min-height: 245px; }   /* the 3-line ALTER panel as tall as the 4-line query beside it */
 .pe-divider { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
 .pe-range { fill: none; stroke: var(--current); stroke-width: 3; stroke-linecap: round; }
 
@@ -1852,10 +1854,10 @@ kbd {
       <aside class="notes">
         <p>Partitioning groups a table’s files by a value, here the day, so a query about one day can skip the files of every other day.</p>
         <p>With PARTITIONED BY days(event_ts), Iceberg works out each row’s day from event_ts as it writes, and records each file’s day in the metadata: there is no extra column to fill in.</p>
-        <p>The query filters on event_ts only, and Iceberg turns that range into the day 2026-10-03. On a copy of the lab table it read 1 file of 7 and counted 325 rows.</p>
+        <p>The query filters on event_ts only, and Iceberg turns that range into the day 2026-10-03: on a copy of the lab table it read 1 file of 7 and counted 325 rows.</p>
         <p>In a Hive-style table, the day is a separate column that every writer must fill in and every query must filter on, or it reads everything.</p>
-        <p>Your lab table is partitioned by an event_date column that notebook 01 derives from event_ts. That works, but you filter on event_date to use the partitions; a filter on event_ts alone still skipped files in our test, thanks to the statistics each manifest keeps per file, but only days(event_ts) makes partition pruning automatic.</p>
-        <p>You’ll see the event_date folders in notebook 01; days(event_ts) itself isn’t in the lab, so try it later on a scratch table.</p>
+        <p>Your lab table is partitioned by an event_date column that notebook 01 derives from event_ts. That works, but you filter on event_date to use the partitions; a filter on event_ts alone still skipped files in our test, because each file holds a single day and the manifests keep every file’s smallest and largest event_ts, but only days(event_ts) makes partition pruning automatic.</p>
+        <p>You’ll see the event_date folders in notebook 01; days(event_ts) itself isn’t in the lab, so try it later on a scratch table, dropping any older events_scratch first with DROP TABLE IF EXISTS open_lakehouse.events_scratch PURGE.</p>
       </aside>
     </section>
 
@@ -1889,10 +1891,10 @@ kbd {
       </div>
       <aside class="notes">
         <p>Tables grow, and the partitioning that suited them last year may not suit them now: here, monthly partitions were fine until the data grew, and now we want daily ones.</p>
-        <p>REPLACE PARTITION FIELD changes the table’s partition spec in its metadata only. The existing files keep their month partitions and nothing is rewritten.</p>
+        <p>REPLACE PARTITION FIELD changes the table’s partition spec in its metadata only: the existing files keep their month partitions and nothing is rewritten.</p>
         <p>New data is written with the new spec, one partition per day, and the table keeps both specs side by side.</p>
         <p>A query plans each part with its own spec: on our scratch table, this range read September’s whole month file plus four day files, 5 files of 13, and skipped the other 8. In Trino the same change is ALTER TABLE with SET PROPERTIES partitioning = ARRAY['day(event_ts)'].</p>
-        <p>With folders of files, changing the partitioning meant rewriting the whole table. Not in the lab: try it later on a scratch copy that starts with monthly partitions, CREATE TABLE open_lakehouse.events_scratch USING iceberg PARTITIONED BY (months(event_ts)) AS SELECT * FROM open_lakehouse.events_enriched, and drop it with PURGE afterwards.</p>
+        <p>With folders of files, changing the partitioning meant rewriting the whole table. Not in the lab: try it later on a scratch copy that starts with monthly partitions, CREATE TABLE open_lakehouse.events_scratch USING iceberg PARTITIONED BY (months(event_ts)) AS SELECT * FROM open_lakehouse.events_enriched, after dropping any older events_scratch with PURGE. The lab’s events all fall in October 2026, so that copy has a single month partition; after the ALTER, insert a few rows again, for example INSERT INTO open_lakehouse.events_scratch SELECT * FROM open_lakehouse.events_enriched WHERE event_date = DATE '2026-10-07', and SELECT spec_id, partition FROM open_lakehouse.events_scratch.files shows the month file beside a new day file; drop the copy with PURGE when you’re done.</p>
       </aside>
     </section>
 
@@ -1934,10 +1936,10 @@ kbd {
       </div>
       <aside class="notes">
         <p>Most teams start with tables that already exist, often Hive tables of Parquet files, and there are two ways to bring them into Iceberg.</p>
-        <p>In place, Iceberg’s Spark procedures write only new metadata that points at the existing files: snapshot makes a test copy and leaves the old table alone, migrate replaces the old table with an Iceberg table of the same name, and add_files adds the files to an Iceberg table you already have. That is fast, but the files keep their old layout, and the procedures need the old table in a Hive catalog, which this lab doesn’t have.</p>
-        <p>The other way is a copy. CREATE TABLE … AS SELECT reads every row and writes new files, so you choose the partitioning and file sizes as you go, and REPLACE TABLE … AS SELECT does the same to an existing Iceberg table in one commit, keeping its history.</p>
+        <p>In place, Iceberg’s Spark procedures write only new metadata that points at the existing files: snapshot makes a test copy and leaves the old table alone, migrate replaces the old table with an Iceberg table of the same name, and add_files adds existing files to an Iceberg table you already have. That is fast, but the files keep their old layout; snapshot and migrate need the old table in a Hive catalog, and add_files can also take a folder of Parquet files, but this lab has neither: its raw files are JSON.</p>
+        <p>The other way is a copy: CREATE TABLE … AS SELECT reads every row and writes new files, so you choose the partitioning and file sizes as you go, and REPLACE TABLE … AS SELECT does the same to an existing Iceberg table in one commit, keeping its history.</p>
         <p>A copy costs time and storage, but the result is a freshly laid out table, and the old one stays untouched until you drop it.</p>
-        <p>The in-place procedures aren’t in the lab. Notebook 03’s rollback exercise makes its scratch copy with exactly this CREATE TABLE … AS SELECT form, so try REPLACE TABLE later on a scratch table like that one.</p>
+        <p>The in-place procedures aren’t in the lab. Notebook 03’s rollback exercise makes its scratch copy with a CREATE TABLE … AS SELECT like this one; to try both forms later, first drop any older copy with DROP TABLE IF EXISTS open_lakehouse.events_scratch PURGE.</p>
       </aside>
     </section>
 
@@ -1958,10 +1960,10 @@ kbd {
       </div>
       <div class="mt-head at" style="left: 1280px; top: 250px">
         <p class="item-name">Expire snapshots</p>
-        <p class="item-line">Delete old snapshots and their files</p>
+        <p class="item-line">Then delete the files nothing uses</p>
       </div>
       <svg class="stage-svg mt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mt-label">
-        <title id="mt-label">Three maintenance jobs. Roll back: the table's main pointer moves from S3, a bad delete, back to S2; S3 is kept until it expires. Compact: six small files are rewritten into one file, committed as a new snapshot, S2; S1 keeps the small files. Expire snapshots: S1 and S2 are older than the cut-off, so they are removed, together with the files that only they used; S3 and S4 and their files stay.</title>
+        <title id="mt-label">Three maintenance jobs. Roll back: the table's main pointer moves from S3, a bad delete, back to S2; S3 is kept until it expires. Compact: six small files are rewritten into one file, committed as a new snapshot, S2; S1 keeps the small files. Expire snapshots: each snapshot lists every file in the table. S1, a load, lists file 1; S2, an append, lists files 1 and 2; S3, a compaction, lists file 3, which replaced them; S4, an append, lists files 3 and 4. S1 and S2 are older than the cut-off, so they are removed, and with them files 1 and 2, which no remaining snapshot lists; S3, S4 and files 3 and 4 stay.</title>
         <g class="mt-links"></g>
         <g class="mt-files"></g>
         <g class="mt-nodes"></g>
@@ -1975,11 +1977,11 @@ kbd {
       </div>
       <aside class="notes">
         <p>Iceberg never changes a file in place, so a busy table collects old snapshots, old files and many small files, and three jobs keep it in shape.</p>
-        <p>A rollback makes an earlier snapshot current again, the undo for a bad write. Nothing is deleted: the bad snapshot stays in the history until it expires.</p>
+        <p>A rollback makes an earlier snapshot current again, the undo for a bad write, and deletes nothing: the bad snapshot stays in the history until it expires.</p>
         <p>Compaction, rewrite_data_files in Spark or ALTER TABLE … EXECUTE optimize in Trino, rewrites many small files into a few large ones and commits a new snapshot, so reads open fewer files while older snapshots keep the small ones.</p>
-        <p>Expiry removes the snapshots committed before a cut-off, always keeping the current one, then deletes the files that no remaining snapshot uses: put a time such as '2026-11-12 00:00:00' in place of &lt;cut-off time&gt;, earlier than the oldest snapshot you still want to read. On our scratch table it deleted the 7 small files a compaction had replaced, and Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
+        <p>Expiry removes the snapshots committed before a cut-off, always keeping the current one, then deletes the files that no remaining snapshot lists: put a time such as '2026-11-12 00:00:00' in place of &lt;cut-off time&gt;, earlier than the oldest snapshot you still want to read. Here S3 is a compaction that replaced the two files S1 and S2 listed, so only those two go; on a table that only ever appends, expiry deletes no data files at all, only old metadata. On our scratch table it deleted the 7 small files a compaction had replaced, and Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
         <p>Never expire snapshots on your lab table: notebook 03 reads its first snapshot, which expiry would delete.</p>
-        <p>You can try the rollback in notebook 03’s optional part, on a scratch copy; compaction and expiry aren’t in the lab, so try them later on a scratch table.</p>
+        <p>You can try the rollback in notebook 03’s optional part, on a scratch copy, and the end of that notebook explains expire_snapshots without running it; compaction and expiry aren’t in the lab, so try them later on a scratch table.</p>
       </aside>
     </section>
 
@@ -2026,7 +2028,7 @@ kbd {
       </div>
       <div class="sm-row at" style="left: 120px; top: 432px">
         <p class="item-name">Data you can trust</p>
-        <p class="item-line">Atomic commits, time travel, changes without rewrites</p>
+        <p class="item-line">Atomic commits, time travel, schema and partition changes without rewrites</p>
       </div>
       <div class="sm-row at" style="left: 120px; top: 640px">
         <p class="item-name">Performance at scale</p>
@@ -5234,8 +5236,9 @@ Deck.register('flow', {
  * table's real field ids) and its name; under it, the data files, which never move. Each step
  * types its ALTER TABLE into the Spark SQL panel above the water:
  *   add      ADD COLUMNS (device_os STRING): a new card, id 23 (buoy: new). The ids are those of the
- *            lab table after notebook 03 (promo_code 21, experiment_id 22), which a CTAS copy keeps,
- *            so the new column is one the lab table doesn't have
+ *            lab table after notebook 03 (promo_code 21, experiment_id 22). A CTAS copy assigns
+ *            fresh ids in column order, and they come out the same because the columns are already
+ *            in id order (verified); so the new column is one the lab table doesn't have
  *   rename   RENAME COLUMN customer_id TO user_id: the name changes, id 4 stays (buoy outline)
  *   reorder  ALTER COLUMN device_os AFTER event_id: device_os drops below the row, the cards
  *            after event_id slide right one slot, device_os slides left under its new slot
@@ -5677,8 +5680,11 @@ Deck.register('flow', {
  *             changes) and the current ring follows; S3 stays in the history
  *   compact   six small files under S1; copies of them gather into one file (buoy: new) under a
  *             new snapshot S2 (buoy), which becomes current; S1 keeps its small files (quiet)
- *   expire    a cut-off between S2 and S3: S1, S2 and the two files only they use turn buoy (this
- *             is the change) and are deleted; S3, S4 and the files they use stay
+ *   expire    each snapshot lists every file in the table (as on slides 14 and 17): S1 load lists
+ *             f1; S2 append lists f1 and f2; S3 compact lists f3, which replaced f1 and f2; S4 append
+ *             lists f3 and f4. A cut-off between S2 and S3: S1, S2 and the files no remaining
+ *             snapshot lists (f1, f2) turn buoy (this is the change) and are deleted; S3, S4, f3 and
+ *             f4 stay. On a table that only appends, expiry would delete no data files at all
  * Moving groups (the main ref, current rings, file copies) move by attribute transforms.
  */
 (function () {
@@ -5689,8 +5695,11 @@ Deck.register('flow', {
     back: { xs: [152, 322, 492], ops: ['load', 'update', 'bad delete'], opY: 524, refY: 380 },
     compact: { s1: 732, s2: 982, small: { w: 32, h: 41, xs: [672, 716, 760], ys: [512, 566] },
                big: { w: 64, h: 81, y: 506 }, labelY: 640 },
-    expire: { xs: [1312, 1440, 1568, 1696], old: 2, file: { w: 40, h: 51, y: 516 },
-              cut: { x: 1504, y1: 400, y2: 576, labelY: 390 }, labelY: 612 },
+    expire: { xs: [1312, 1440, 1568, 1696], old: 2, file: { w: 44, h: 56, y: 548 },
+              ops: ['load', 'append', 'compact', 'append'],
+              lists: [[0], [0, 1], [2], [2, 3]],             // the files each snapshot lists
+              land: 7,                                       // two pointers into one file land apart
+              cut: { x: 1504, y1: 400, y2: 604, labelY: 390 }, labelY: 640 },
     ring: 8
   };
 
@@ -5759,7 +5768,8 @@ Deck.register('flow', {
       Kit.pointer(linksG, { x: C.s1, y: bottom }, { x: C.s1, y: C.small.ys[0] });
       var s2Ptr = Kit.pointer(linksG, { x: C.s2, y: bottom }, { x: C.s2 - 6, y: C.big.y }, 'is-change');
 
-      // ---- Expire: S1..S4, each with the file it wrote; S1's and S2's are no longer current.
+      // ---- Expire: S1..S4; each snapshot lists every file in the table at that moment. f1 and f2
+      //      are listed only by S1 and S2 (S3's compaction replaced them), so they are quiet.
       var E = G.expire, EF = E.file;
       var exLinks = [];
       var exNodes = E.xs.map(function (x, i) {
@@ -5767,25 +5777,35 @@ Deck.register('flow', {
         return Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { size: G.size });
       });
       ring(E.xs[3]);
-      var exFiles = [], exPtrs = [], overlays = [];
+      var exFiles = [], exOps = [], overlays = [];
       E.xs.forEach(function (x, i) {
         var isOld = i < E.old;
         exFiles.push(Kit.use(filesG, 'g-file', x - EF.w / 2, EF.y, EF.w, EF.h, 'file' + (isOld ? ' mt-old' : '')));
-        exPtrs.push(Kit.pointer(linksG, { x: x, y: bottom }, { x: x, y: EF.y }, isOld ? 'mt-quiet' : ''));
+        exOps.push(Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet is-middle', x: x, y: E.labelY }, E.ops[i]));
         if (isOld) {
           overlays.push(Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { size: G.size, cls: 'mt-expiring' }));
           overlays.push(Kit.use(filesG, 'g-file', x - EF.w / 2, EF.y, EF.w, EF.h, 'file mt-expiring'));
         }
       });
-      var oldLabel = Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet is-middle', x: (E.xs[0] + E.xs[1]) / 2, y: E.labelY }, 'only S1 and S2 use these');
+      // Pointers from each snapshot to the files it lists; a file listed twice gets two landings.
+      var listedBy = E.xs.map(function () { return []; });
+      E.lists.forEach(function (fs, i) { fs.forEach(function (f) { listedBy[f].push(i); }); });
+      var oldPtrs = [];
+      E.lists.forEach(function (fs, i) {
+        fs.forEach(function (f) {
+          var by = listedBy[f], dx = by.length > 1 ? (by.indexOf(i) === 0 ? -E.land : E.land) : 0;
+          var p = Kit.pointer(linksG, { x: E.xs[i], y: bottom }, { x: E.xs[f] + dx, y: EF.y }, i < E.old ? 'mt-quiet' : '');
+          if (i < E.old) oldPtrs.push(p.line, p.dot);
+        });
+      });
       var deleted = Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet is-middle', x: (E.xs[0] + E.xs[1]) / 2, y: G.cy + 8 }, 'deleted');
       var cut = Kit.svg(linksG, 'path', { 'class': 'mt-cut', d: 'M' + E.cut.x + ',' + E.cut.y1 + ' V' + E.cut.y2 });
       var cutLabel = Kit.svg(linksG, 'text', { 'class': 'd-label is-quiet is-middle', x: E.cut.x, y: E.cut.labelY }, 'cut-off');
       var going = exNodes.slice(0, E.old)
         .concat(exFiles.slice(0, E.old))
-        .concat(exPtrs.slice(0, E.old).reduce(function (a, p) { return a.concat([p.line, p.dot]); }, []))
-        .concat(exLinks.slice(0, E.old))
-        .concat([oldLabel]);
+        .concat(exOps.slice(0, E.old))
+        .concat(oldPtrs)
+        .concat(exLinks.slice(0, E.old));
 
       var lines = Array.prototype.slice.call(el.querySelectorAll('.mt-code .code-line'));
       var typing = { duration: 0.45 };
@@ -5825,7 +5845,7 @@ Deck.register('flow', {
       move(compactRing, C.s2 - C.s1, 0.6, 'merge+=1.0');
       tl.addLabel('compact');
 
-      // 3. Expire: snapshots older than the cut-off go, with the files only they use.
+      // 3. Expire: snapshots older than the cut-off go, then the files no remaining snapshot lists.
       Kit.type(tl, lines[2], typing);
       Kit.fade(tl, [cut, cutLabel], { duration: 0.35 }, '+=0.05');
       tl.fromTo(overlays, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: 'power1.inOut', immediateRender: false }, '+=0.1');

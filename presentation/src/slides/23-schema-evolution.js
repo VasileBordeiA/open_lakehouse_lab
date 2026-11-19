@@ -4,8 +4,9 @@
  * table's real field ids) and its name; under it, the data files, which never move. Each step
  * types its ALTER TABLE into the Spark SQL panel above the water:
  *   add      ADD COLUMNS (device_os STRING): a new card, id 23 (buoy: new). The ids are those of the
- *            lab table after notebook 03 (promo_code 21, experiment_id 22), which a CTAS copy keeps,
- *            so the new column is one the lab table doesn't have
+ *            lab table after notebook 03 (promo_code 21, experiment_id 22). A CTAS copy assigns
+ *            fresh ids in column order, and they come out the same because the columns are already
+ *            in id order (verified); so the new column is one the lab table doesn't have
  *   rename   RENAME COLUMN customer_id TO user_id: the name changes, id 4 stays (buoy outline)
  *   reorder  ALTER COLUMN device_os AFTER event_id: device_os drops below the row, the cards
  *            after event_id slide right one slot, device_os slides left under its new slot
