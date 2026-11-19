@@ -13,6 +13,23 @@
  *                                        vars: { duration, stagger })
  *   Kit.use(parent, symbolId, x, y, w, h, className)
  *                                        append <use href="#symbolId"> (file glyphs etc.)
+ *   Kit.svg(parent, tag, attrs?, text?)  append an SVG element; attrs may include 'class'
+ *   Kit.curve(a, b)                      path data from point a to point b ({x, y}) with level
+ *                                        (vertical) tangents at both ends: an S between rows,
+ *                                        a straight line when a.x == b.x. Every curve has the
+ *                                        same command shape, so GSAP can tween one into another
+ *                                        (attr: { d }) to swing a pointer to a new target
+ *   Kit.pointer(parent, a, b, cls?)      a .pointer curve from a to b plus its .pointer-dot at
+ *                                        b; returns { line, dot }; cls is added to both
+ *                                        ('is-change' for a buoy pointer)
+ *   Kit.snap(parent, cx, cy, label, opts?)  snapshot node centred on cx, cy: <g class="snap">
+ *                                        with rect.snap-box, text and rect.snap-ring; opts:
+ *                                        { size: 72, cls: 'is-new' | 'is-pending' | ... };
+ *                                        returns the group, with .box, .label and .ring
+ *   Kit.page(parent, x, y, w, h, cls?)   a metadata file of any size (the page outline with the
+ *                                        folded corner, as #g-meta draws it, without the text
+ *                                        lines): <g class="file is-meta [cls]">, for files that
+ *                                        hold content, such as a metadata file with snapshots
  *   Kit.box(el)                          an HTML element's box in stage pixels:
  *                                        { x, y, w, h, r (right), b (bottom), cx, cy }
  *   Kit.length(el)                       stroke length of a path, line, polyline, rect or circle
@@ -104,6 +121,55 @@
       if (className) u.setAttribute('class', className);
       parent.appendChild(u);
       return u;
+    },
+
+    svg: function (parent, tag, attrs, text) {
+      var n = document.createElementNS(SVG_NS, tag);
+      if (attrs) Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+      if (text !== undefined) n.textContent = text;
+      parent.appendChild(n);
+      return n;
+    },
+
+    curve: function (a, b) {
+      var my = (a.y + b.y) / 2;
+      return 'M' + a.x + ',' + a.y + ' C' + a.x + ',' + my + ' ' + b.x + ',' + my + ' ' + b.x + ',' + b.y;
+    },
+
+    pointer: function (parent, a, b, cls) {
+      var extra = cls ? ' ' + cls : '';
+      var line = Kit.svg(parent, 'path', { 'class': 'pointer' + extra, d: Kit.curve(a, b) });
+      var dot = Kit.svg(parent, 'circle', { 'class': 'pointer-dot' + extra, cx: b.x, cy: b.y, r: 6 });
+      return { line: line, dot: dot };
+    },
+
+    // Snapshot node: rx 12 at the standard 72px (smaller nodes round less); the ring always sits
+    // 8px outside, so a buoy node inside a buoy ring still reads as two shapes.
+    snap: function (parent, cx, cy, label, opts) {
+      var o = assign({ size: 72, cls: '' }, opts);
+      var s = o.size, gap = 8;
+      var rx = Math.round(12 * Math.max(s / 72, 0.8));
+      var g = Kit.svg(parent, 'g', { 'class': ('snap ' + o.cls).trim() });
+      g.ring = Kit.svg(g, 'rect', { 'class': 'snap-ring', x: cx - s / 2 - gap, y: cy - s / 2 - gap,
+        width: s + 2 * gap, height: s + 2 * gap, rx: rx + 4 });
+      g.box = Kit.svg(g, 'rect', { 'class': 'snap-box', x: cx - s / 2, y: cy - s / 2, width: s, height: s, rx: rx });
+      g.label = Kit.svg(g, 'text', { x: cx, y: cy + 8.5 }, label);
+      return g;
+    },
+
+    // The #g-meta page outline at any size: corner radius 4, a 20px fold (smaller on tiny pages).
+    page: function (parent, x, y, w, h, cls) {
+      var f = Math.min(20, w * 0.28), r = 4;
+      var g = Kit.svg(parent, 'g', { 'class': ('file is-meta ' + (cls || '')).trim() });
+      Kit.svg(g, 'path', { 'class': 'g-page', d:
+        'M' + (x + r) + ',' + y + ' H' + (x + w - f) + ' L' + (x + w) + ',' + (y + f) +
+        ' V' + (y + h - r) + ' Q' + (x + w) + ',' + (y + h) + ' ' + (x + w - r) + ',' + (y + h) +
+        ' H' + (x + r) + ' Q' + x + ',' + (y + h) + ' ' + x + ',' + (y + h - r) +
+        ' V' + (y + r) + ' Q' + x + ',' + y + ' ' + (x + r) + ',' + y + ' Z' });
+      Kit.svg(g, 'path', { 'class': 'g-fold', d:
+        'M' + (x + w - f) + ',' + y + ' V' + (y + f - 4) + ' Q' + (x + w - f) + ',' + (y + f) + ' ' +
+        (x + w - f + 4) + ',' + (y + f) + ' H' + (x + w) });
+      return g;
     },
 
     box: function (el) {

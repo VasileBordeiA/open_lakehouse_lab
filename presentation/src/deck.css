@@ -26,7 +26,9 @@
  *   with .at + inline left/top. Keep everything inside the stage (Deck.audit checks it).
  *
  *   Text:  .lede (36px subhead), .body (32px), .quiet (secondary colour), .mono,
- *          .source (24px attribution, bottom-left), .label (26px HTML diagram label)
+ *          .source (24px attribution, bottom-left), .label (26px HTML diagram label),
+ *          .bottom-line (with .at: a slide's one line of text at the bottom-left, top 952px;
+ *                             .body for a takeaway, .item-line for a quiet fact)
  *          .item-name + .item-line   a named thing and its one-line description (34px semibold
  *                             over 28px secondary): agenda parts, columns, rows, captions
  *   HTML components:
@@ -57,12 +59,19 @@
  *              modifiers: .is-new (buoy: new or rewritten file), .on-dark (on abyss water)
  *          <use href="#g-table" x y width height>       a table: header + three rows (any size;
  *                             strokes stay 2.5/1.5px)
- *          <use href="#g-catalog" class="catalog">      catalog: a cylinder
+ *          <use href="#g-catalog" class="catalog">      catalog: a cylinder (any size; the
+ *                             symbol stretches like #g-table and its strokes stay 2.5px)
  *          .node              rounded box (set rx="14"): stroke current, ice fill
  *          .snap > rect.snap-box + text (+ rect.snap-ring)   snapshot node S1, S2... (72x72, rx 12;
  *                             a bare rect inside .snap renders the same; put the text at the
  *                             node's centre x and top + 45). .snap.is-current shows the buoy
  *                             ring: <rect class="snap-ring" rx="16"> 8px outside the node.
+ *                             .snap.is-new: buoy node (a snapshot a commit just made);
+ *                             .snap.is-pending: dashed (written but not committed yet).
+ *                             Kit.snap() builds one at any size. A "current" marker that moves
+ *                             is a <g class="snap is-current"> holding only the ring (slides 17-18)
+ *          .snap-link         line from a snapshot to its parent; .is-pending dashed, .is-quiet
+ *          Kit.page()         a metadata file drawn at any size, to hold snapshots (slides 14, 16)
  *          .pointer + .pointer-dot   reference line with a dot head (r="6"); .is-change: buoy
  *          .arrow + .arrow-head      data-flow line and its head; the head is a path drawn with
  *                             its tip at 0,0 pointing right (d="M-16,-9 L0,0 L-16,9 Z"); place
@@ -72,7 +81,8 @@
  *          .d-label           24px diagram text; .is-quiet, .is-strong, .is-big (26px),
  *                             .on-dark, .mono, .is-end, .is-middle (text-anchor)
  *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
- *   Motion helpers: src/kit.js (window.Kit: draw, enter, fade, type, use, box).
+ *   Motion and drawing helpers: src/kit.js (window.Kit: draw, enter, fade, type, use, svg, curve,
+ *          pointer, snap, page, box).
  */
 
 /* 1. Fonts ------------------------------------------------------------------------------------ */
@@ -498,6 +508,7 @@ kbd {
 .item-line { margin-top: 4px; font-size: var(--fs-line); line-height: 1.35; color: var(--text-2); }
 .quiet { color: var(--text-2); }
 .mono { font-family: var(--font-mono); }
+.bottom-line { left: var(--margin); top: 952px; }   /* a slide's one line at the bottom-left */
 .source {
   position: absolute;
   left: var(--margin);
@@ -628,6 +639,12 @@ kbd {
 .snap text { font: 600 var(--fs-small) var(--font-body); fill: var(--abyss); text-anchor: middle; }
 .snap-ring { fill: none; stroke: var(--buoy); stroke-width: 3; opacity: 0; }
 .snap.is-current .snap-ring { opacity: 1; }
+.snap.is-new rect.snap-box { fill: var(--buoy-wash); stroke: var(--buoy); }     /* a new snapshot */
+.snap.is-pending rect.snap-box { stroke-dasharray: 8 7; }                       /* written, not committed */
+.snap.is-pending text { fill: var(--text-2); }
+.snap-link { fill: none; stroke: var(--current); stroke-width: 2.5; stroke-linecap: round; }  /* to the parent */
+.snap-link.is-pending { stroke-dasharray: 8 9; }
+.snap-link.is-quiet { stroke: var(--abyss-40); }
 .pointer { fill: none; stroke: var(--current); stroke-width: 2.5; stroke-linecap: round; }
 .pointer-dot { fill: var(--current); }                                    /* r="6" */
 .pointer.is-change { stroke: var(--buoy); }
@@ -763,3 +780,30 @@ kbd {
 .needs-row { left: var(--margin); font: 600 var(--fs-sub)/1.25 var(--font-body); color: var(--abyss); }
 .needs-gap { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
 .needs-link { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 2 8; stroke-linecap: round; }
+
+/* 13. Part 3 divider: uses the divider layout as is (section 4.1). */
+
+/* 14. A table is a tree of files: the waterline tree. Everything is drawn by
+   slides/14-waterline-tree.js from its geometry table, with shared classes (file, snap, catalog,
+   pointer, d-label); the layer names on the margin are .d-label.is-big.is-quiet. */
+
+/* 15. One format, many engines (static): the table format rests on the waterline, engines use it
+   from above, file formats and storage sit below. */
+.stack-label { left: var(--margin); }
+.stack-chip { transform: translateX(-50%); }
+.stack-format { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
+.stack-format-name { font: 600 var(--fs-name) var(--font-body); fill: var(--abyss); text-anchor: middle; }
+.stack-store { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
+
+/* 16. What the design buys you: callouts in the left column (where slide 14 names its layers),
+   each with a leader to its layer of the compact tree on the right (the leader style follows the
+   title slide's callouts: a line and a dot). */
+.dc-callout { left: var(--margin); }
+.dc-leader { fill: none; stroke: var(--abyss-40); stroke-width: 2; }
+.dc-leader-dot { fill: var(--abyss); }
+
+/* 17. Readers keep the snapshot they started with. */
+.sn-chip { transform: translateX(-50%); }
+
+/* 18. Two writers, one commit at a time. */
+.cf-chip { transform: translateX(-50%); }

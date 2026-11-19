@@ -51,8 +51,8 @@
     <path class="g-table-rule" d="M0,26 H220 M0,52 H220 M0,78 H220 M73.3,0 V104 M146.7,0 V104"/>
     <rect class="g-table-frame" x="0" y="0" width="220" height="104" rx="2"/>
   </symbol>
-  <!-- Catalog: a cylinder (120x96). -->
-  <symbol id="g-catalog" viewBox="0 0 120 96" overflow="visible">
+  <!-- Catalog: a cylinder (120x96). Like the table, it stretches to any size; strokes do not scale. -->
+  <symbol id="g-catalog" viewBox="0 0 120 96" preserveAspectRatio="none" overflow="visible">
     <path class="g-cyl-body" d="M2,14 V82 A58,12 0 0 0 118,82 V14"/>
     <ellipse class="g-cyl-top" cx="60" cy="14" rx="58" ry="12"/>
   </symbol>
@@ -522,6 +522,181 @@
       </aside>
     </section>
 
+    <!-- 13. Part 3 divider ============================================================ -->
+    <section class="slide" data-id="part-3" data-title="Part 3: How Iceberg works" data-layout="divider">
+      <div class="waterline divider-water"><p class="divider-sub">The files and metadata under every table</p></div>
+      <p class="divider-part">Part 3</p>
+      <h1>How Iceberg works</h1>
+      <aside class="notes">
+        <p>Part 3 is the deep dive and the longest part of the talk: what happens under the water of an Iceberg table.</p>
+        <p>First we build the tree of files behind one table, see which engines and file formats sit around it, and look at what that design buys you.</p>
+        <p>Then we watch snapshots at work, with readers and writers sharing one table and two writers committing at once. After that come the features built on top, such as changing rows, time travel and schema evolution.</p>
+        <p>This is the part the lab practises most, in notebooks 01 and 03.</p>
+      </aside>
+    </section>
+
+    <!-- 14. A table is a tree of files (the waterline tree) =========================== -->
+    <section class="slide" data-id="waterline-tree" data-title="A table is a tree of files" data-layout="waterline" style="--waterline-y: 420px">
+      <h1>A table is a tree of files</h1>
+      <!-- The tree is drawn by slides/14-waterline-tree.js from one geometry table: layer labels on
+           the margin, the catalog above the water, then metadata file, manifest list, manifests
+           and data files below it; a second commit adds a new branch and swings the pointer. -->
+      <svg class="stage-svg wt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="wt-label">
+        <title id="wt-label">An Iceberg table as a tree of files. Above the water, the catalog holds the table name db.events and a pointer to its current metadata file. Below the water, the metadata file v1.metadata.json holds snapshot S0, which points to a manifest list; the manifest list points to two manifests, and each manifest lists three Parquet data files. A second commit writes three new data files, a new manifest, a new manifest list that reuses the two old manifests, and v2.metadata.json with snapshots S0 and S1. The catalog pointer then swings from v1 to v2. The old files stay.</title>
+        <g class="wt-labels"></g>
+        <g class="wt-nodes"></g>
+        <g class="wt-lines"></g>
+        <g class="wt-dots"></g>
+      </svg>
+      <aside class="notes">
+        <p>This is what sits under the water of one Iceberg table, built from the top down in the order an engine reads it.</p>
+        <p>The catalog, which is the Iceberg REST catalog in the lab, stores only the table’s name and a pointer to its current metadata file. That metadata file is JSON: it holds the schema, the partitioning and the list of snapshots. Each snapshot points to a manifest list, which names the manifests that make up that version of the table.</p>
+        <p>Each manifest lists data files with their partition values, row counts and column statistics, and the data files themselves are plain Parquet.</p>
+        <p>The last press is a second commit, and the writer works from the bottom up: new data files, a new manifest, a new manifest list that reuses the two old manifests, and a v2 metadata file that lists both snapshots. Only then does the catalog swap its one pointer from v1 to v2, in a single atomic step, and nothing old is changed or deleted, which is what makes time travel possible.</p>
+        <p>In notebook 01 you’ll find these files in the table’s metadata folder in the storage console, as files ending in .metadata.json and .avro, and in notebook 03 you’ll read an older snapshot.</p>
+      </aside>
+    </section>
+
+    <!-- 15. One format, many engines ================================================== -->
+    <section class="slide" data-id="engines-stack" data-title="One format, many engines" data-layout="waterline" style="--waterline-y: 560px">
+      <h1>One format, many engines</h1>
+      <!-- Static: one picture of one idea. The table format rests on the waterline; engines use it
+           from above, and the files and storage it organises sit below. -->
+      <p class="item-name stack-label at" style="top: 321px">Engines</p>
+      <p class="item-name stack-label at" style="top: 493px">Table format</p>
+      <p class="item-name stack-label at" style="top: 648px">File formats</p>
+      <p class="item-name stack-label at" style="top: 802px">Storage</p>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="stack-label">
+        <title id="stack-label">A stack. Engines on top: Spark, Trino, Flink, Hive, DuckDB and PyIceberg all point to one layer resting on the waterline, the Apache Iceberg table format. Below the water: the file formats Parquet, Avro and ORC, and the storage underneath: S3-compatible object stores, HDFS, Azure ADLS and Google Cloud Storage.</title>
+        <g class="stack-links">
+          <line class="pointer" x1="627" y1="370" x2="627" y2="466"/><circle class="pointer-dot" cx="627" cy="466" r="6"/>
+          <line class="pointer" x1="840" y1="370" x2="840" y2="466"/><circle class="pointer-dot" cx="840" cy="466" r="6"/>
+          <line class="pointer" x1="1053" y1="370" x2="1053" y2="466"/><circle class="pointer-dot" cx="1053" cy="466" r="6"/>
+          <line class="pointer" x1="1267" y1="370" x2="1267" y2="466"/><circle class="pointer-dot" cx="1267" cy="466" r="6"/>
+          <line class="pointer" x1="1480" y1="370" x2="1480" y2="466"/><circle class="pointer-dot" cx="1480" cy="466" r="6"/>
+          <line class="pointer" x1="1693" y1="370" x2="1693" y2="466"/><circle class="pointer-dot" cx="1693" cy="466" r="6"/>
+        </g>
+        <rect class="stack-format" x="520" y="466" width="1280" height="94" rx="14"/>
+        <text class="stack-format-name" x="1160" y="525">Apache Iceberg</text>
+        <g class="stack-files">
+          <use href="#g-file" class="file" x="601" y="635" width="52" height="66"/>
+          <text class="d-label is-big" x="673" y="677">Parquet</text>
+          <use href="#g-file" class="file" x="1027" y="635" width="52" height="66"/>
+          <text class="d-label is-big" x="1099" y="677">Avro</text>
+          <use href="#g-file" class="file" x="1454" y="635" width="52" height="66"/>
+          <text class="d-label is-big" x="1526" y="677">ORC</text>
+        </g>
+        <rect class="stack-store" x="520" y="776" width="1280" height="92" rx="14"/>
+        <path class="d-rule" d="M840,796 V848 M1160,796 V848 M1480,796 V848"/>
+        <text class="d-label is-big is-middle" x="680" y="831">S3-compatible</text>
+        <text class="d-label is-big is-middle" x="1000" y="831">HDFS</text>
+        <text class="d-label is-big is-middle" x="1320" y="831">Azure ADLS</text>
+        <text class="d-label is-big is-middle" x="1640" y="831">Google Cloud Storage</text>
+      </svg>
+      <span class="chip stack-chip at" style="left: 627px; top: 322px">Spark</span>
+      <span class="chip stack-chip at" style="left: 840px; top: 322px">Trino</span>
+      <span class="chip stack-chip at" style="left: 1053px; top: 322px">Flink</span>
+      <span class="chip stack-chip at" style="left: 1267px; top: 322px">Hive</span>
+      <span class="chip stack-chip at" style="left: 1480px; top: 322px">DuckDB</span>
+      <span class="chip stack-chip at" style="left: 1693px; top: 322px">PyIceberg</span>
+      <p class="item-line bottom-line at">Created at Netflix, an Apache top-level project since 2020.</p>
+      <aside class="notes">
+        <p>Iceberg is a specification for how a table’s files are organised. It is not an engine and not a storage system, which is why it sits in the middle of this stack.</p>
+        <p>Netflix created it around 2017 to fix the problems we saw in Part 2, gave it to the Apache Software Foundation in 2018, and it has been a top-level Apache project since 2020.</p>
+        <p>On top, many engines read and write Iceberg tables, among them Spark, Trino, Flink, Hive, DuckDB and PyIceberg, a Python library. Underneath, data files are usually Parquet, with Avro and ORC also supported, and Iceberg’s own manifests are Avro files. The files can live in any S3-compatible object store, in HDFS, in Azure ADLS or in Google Cloud Storage.</p>
+        <p>In the lab, Spark and Trino share one table stored in RustFS, an S3-compatible store on your laptop, and notebook 02 puts both engines on that same table.</p>
+      </aside>
+    </section>
+
+    <!-- 16. What the design buys you ================================================== -->
+    <section class="slide" data-id="design-callouts" data-title="What the design buys you" data-layout="waterline" style="--waterline-y: 420px">
+      <h1>What the design buys you</h1>
+      <!-- The compact tree (same layers and heights as slide 14) is drawn by
+           slides/16-design-callouts.js; each callout's leader is laid out from its measured box. -->
+      <svg class="stage-svg dc-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="dc-label">
+        <title id="dc-label">A compact Iceberg tree with five callouts. The catalog keeps one pointer per table. The metadata file holds snapshots S0 to S2, which gives snapshot isolation. The manifest list holds partition summaries, so a query skips the manifest that can't match. The manifests hold column statistics per file, so a query skips a file without opening it. The data files are plain Parquet.</title>
+        <g class="dc-nodes"></g>
+        <g class="dc-lines"></g>
+        <g class="dc-dots"></g>
+        <g class="dc-leaders"></g>
+      </svg>
+      <div class="dc-callout dc-callout-1 at" style="top: 251px" data-layer="catalog">
+        <p class="item-name">One pointer per table</p>
+        <p class="item-line">The catalog keeps no file or partition lists</p>
+      </div>
+      <div class="dc-callout dc-callout-2 at" style="top: 505px" data-layer="metadata">
+        <p class="item-name">Snapshot isolation</p>
+        <p class="item-line">Each reader sees one complete version</p>
+      </div>
+      <div class="dc-callout dc-callout-3 at" style="top: 652px" data-layer="list">
+        <p class="item-name">Partition summaries</p>
+        <p class="item-line">Queries skip manifests that can’t match</p>
+      </div>
+      <div class="dc-callout dc-callout-4 at" style="top: 816px" data-layer="manifests">
+        <p class="item-name">Column stats per file</p>
+        <p class="item-line">Queries skip files without opening them</p>
+      </div>
+      <div class="dc-callout dc-callout-5 at" style="top: 942px" data-layer="data">
+        <p class="item-name">Plain Parquet files</p>
+        <p class="item-line">Open files that any engine can read</p>
+      </div>
+      <aside class="notes">
+        <p>Each layer of the tree buys you something, one per press.</p>
+        <p>The catalog keeps a single pointer per table, so there are no partition lists in a metastore to strain as tables grow. The metadata file keeps the snapshots, so every reader works on one complete version of the table, and the older snapshots give you time travel.</p>
+        <p>The manifest list records the range of partition values in each manifest, so a query that filters on the partition column skips whole manifests. Each manifest then records statistics for every data file, such as its row count and the smallest and largest value of each column, so the query skips data files without opening them.</p>
+        <p>Underneath, the data is plain Parquet, readable by any engine that speaks Iceberg.</p>
+        <p>In notebook 02, Trino lists the table’s files and snapshots from this metadata alone, without opening a single data file.</p>
+      </aside>
+    </section>
+
+    <!-- 17. Snapshots, readers and writers ============================================ -->
+    <section class="slide" data-id="snapshots" data-title="Snapshots, readers and writers" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>Readers keep the snapshot they started with</h1>
+      <!-- People and engines above the water, snapshots (metadata) below it. Nodes, links,
+           pointers and the moving "current" marker are drawn by slides/17-snapshots.js. -->
+      <svg class="stage-svg sn-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="sn-label">
+        <title id="sn-label">A row of snapshots S1 to S5 below the water, S5 marked current. Reader 1 reads the older snapshot S3 and Reader 2 reads S5. A writer prepares S6, dashed and not visible yet. The commit makes S6 solid and moves the current marker from S5 to S6, while both readers stay on the snapshots they started with.</title>
+        <g class="sn-links"></g>
+        <g class="sn-nodes"></g>
+        <g class="sn-pointers"></g>
+        <g class="sn-marks"></g>
+      </svg>
+      <span class="chip sn-chip sn-chip-r1 at" style="left: 820px; top: 370px">Reader 1</span>
+      <span class="chip sn-chip sn-chip-r2 at" style="left: 1340px; top: 370px">Reader 2</span>
+      <span class="chip sn-chip sn-chip-w at" style="left: 1600px; top: 370px">Writer</span>
+      <p class="body bottom-line at">Each snapshot lists every file in the table at that moment.</p>
+      <aside class="notes">
+        <p>A snapshot is the complete list of a table’s files at one moment, and every commit adds one. Here the table has five, and S5 is current.</p>
+        <p>Readers start from the current snapshot and stay on it until their query ends. Reader 1 began when S3 was current, or asked for S3 on purpose with time travel, and Reader 2 is on S5.</p>
+        <p>A writer prepares S6 out of sight: new data files and metadata that no reader can see yet. The commit is one swap of the catalog’s pointer, and S6 becomes current for every query that starts after it.</p>
+        <p>Reader 2 is not disturbed: it finishes on S5, with the files it started with, so nobody waits and nobody sees half a change. You’ll list these snapshots and read an older one in notebook 03, from Spark and from Trino.</p>
+      </aside>
+    </section>
+
+    <!-- 18. Commit conflict and retry ================================================= -->
+    <section class="slide" data-id="conflict" data-title="Two writers, one commit at a time" data-layout="waterline" style="--waterline-y: 480px">
+      <h1>Two writers, one commit at a time</h1>
+      <!-- Both writers build on S1 (the fork). Writer 1 commits S2; Writer 2's swap fails, it
+           re-applies its changes on S2 (its parent link moves) and commits S3. Drawn by
+           slides/18-conflict.js. -->
+      <svg class="stage-svg cf-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="cf-label">
+        <title id="cf-label">Snapshot S1 is current. Writer 1 and Writer 2 both build a new snapshot on top of S1. Writer 1 commits first, so its S2 becomes current. Writer 2's commit fails, because it expected S1 and found S2. Writer 2 re-applies its changes on top of S2 and commits them as S3.</title>
+        <g class="cf-links"></g>
+        <g class="cf-nodes"></g>
+        <g class="cf-pointers"></g>
+        <g class="cf-marks"></g>
+      </svg>
+      <span class="chip cf-chip cf-chip-w1 at" style="left: 820px; top: 330px">Writer 1</span>
+      <span class="chip cf-chip cf-chip-w2 at" style="left: 1220px; top: 330px">Writer 2</span>
+      <p class="body bottom-line cf-rule at">One atomic swap of the catalog pointer decides who wins.</p>
+      <aside class="notes">
+        <p>Iceberg uses optimistic concurrency: writers don’t lock the table, and each one works from the snapshot that was current when it started. Here both writers start from S1.</p>
+        <p>Writer 1 finishes first, and the catalog swaps the table’s pointer from S1 to S2. Writer 2 then asks the catalog to replace S1 with its own snapshot, but the pointer now says S2, so the catalog refuses: that check-and-swap in one step is what keeps commits atomic.</p>
+        <p>Writer 2 doesn’t start over: it refreshes, checks that Writer 1’s changes don’t clash with its own, re-applies its changes on top of S2, reusing the data files it already wrote, and commits S3. Two appends never clash, so a retry like this succeeds; if both writers changed the same rows, for example with overlapping updates or deletes, the check fails and the second job must be rerun.</p>
+        <p>These guarantees hold per table: Iceberg does not make a change across several tables atomic. The lab runs one writer at a time, but every commit you make in notebook 03 goes through this same swap.</p>
+      </aside>
+    </section>
+
   </main>
 </div>
 <script src="../vendor/gsap.min.js"></script>
@@ -535,5 +710,9 @@
 <script src="slides/08-flow.js"></script>
 <script src="slides/10-hive-layout.js"></script>
 <script src="slides/11-limits.js"></script>
+<script src="slides/14-waterline-tree.js"></script>
+<script src="slides/16-design-callouts.js"></script>
+<script src="slides/17-snapshots.js"></script>
+<script src="slides/18-conflict.js"></script>
 </body>
 </html>
