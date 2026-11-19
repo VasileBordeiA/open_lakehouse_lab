@@ -3,7 +3,8 @@
  * current, and an empty Spark SQL panel. Each step types the statement that makes it happen:
  *   branch  CREATE BRANCH audit RETAIN 7 DAYS: a new name, "audit", pointing at S4 (no new data)
  *   write   DELETE FROM ….branch_audit: a snapshot on the branch only (buoy: new); the audit name
- *           moves to it (its pointer turns buoy while it moves); main stays on S4
+ *           moves to it (its pointer turns buoy while it moves); main stays on S4. The name
+ *           drops first and then slides across, so it passes below the fork link and S5
  *   tag     CREATE TAG `eom-2026-10` AS OF VERSION … RETAIN 180 DAYS: a fixed name on S2
  * A ref is a mono name plus its retention, joined to its snapshot by a pointer: from above for
  * main and the tag, from below for the branch.
@@ -60,10 +61,12 @@
 
       // ---- The audit branch: a name under S4, which later moves under its own snapshot.
       var nodeBottom = M.cy + half;
+      // Two groups: the outer one moves down, the inner one across (each an attribute transform).
       var audit = Kit.svg(refsG, 'g', { 'class': 'bt-audit', transform: 'translate(0 0)' });
-      var auditName = ref(audit, s4, nodeBottom + G.refBelowGap, 'audit', 'kept 7 days');
-      var auditPtr = Kit.pointer(audit, { x: s4, y: nodeBottom + G.refBelowGap - 30 }, { x: s4, y: nodeBottom });
-      var move = 'translate(' + (B.cx - s4) + ' ' + (B.cy - M.cy) + ')';
+      var auditX = Kit.svg(audit, 'g', { transform: 'translate(0 0)' });
+      var auditName = ref(auditX, s4, nodeBottom + G.refBelowGap, 'audit', 'kept 7 days');
+      var auditPtr = Kit.pointer(auditX, { x: s4, y: nodeBottom + G.refBelowGap - 30 }, { x: s4, y: nodeBottom });
+      var drop = 'translate(0 ' + (B.cy - M.cy) + ')', across = 'translate(' + (B.cx - s4) + ' 0)';
 
       // Its own snapshot, forked from S4: the table's fifth snapshot, seen only by the branch.
       var fork = Kit.svg(linksG, 'path', { 'class': 'snap-link', d: 'M' + (s4 + half) + ',' + M.cy +
@@ -97,8 +100,11 @@
       tl.addLabel('move', '-=0.1');
       tl.fromTo(auditPtr.line, { stroke: token('--current') }, { stroke: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move');
       tl.fromTo(auditPtr.dot, { fill: token('--current') }, { fill: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move');
+      // Down first, across 0.25 s later: the name stays below the fork link and clear of S5.
       tl.fromTo(audit, { attr: { transform: 'translate(0 0)' } },
-        { attr: { transform: move }, duration: 0.7, ease: 'power1.inOut', immediateRender: false }, 'move+=0.15');
+        { attr: { transform: drop }, duration: 0.6, ease: 'power1.inOut', immediateRender: false }, 'move+=0.15');
+      tl.fromTo(auditX, { attr: { transform: 'translate(0 0)' } },
+        { attr: { transform: across }, duration: 0.6, ease: 'power1.inOut', immediateRender: false }, 'move+=0.4');
       tl.addLabel('write');
 
       // 3. CREATE TAG: a fixed name for an older snapshot, kept for 180 days.

@@ -1,32 +1,39 @@
 /*
  * Slide 20, MERGE sorts changes into updates and inserts: notebook 03's MERGE INTO on the lab
- * table. Steps:
+ * table. The target sits beside the statement; below it, the source in the middle, the update lane
+ * on the left and the insert lane on the right. Steps:
  *   statement    the statement types out; the target table appears with its 1,200 rows
- *   source       the source, event_changes, appears: 15 rows (ids of the real corrections file,
- *                ordered by event time); the USING line is highlighted
- *   matched      WHEN MATCHED: the 8 rows whose event_id is already in the table move to the
- *                update lane and flow into the table; the count stays 1,200 (they replace rows)
- *   not-matched  WHEN NOT MATCHED: the 7 late events move to the insert lane; the count ticks
- *                to 1,207 (buoy: a changed number)
+ *   source       the source, event_changes, appears: its 15 rows in file order (the real ids of
+ *                data/corrections/corrections.json); the USING line is highlighted
+ *   matched      WHEN MATCHED: the 8 rows whose event_id is already in the table move left into
+ *                the update lane; the count stays 1,200 (they replace rows)
+ *   not-matched  WHEN NOT MATCHED: the 7 late events move right into the insert lane; the count
+ *                rolls to 1,207 (buoy: a changed number)
  *   commit       one statement, one commit
- * Tokens move with attribute transforms (translate strings), so seeks stay exact.
+ *
+ * No row crosses another. In file order every grid row holds its corrections to the left of its
+ * late events (the third row is the only mixed one), so each group moves as one rigid block
+ * sideways, away from the rows that stay: a row never passes a parked or a flying row. Inside a
+ * block the leading column starts first (a 60 ms stagger), so the gaps between rows only widen.
+ * A dimmed copy of each row fades in where it was once its block has left: the source is read,
+ * not used up. Moves are attribute transforms (translate strings), so seeks stay exact.
  */
 (function () {
   var STEPS = ['statement', 'source', 'matched', 'not-matched', 'commit'];
 
-  // The 15 changes in data/corrections/corrections.json, ordered by event_ts.
-  var IDS = ['late_04', 'e0060', 'late_05', 'late_07', 'e0306', 'e0416', 'e0474', 'e0482',
-    'e0562', 'e0721', 'late_06', 'late_02', 'late_01', 'e1063', 'late_03'];
+  // The 15 rows of data/corrections/corrections.json, in file order (also event_id order).
+  var IDS = ['e0060', 'e0306', 'e0416', 'e0474', 'e0482', 'e0562', 'e0721', 'e1063',
+    'late_01', 'late_02', 'late_03', 'late_04', 'late_05', 'late_06', 'late_07'];
 
-  // With these positions every row's straight path clears the code panel, the labels and the
-  // target (measured frame by frame during the moves).
   var G = {
     tok: { w: 126, h: 44, rx: 10 },
     pitch: { x: 138, y: 56 },
-    source: { x: 1110, y: 346, cols: 5 },              // top-left of the source grid
-    lanes: [{ x: 880, y: 640 }, { x: 880, y: 790 }],   // top-left of each lane grid (4 columns)
-    laneCols: 4,
-    table: { x: 1560, y: 730, w: 220, h: 104 }          // the target table glyph
+    cols: 3,
+    top: 706,                                          // first row of every grid
+    x: { update: 120, source: 722, insert: 1326 },     // left edge of each grid (same rows)
+    table: { x: 1110, y: 312, w: 220, h: 104 },        // the target table glyph
+    stagger: 0.06,                                     // between columns of a moving block
+    move: 0.75                                         // one row's move
   };
 
   Deck.register('merge', {
@@ -36,7 +43,7 @@
       function one(s) { return el.querySelector(s); }
       var css = getComputedStyle(document.documentElement);
       function token(name) { return css.getPropertyValue(name).trim(); }
-      var tokG = one('.mg-tokens'), arrowG = one('.mg-arrows');
+      var tokG = one('.mg-tokens');
       var T = G.tok, P = G.pitch;
 
       // ---- Code panel: the highlight band, placed on a line by the module.
@@ -52,55 +59,42 @@
       function bandTop(i) { return lines[i].offsetTop - 2; }
 
       // ---- The target: name, table glyph, row count.
-      var target = Kit.svg(arrowG, 'g', { 'class': 'mg-table' });
+      var target = Kit.svg(one('.mg-table'), 'g');
       Kit.use(target, 'g-table', G.table.x, G.table.y, G.table.w, G.table.h);
       var num = Kit.odometer(one('.mg-num'), '1,200');
 
-      // ---- Source tokens in a 5-column grid; each knows its lane cell.
-      var laneFill = [0, 0];
-      // Paint order: slots, then the late events, then the corrections, so the rows that move in a
-      // step pass over the rows that stay (the corrections move first).
-      var slotG = Kit.svg(tokG, 'g', { 'class': 'mg-slots' });
-      var lateG = Kit.svg(tokG, 'g'), correctionG = Kit.svg(tokG, 'g');
-      var laneG = [correctionG, lateG];                  // by lane: 0 update, 1 insert
-      var tokens = IDS.map(function (id, i) {
-        var sx = G.source.x + (i % G.source.cols) * P.x;
-        var sy = G.source.y + Math.floor(i / G.source.cols) * P.y;
-        var lane = id.indexOf('late') === 0 ? 1 : 0;
-        var n = laneFill[lane]++;
-        var lx = G.lanes[lane].x + (n % G.laneCols) * P.x;
-        var ly = G.lanes[lane].y + Math.floor(n / G.laneCols) * P.y;
-        var slot = Kit.svg(slotG, 'rect', { 'class': 'mg-slot', x: sx, y: sy, width: T.w, height: T.h, rx: T.rx });
-        // The outer group enters (GSAP y); the inner one moves (attribute transform).
-        var g = Kit.svg(laneG[lane], 'g', { 'class': 'mg-token' });
-        var mover = Kit.svg(g, 'g', { transform: 'translate(0 0)' });
-        Kit.svg(mover, 'rect', { x: sx, y: sy, width: T.w, height: T.h, rx: T.rx });
-        Kit.svg(mover, 'text', { x: sx + T.w / 2, y: sy + T.h / 2 + 8 }, id);
-        return { g: g, mover: mover, slot: slot, lane: lane, to: 'translate(' + (lx - sx) + ' ' + (ly - sy) + ')' };
-      });
-      function inLane(k) { return tokens.filter(function (t) { return t.lane === k; }); }
-
-      // ---- Arrows from each lane into the table.
-      function laneArrow(k, endY) {
-        var cols = G.laneCols, rows = Math.ceil(inLane(k).length / cols);
-        var a = { x: G.lanes[k].x + cols * P.x + 6, y: G.lanes[k].y + (rows * P.y - (P.y - T.h)) / 2 };
-        var b = { x: G.table.x - 14, y: endY };
-        var mid = (a.x + b.x) / 2;
-        var line = Kit.svg(arrowG, 'path', { 'class': 'arrow',
-          d: 'M' + a.x + ',' + a.y + ' C' + mid + ',' + a.y + ' ' + mid + ',' + b.y + ' ' + b.x + ',' + b.y });
-        var head = Kit.svg(arrowG, 'path', { 'class': 'arrow-head', d: 'M-16,-9 L0,0 L-16,9 Z',
-          transform: 'translate(' + (G.table.x - 2) + ' ' + endY + ')' });
-        return { line: line, head: head };
+      // ---- Source rows: a dimmed copy (below) and the moving token (above) in each grid cell.
+      var ghostG = Kit.svg(tokG, 'g', { 'class': 'mg-ghosts' });
+      function box(parent, cls, x, y, id) {
+        var g = Kit.svg(parent, 'g', cls ? { 'class': cls } : {});
+        Kit.svg(g, 'rect', { x: x, y: y, width: T.w, height: T.h, rx: T.rx });
+        Kit.svg(g, 'text', { x: x + T.w / 2, y: y + T.h / 2 + 8 }, id);
+        return g;
       }
-      var arrow1 = laneArrow(0, G.table.y + 36);
-      var arrow2 = laneArrow(1, G.table.y + 76);
+      var rows = IDS.map(function (id, i) {
+        var col = i % G.cols, x = G.x.source + col * P.x, y = G.top + Math.floor(i / G.cols) * P.y;
+        var insert = id.indexOf('late') === 0;
+        var ghost = box(ghostG, 'mg-ghost', x, y, id);
+        var g = Kit.svg(tokG, 'g', { 'class': 'mg-token' });           // enters (GSAP y)
+        var mover = Kit.svg(g, 'g', { transform: 'translate(0 0)' });  // moves (attribute transform)
+        box(mover, '', x, y, id);
+        return { g: g, mover: mover, ghost: ghost, col: col, insert: insert,
+          to: 'translate(' + ((insert ? G.x.insert : G.x.update) - G.x.source) + ' 0)' };
+      });
+      var updates = rows.filter(function (r) { return !r.insert; });
+      var inserts = rows.filter(function (r) { return r.insert; });
 
-      function move(tl, list, pos) {
-        list.forEach(function (t, i) {
-          tl.fromTo(t.mover, { attr: { transform: 'translate(0 0)' } },
-            { attr: { transform: t.to }, duration: 0.6, ease: 'power1.inOut', immediateRender: false },
-            i === 0 ? pos : '<0.06');
+      // A block moves sideways from the label `at`; the column nearest its lane starts first.
+      // The dimmed copies appear once the whole block has left the source.
+      function move(tl, list, leftward, at) {
+        list.forEach(function (r) {
+          var rank = leftward ? r.col : (G.cols - 1 - r.col);
+          tl.fromTo(r.mover, { attr: { transform: 'translate(0 0)' } },
+            { attr: { transform: r.to }, duration: G.move, ease: 'power1.inOut', immediateRender: false },
+            at + '+=' + (rank * G.stagger));
         });
+        Kit.fade(tl, list.map(function (r) { return r.ghost; }), { duration: 0.3 },
+          at + '+=' + (G.move + (G.cols - 1) * G.stagger - 0.1));
       }
 
       var tl = gsap.timeline({ paused: true });
@@ -112,28 +106,24 @@
 
       // 2. The source: event_changes, 15 rows.
       Kit.fade(tl, band, { duration: 0.3 });
-      Kit.fade(tl, one('.mg-source'), { duration: 0.3 }, '<');
-      Kit.enter(tl, tokens.map(function (t) { return t.g; }), { y: 10, duration: 0.35, stagger: 0.04 }, '<0.1');
-      // The dashed slots behind the tokens show where each source row was once it has moved.
-      Kit.fade(tl, tokens.map(function (t) { return t.slot; }), { duration: 0.2 }, '>');
+      Kit.enter(tl, one('.mg-source'), {}, '<');
+      Kit.enter(tl, rows.map(function (r) { return r.g; }), { y: 10, duration: 0.35, stagger: 0.04 }, '<0.1');
       tl.addLabel('source');
 
-      // 3. WHEN MATCHED: the 8 corrections replace their rows; the count doesn't change.
+      // 3. WHEN MATCHED: the 8 corrections move left and replace their rows; the count stays.
       tl.fromTo(band, { top: bandTop(1) }, { top: bandTop(3), duration: 0.4, ease: 'power1.inOut', immediateRender: false });
       Kit.enter(tl, one('.mg-lane-1'), {}, '<');
-      move(tl, inLane(0), '-=0.1');
-      Kit.draw(tl, arrow1.line, { duration: 0.4 }, '-=0.2');
-      Kit.fade(tl, arrow1.head, { duration: 0.15 }, '-=0.1');
+      tl.addLabel('go-update', '-=0.15');
+      move(tl, updates, true, 'go-update');
       tl.addLabel('matched');
 
-      // 4. WHEN NOT MATCHED: the 7 late events are added; 1,200 becomes 1,207.
+      // 4. WHEN NOT MATCHED: the 7 late events move right and are added; 1,200 becomes 1,207.
       tl.fromTo(band, { top: bandTop(3) }, { top: bandTop(4), duration: 0.4, ease: 'power1.inOut', immediateRender: false });
       Kit.enter(tl, one('.mg-lane-2'), {}, '<');
-      move(tl, inLane(1), '-=0.1');
-      Kit.draw(tl, arrow2.line, { duration: 0.4 }, '-=0.2');
-      Kit.fade(tl, arrow2.head, { duration: 0.15 }, '-=0.1');
-      tl.fromTo(num, { color: token('--abyss') }, { color: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, '-=0.05');
-      Kit.roll(tl, num, '1,207', {}, '<');
+      tl.addLabel('go-insert', '-=0.15');
+      move(tl, inserts, false, 'go-insert');
+      tl.fromTo(num, { color: token('--abyss') }, { color: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'go-insert+=0.6');
+      Kit.roll(tl, num, '1,207', {}, 'go-insert+=0.6');
       tl.addLabel('not-matched');
 
       // 5. One commit: all 15 changes, or none.

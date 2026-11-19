@@ -35,9 +35,10 @@
  *                                        0-9 (.odo-col, data-audit="ignore"); other characters stay
  *                                        as they are. Returns el. Style the number on el (.odo)
  *   Kit.roll(tl, el, text, vars?, pos?)  roll an odometer to text (same format, e.g. '1,207'):
- *                                        changed digits tick through the digits between
- *                                        (power1.inOut, 0.7 s). Call in timeline order: each roll
- *                                        starts from the value the previous one left
+ *                                        changed digits tick through the digits between, and the
+ *                                        aria-label follows. Only vars.duration (0.7 s) and
+ *                                        vars.ease (power1.inOut) are used. Call in timeline
+ *                                        order: each roll starts from the value the previous left
  *   Kit.box(el)                          an HTML element's box in stage pixels:
  *                                        { x, y, w, h, r (right), b (bottom), cx, cy }
  *   Kit.length(el)                       stroke length of a path, line, polyline, rect or circle
@@ -214,6 +215,8 @@
       var v = assign({ duration: 0.7, ease: 'power1.inOut' }, vars);
       var from = el._odo.text;
       var sub = gsap.timeline();
+      // The accessible value changes with the digits (a zero-length tween, so seeks revert it).
+      sub.set(el, { attr: { 'aria-label': text }, immediateRender: false }, 0);
       el._odo.strips.forEach(function (strip, i) {
         if (!strip || from.charAt(i) === text.charAt(i)) return;
         sub.fromTo(strip, { yPercent: -10 * Number(from.charAt(i)) },

@@ -57,7 +57,7 @@
  *          .odo               rolling number built by Kit.odometer(el, '1,200') and moved with
  *                             Kit.roll(tl, el, '1,207'): a counter that ticks (slides 20, 21);
  *                             set font and colour on the element (buoy once it has changed)
- *          check / cross     <svg class="check" viewBox="0 0 56 56">
+ *          check / cross      <svg class="check" viewBox="0 0 56 56">
  *                               <rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/>
  *                               <path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
  *                             cross: class="check is-cross" with
@@ -838,12 +838,15 @@ kbd {
 .file.cm-del { --file-fill: var(--ice); }                                  /* a delete file: buoy outline */
 
 /* 20. MERGE sorts changes into updates and inserts. Source rows are tokens (an id in a rounded
-   box) that move into the two lanes; the target's row count is a Kit.odometer. */
+   box). The corrections move left into the update lane and the late events right into the insert
+   lane, each group as one rigid block; a dimmed copy (.mg-ghost) stays where each row was. The
+   target's row count is a Kit.odometer. */
 .mg-name { font-size: var(--fs-small); line-height: 1.3; color: var(--abyss); }
-.mg-count { margin-left: 16px; font-size: var(--fs-small); line-height: 1.3; color: var(--text-2); }
+.mg-src-name { font: 400 30px/1.37 var(--font-mono); color: var(--abyss); }   /* level with .item-name */
 .mg-token rect { fill: var(--ice); stroke: var(--current); stroke-width: 2; }
 .mg-token text { font: 400 var(--fs-small) var(--font-mono); fill: var(--abyss); text-anchor: middle; }
-.mg-slot { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-dasharray: 6 7; }   /* where a source row was */
+.mg-ghost rect { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-dasharray: 6 7; }
+.mg-ghost text { font: 400 var(--fs-small) var(--font-mono); fill: var(--abyss-40); text-anchor: middle; }
 .mg-counter { display: flex; align-items: baseline; gap: 14px; margin: 0; }
 .mg-num { font: 600 64px var(--font-head); color: var(--abyss); }
 .mg-rows { font-size: var(--fs-label); color: var(--text-2); }
@@ -1562,7 +1565,7 @@ kbd {
       </div>
       <div class="cm-head at" style="left: 1080px; top: 250px">
         <p class="item-name">Merge-on-read</p>
-        <p class="item-line">Spark if the table says so; Trino always</p>
+        <p class="item-line">Spark if the table says so; Trino, for row-level changes</p>
       </div>
       <svg class="stage-svg cm-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="cm-label">
         <title id="cm-label">The same data file of six rows, and the same change to two of its rows, handled two ways. Copy-on-write writes a new copy of the whole file with the two rows changed; the old file is no longer used by the new snapshot but is kept for older ones, and a reader reads just the new file. Merge-on-read leaves the file as it is and writes a small delete file that marks the two old rows as deleted, plus a small data file with their new versions; a reader reads all three and merges them.</title>
@@ -1583,18 +1586,20 @@ kbd {
       <p class="body bottom-line cm-uses at">Used for GDPR deletes, corrections and upserts; delete files need format v2.</p>
       <aside class="notes">
         <p>Changing single rows is an everyday job for a table: honouring a GDPR deletion request, fixing a wrong value, or upserting a batch of changes.</p>
-        <p>There are two ways to write such a change. Copy-on-write, on the left, writes a new copy of every data file that holds a changed row, and the next snapshot uses the copy instead of the old file. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and every reader merges them at query time.</p>
-        <p>So copy-on-write makes writes slower and keeps reads as fast as possible, while merge-on-read makes small writes cheap and reads do extra work until a compaction rewrites the files. On a copy of the lab’s table, changing one row with copy-on-write rewrote a 325-row file; with merge-on-read it wrote one small delete file and a one-row data file.</p>
-        <p>Delete files came with version 2 of the format; Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties, while Trino always writes delete files, and either way the old file stays in storage for older snapshots.</p>
-        <p>Your lab table is format version 2 and copy-on-write, set when notebook 01 creates it, and in notebook 03 you’ll see the rewritten files appear in the storage console.</p>
+        <p>Copy-on-write, on the left, writes a new copy of every data file that holds a changed row, and the next snapshot uses the copy instead of the old file, which stays for older snapshots. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and readers merge them at query time.</p>
+        <p>So copy-on-write makes writes slower and keeps reads fast, while merge-on-read makes small writes cheap and reads do extra work until a compaction rewrites the files. On a copy of the lab’s table, changing one row with copy-on-write rewrote a 325-row file; merge-on-read wrote one small delete file and a one-row data file.</p>
+        <p>Delete files came with version 2 of the format. Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties; Trino writes delete files for its row-level changes whatever the table says, though a DELETE that covers whole partitions just drops their files.</p>
+        <p>Your lab table is format version 2 and copy-on-write, set when notebook 01 creates it; in notebook 03 you’ll see the rewritten files appear in the storage console.</p>
       </aside>
     </section>
 
     <!-- 20. MERGE sorts changes into updates and inserts ============================== -->
     <section class="slide" data-id="merge" data-title="MERGE INTO" data-layout="content">
       <h1>MERGE sorts changes into updates and inserts</h1>
-      <!-- The statement is notebook 03's MERGE. Source rows (the 15 changes, ordered by event time),
-           lanes and arrows are drawn by slides/20-merge.js; the counter is a Kit.odometer. -->
+      <!-- The statement is notebook 03's MERGE; the target sits beside it. Below: the source (the 15
+           changes in file order) in the middle, the update lane on the left, the insert lane on the
+           right. Each group of rows moves as one rigid block, so no row crosses another. Drawn by
+           slides/20-merge.js; the counter is a Kit.odometer. -->
       <div class="code is-lines at mg-code" style="left: 120px; top: 256px; width: 880px">
         <span class="code-tag">Spark SQL</span>
         <span class="code-line">MERGE INTO open_lakehouse.events_enriched AS target</span>
@@ -1603,27 +1608,28 @@ kbd {
         <span class="code-line">WHEN MATCHED THEN UPDATE SET *</span>
         <span class="code-line">WHEN NOT MATCHED THEN INSERT *</span>
       </div>
-      <div class="mg-source at" style="left: 1110px; top: 272px">
-        <span class="mono mg-name">event_changes</span><span class="mg-count">15 rows</span>
+      <div class="mg-target at" style="left: 1110px; top: 262px">
+        <p class="mono mg-name">events_enriched</p>
       </div>
-      <div class="mg-lane mg-lane-1 at" style="left: 120px; top: 640px">
+      <p class="mg-counter at" style="left: 1370px; top: 318px"><span class="mg-num">1,200</span> <span class="mg-rows">rows</span></p>
+      <p class="body mg-commit at" style="left: 1110px; top: 452px; width: 690px">One statement, one commit: readers see all 15 changes or none.</p>
+      <div class="mg-lane mg-lane-1 at" style="left: 120px; top: 600px">
         <p class="item-name">Matched: update</p>
         <p class="item-line">8 corrections replace their rows</p>
       </div>
-      <div class="mg-lane mg-lane-2 at" style="left: 120px; top: 790px">
+      <div class="mg-source at" style="left: 722px; top: 600px">
+        <p class="mg-src-name">event_changes</p>
+        <p class="item-line">15 rows</p>
+      </div>
+      <div class="mg-lane mg-lane-2 at" style="left: 1326px; top: 600px">
         <p class="item-name">Not matched: insert</p>
         <p class="item-line">7 late events are added</p>
       </div>
       <svg class="stage-svg mg-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mg-label">
-        <title id="mg-label">A MERGE INTO statement in Spark SQL, with events_enriched as the target and the view event_changes as the source, matched on event_id. Fifteen source rows sort into two lanes: the 8 corrections whose event id is already in the table are updated, and the 7 late events whose id is new are inserted. The table goes from 1,200 to 1,207 rows: updates replace rows, inserts add them.</title>
-        <g class="mg-arrows"></g>
+        <title id="mg-label">A MERGE INTO statement in Spark SQL, with events_enriched as the target and the view event_changes as the source, matched on event_id. The fifteen source rows split into two lanes: the 8 corrections whose event id is already in the table move left to be updated, and the 7 late events whose id is new move right to be inserted; dimmed copies stay where the source rows were. The table goes from 1,200 to 1,207 rows: updates replace rows, inserts add them.</title>
+        <g class="mg-table"></g>
         <g class="mg-tokens"></g>
       </svg>
-      <div class="mg-target at" style="left: 1560px; top: 686px">
-        <p class="mono mg-name">events_enriched</p>
-      </div>
-      <p class="mg-counter at" style="left: 1560px; top: 850px"><span class="mg-num">1,200</span> <span class="mg-rows">rows</span></p>
-      <p class="body bottom-line mg-commit at">One statement, one commit: readers see all 15 changes or none.</p>
       <aside class="notes">
         <p>MERGE INTO compares a source with a target table, matches rows on a key and decides row by row: update the rows that match, insert the ones that don’t. Doing both in one statement is called an upsert.</p>
         <p>In notebook 03 the source is event_changes, a temporary view over a file of 15 changes: 8 corrections to purchases already in the table, and 7 late events that hadn’t arrived yet.</p>
@@ -1654,28 +1660,28 @@ kbd {
         <span class="chip tt-chip">Read as of</span>
         <p class="tt-value"><span class="tt-num">1,207</span> <span class="tt-rows">rows</span></p>
       </div>
-      <div class="code is-lines at tt-code tt-code-trino" style="left: 120px; top: 630px; width: 946px">
+      <div class="code is-lines at tt-code tt-code-trino" style="left: 120px; top: 630px; width: 820px">
         <span class="code-tag">Trino</span>
         <span class="code-line">SELECT count(*)</span>
         <span class="code-line">FROM iceberg.open_lakehouse.events_enriched</span>
         <span class="code-line">FOR VERSION AS OF &lt;snapshot_id&gt;</span>
         <span class="code-line quiet">-- or by time:</span>
-        <span class="code-line">FOR TIMESTAMP AS OF TIMESTAMP '2026-11-19 09:00:00 UTC'</span>
+        <span class="code-line">FOR TIMESTAMP AS OF TIMESTAMP '&lt;time&gt; UTC'</span>
       </div>
-      <div class="code is-lines at tt-code tt-code-spark" style="left: 1106px; top: 630px; width: 694px">
+      <div class="code is-lines at tt-code tt-code-spark" style="left: 980px; top: 630px; width: 820px">
         <span class="code-tag">Spark SQL</span>
         <span class="code-line">SELECT count(*)</span>
         <span class="code-line">FROM open_lakehouse.events_enriched</span>
         <span class="code-line">VERSION AS OF &lt;snapshot_id&gt;</span>
         <span class="code-line quiet">-- or by time:</span>
-        <span class="code-line">TIMESTAMP AS OF '2026-11-19 09:00:00'</span>
+        <span class="code-line">TIMESTAMP AS OF '&lt;time&gt;'</span>
       </div>
       <p class="body bottom-line tt-uses at">Audit a past report, reproduce a training set, recover from a mistake.</p>
       <aside class="notes">
         <p>Every snapshot stays readable until it is expired, so you can query the table as it was at any of them: that is time travel.</p>
         <p>These are your table’s snapshots at the end of notebook 03: S1 from the first load in notebook 01, S2 from the MERGE and S3 from the UPDATE. The live table reads S3 and has 1,207 rows; reading as of S1 gives 1,200, the count before the MERGE.</p>
         <p>Time travel only reads: afterwards the live table still has 1,207 rows, and making an old snapshot current again is a rollback, a separate procedure.</p>
-        <p>You pick the snapshot by its id, or by a time, which selects the snapshot that was current then. Trino puts FOR VERSION AS OF or FOR TIMESTAMP AS OF after the table name, and Spark SQL uses VERSION AS OF and TIMESTAMP AS OF; Spark reads the time in the session’s time zone, which is UTC in the lab.</p>
+        <p>You pick the snapshot by its id, or by a time such as '2026-11-19 09:00:00', which selects the snapshot that was current then, so it must fall after your table’s first commit. Trino puts FOR VERSION AS OF or FOR TIMESTAMP AS OF after the table name, and Spark SQL uses VERSION AS OF and TIMESTAMP AS OF; Spark reads the time in the session’s time zone, which is UTC in the lab.</p>
         <p>That is how you audit what a report saw last month, rebuild a model’s training set exactly, or find and undo a bad write. In notebook 03 you’ll list the snapshots, read the first one from Spark and from Trino, and can roll a scratch copy back.</p>
       </aside>
     </section>
@@ -1716,7 +1722,7 @@ kbd {
         <p>That pattern is called write-audit-publish: if the checks pass and main hasn’t moved, the fast_forward procedure moves main up to the branch.</p>
         <p>The tag eom-2026-10 marks the snapshot from the end of October, so a month-end report can be rerun on exactly that data. Retention says how long a name is kept: snapshot expiry never removes the snapshot a branch or tag points to, and it drops the name once that snapshot is older than the retention.</p>
         <p>You read a branch or a tag by name, with VERSION AS OF 'audit' in Spark SQL or FOR VERSION AS OF 'eom-2026-10' in Trino.</p>
-        <p>Not in the lab: try it later on a scratch table, such as the copy notebook 03 makes for its rollback exercise.</p>
+        <p>Not in the lab: try it later on a scratch copy, as notebook 03’s rollback exercise does, with CREATE TABLE open_lakehouse.events_scratch USING iceberg AS SELECT * FROM open_lakehouse.events_enriched, and drop it with PURGE when you’re done.</p>
       </aside>
     </section>
 
@@ -3121,9 +3127,10 @@ kbd {
  *                                        0-9 (.odo-col, data-audit="ignore"); other characters stay
  *                                        as they are. Returns el. Style the number on el (.odo)
  *   Kit.roll(tl, el, text, vars?, pos?)  roll an odometer to text (same format, e.g. '1,207'):
- *                                        changed digits tick through the digits between
- *                                        (power1.inOut, 0.7 s). Call in timeline order: each roll
- *                                        starts from the value the previous one left
+ *                                        changed digits tick through the digits between, and the
+ *                                        aria-label follows. Only vars.duration (0.7 s) and
+ *                                        vars.ease (power1.inOut) are used. Call in timeline
+ *                                        order: each roll starts from the value the previous left
  *   Kit.box(el)                          an HTML element's box in stage pixels:
  *                                        { x, y, w, h, r (right), b (bottom), cx, cy }
  *   Kit.length(el)                       stroke length of a path, line, polyline, rect or circle
@@ -3300,6 +3307,8 @@ kbd {
       var v = assign({ duration: 0.7, ease: 'power1.inOut' }, vars);
       var from = el._odo.text;
       var sub = gsap.timeline();
+      // The accessible value changes with the digits (a zero-length tween, so seeks revert it).
+      sub.set(el, { attr: { 'aria-label': text }, immediateRender: false }, 0);
       el._odo.strips.forEach(function (strip, i) {
         if (!strip || from.charAt(i) === text.charAt(i)) return;
         sub.fromTo(strip, { yPercent: -10 * Number(from.charAt(i)) },
@@ -4529,33 +4538,40 @@ Deck.register('flow', {
 <script>
 /*
  * Slide 20, MERGE sorts changes into updates and inserts: notebook 03's MERGE INTO on the lab
- * table. Steps:
+ * table. The target sits beside the statement; below it, the source in the middle, the update lane
+ * on the left and the insert lane on the right. Steps:
  *   statement    the statement types out; the target table appears with its 1,200 rows
- *   source       the source, event_changes, appears: 15 rows (ids of the real corrections file,
- *                ordered by event time); the USING line is highlighted
- *   matched      WHEN MATCHED: the 8 rows whose event_id is already in the table move to the
- *                update lane and flow into the table; the count stays 1,200 (they replace rows)
- *   not-matched  WHEN NOT MATCHED: the 7 late events move to the insert lane; the count ticks
- *                to 1,207 (buoy: a changed number)
+ *   source       the source, event_changes, appears: its 15 rows in file order (the real ids of
+ *                data/corrections/corrections.json); the USING line is highlighted
+ *   matched      WHEN MATCHED: the 8 rows whose event_id is already in the table move left into
+ *                the update lane; the count stays 1,200 (they replace rows)
+ *   not-matched  WHEN NOT MATCHED: the 7 late events move right into the insert lane; the count
+ *                rolls to 1,207 (buoy: a changed number)
  *   commit       one statement, one commit
- * Tokens move with attribute transforms (translate strings), so seeks stay exact.
+ *
+ * No row crosses another. In file order every grid row holds its corrections to the left of its
+ * late events (the third row is the only mixed one), so each group moves as one rigid block
+ * sideways, away from the rows that stay: a row never passes a parked or a flying row. Inside a
+ * block the leading column starts first (a 60 ms stagger), so the gaps between rows only widen.
+ * A dimmed copy of each row fades in where it was once its block has left: the source is read,
+ * not used up. Moves are attribute transforms (translate strings), so seeks stay exact.
  */
 (function () {
   var STEPS = ['statement', 'source', 'matched', 'not-matched', 'commit'];
 
-  // The 15 changes in data/corrections/corrections.json, ordered by event_ts.
-  var IDS = ['late_04', 'e0060', 'late_05', 'late_07', 'e0306', 'e0416', 'e0474', 'e0482',
-    'e0562', 'e0721', 'late_06', 'late_02', 'late_01', 'e1063', 'late_03'];
+  // The 15 rows of data/corrections/corrections.json, in file order (also event_id order).
+  var IDS = ['e0060', 'e0306', 'e0416', 'e0474', 'e0482', 'e0562', 'e0721', 'e1063',
+    'late_01', 'late_02', 'late_03', 'late_04', 'late_05', 'late_06', 'late_07'];
 
-  // With these positions every row's straight path clears the code panel, the labels and the
-  // target (measured frame by frame during the moves).
   var G = {
     tok: { w: 126, h: 44, rx: 10 },
     pitch: { x: 138, y: 56 },
-    source: { x: 1110, y: 346, cols: 5 },              // top-left of the source grid
-    lanes: [{ x: 880, y: 640 }, { x: 880, y: 790 }],   // top-left of each lane grid (4 columns)
-    laneCols: 4,
-    table: { x: 1560, y: 730, w: 220, h: 104 }          // the target table glyph
+    cols: 3,
+    top: 706,                                          // first row of every grid
+    x: { update: 120, source: 722, insert: 1326 },     // left edge of each grid (same rows)
+    table: { x: 1110, y: 312, w: 220, h: 104 },        // the target table glyph
+    stagger: 0.06,                                     // between columns of a moving block
+    move: 0.75                                         // one row's move
   };
 
   Deck.register('merge', {
@@ -4565,7 +4581,7 @@ Deck.register('flow', {
       function one(s) { return el.querySelector(s); }
       var css = getComputedStyle(document.documentElement);
       function token(name) { return css.getPropertyValue(name).trim(); }
-      var tokG = one('.mg-tokens'), arrowG = one('.mg-arrows');
+      var tokG = one('.mg-tokens');
       var T = G.tok, P = G.pitch;
 
       // ---- Code panel: the highlight band, placed on a line by the module.
@@ -4581,55 +4597,42 @@ Deck.register('flow', {
       function bandTop(i) { return lines[i].offsetTop - 2; }
 
       // ---- The target: name, table glyph, row count.
-      var target = Kit.svg(arrowG, 'g', { 'class': 'mg-table' });
+      var target = Kit.svg(one('.mg-table'), 'g');
       Kit.use(target, 'g-table', G.table.x, G.table.y, G.table.w, G.table.h);
       var num = Kit.odometer(one('.mg-num'), '1,200');
 
-      // ---- Source tokens in a 5-column grid; each knows its lane cell.
-      var laneFill = [0, 0];
-      // Paint order: slots, then the late events, then the corrections, so the rows that move in a
-      // step pass over the rows that stay (the corrections move first).
-      var slotG = Kit.svg(tokG, 'g', { 'class': 'mg-slots' });
-      var lateG = Kit.svg(tokG, 'g'), correctionG = Kit.svg(tokG, 'g');
-      var laneG = [correctionG, lateG];                  // by lane: 0 update, 1 insert
-      var tokens = IDS.map(function (id, i) {
-        var sx = G.source.x + (i % G.source.cols) * P.x;
-        var sy = G.source.y + Math.floor(i / G.source.cols) * P.y;
-        var lane = id.indexOf('late') === 0 ? 1 : 0;
-        var n = laneFill[lane]++;
-        var lx = G.lanes[lane].x + (n % G.laneCols) * P.x;
-        var ly = G.lanes[lane].y + Math.floor(n / G.laneCols) * P.y;
-        var slot = Kit.svg(slotG, 'rect', { 'class': 'mg-slot', x: sx, y: sy, width: T.w, height: T.h, rx: T.rx });
-        // The outer group enters (GSAP y); the inner one moves (attribute transform).
-        var g = Kit.svg(laneG[lane], 'g', { 'class': 'mg-token' });
-        var mover = Kit.svg(g, 'g', { transform: 'translate(0 0)' });
-        Kit.svg(mover, 'rect', { x: sx, y: sy, width: T.w, height: T.h, rx: T.rx });
-        Kit.svg(mover, 'text', { x: sx + T.w / 2, y: sy + T.h / 2 + 8 }, id);
-        return { g: g, mover: mover, slot: slot, lane: lane, to: 'translate(' + (lx - sx) + ' ' + (ly - sy) + ')' };
-      });
-      function inLane(k) { return tokens.filter(function (t) { return t.lane === k; }); }
-
-      // ---- Arrows from each lane into the table.
-      function laneArrow(k, endY) {
-        var cols = G.laneCols, rows = Math.ceil(inLane(k).length / cols);
-        var a = { x: G.lanes[k].x + cols * P.x + 6, y: G.lanes[k].y + (rows * P.y - (P.y - T.h)) / 2 };
-        var b = { x: G.table.x - 14, y: endY };
-        var mid = (a.x + b.x) / 2;
-        var line = Kit.svg(arrowG, 'path', { 'class': 'arrow',
-          d: 'M' + a.x + ',' + a.y + ' C' + mid + ',' + a.y + ' ' + mid + ',' + b.y + ' ' + b.x + ',' + b.y });
-        var head = Kit.svg(arrowG, 'path', { 'class': 'arrow-head', d: 'M-16,-9 L0,0 L-16,9 Z',
-          transform: 'translate(' + (G.table.x - 2) + ' ' + endY + ')' });
-        return { line: line, head: head };
+      // ---- Source rows: a dimmed copy (below) and the moving token (above) in each grid cell.
+      var ghostG = Kit.svg(tokG, 'g', { 'class': 'mg-ghosts' });
+      function box(parent, cls, x, y, id) {
+        var g = Kit.svg(parent, 'g', cls ? { 'class': cls } : {});
+        Kit.svg(g, 'rect', { x: x, y: y, width: T.w, height: T.h, rx: T.rx });
+        Kit.svg(g, 'text', { x: x + T.w / 2, y: y + T.h / 2 + 8 }, id);
+        return g;
       }
-      var arrow1 = laneArrow(0, G.table.y + 36);
-      var arrow2 = laneArrow(1, G.table.y + 76);
+      var rows = IDS.map(function (id, i) {
+        var col = i % G.cols, x = G.x.source + col * P.x, y = G.top + Math.floor(i / G.cols) * P.y;
+        var insert = id.indexOf('late') === 0;
+        var ghost = box(ghostG, 'mg-ghost', x, y, id);
+        var g = Kit.svg(tokG, 'g', { 'class': 'mg-token' });           // enters (GSAP y)
+        var mover = Kit.svg(g, 'g', { transform: 'translate(0 0)' });  // moves (attribute transform)
+        box(mover, '', x, y, id);
+        return { g: g, mover: mover, ghost: ghost, col: col, insert: insert,
+          to: 'translate(' + ((insert ? G.x.insert : G.x.update) - G.x.source) + ' 0)' };
+      });
+      var updates = rows.filter(function (r) { return !r.insert; });
+      var inserts = rows.filter(function (r) { return r.insert; });
 
-      function move(tl, list, pos) {
-        list.forEach(function (t, i) {
-          tl.fromTo(t.mover, { attr: { transform: 'translate(0 0)' } },
-            { attr: { transform: t.to }, duration: 0.6, ease: 'power1.inOut', immediateRender: false },
-            i === 0 ? pos : '<0.06');
+      // A block moves sideways from the label `at`; the column nearest its lane starts first.
+      // The dimmed copies appear once the whole block has left the source.
+      function move(tl, list, leftward, at) {
+        list.forEach(function (r) {
+          var rank = leftward ? r.col : (G.cols - 1 - r.col);
+          tl.fromTo(r.mover, { attr: { transform: 'translate(0 0)' } },
+            { attr: { transform: r.to }, duration: G.move, ease: 'power1.inOut', immediateRender: false },
+            at + '+=' + (rank * G.stagger));
         });
+        Kit.fade(tl, list.map(function (r) { return r.ghost; }), { duration: 0.3 },
+          at + '+=' + (G.move + (G.cols - 1) * G.stagger - 0.1));
       }
 
       var tl = gsap.timeline({ paused: true });
@@ -4641,28 +4644,24 @@ Deck.register('flow', {
 
       // 2. The source: event_changes, 15 rows.
       Kit.fade(tl, band, { duration: 0.3 });
-      Kit.fade(tl, one('.mg-source'), { duration: 0.3 }, '<');
-      Kit.enter(tl, tokens.map(function (t) { return t.g; }), { y: 10, duration: 0.35, stagger: 0.04 }, '<0.1');
-      // The dashed slots behind the tokens show where each source row was once it has moved.
-      Kit.fade(tl, tokens.map(function (t) { return t.slot; }), { duration: 0.2 }, '>');
+      Kit.enter(tl, one('.mg-source'), {}, '<');
+      Kit.enter(tl, rows.map(function (r) { return r.g; }), { y: 10, duration: 0.35, stagger: 0.04 }, '<0.1');
       tl.addLabel('source');
 
-      // 3. WHEN MATCHED: the 8 corrections replace their rows; the count doesn't change.
+      // 3. WHEN MATCHED: the 8 corrections move left and replace their rows; the count stays.
       tl.fromTo(band, { top: bandTop(1) }, { top: bandTop(3), duration: 0.4, ease: 'power1.inOut', immediateRender: false });
       Kit.enter(tl, one('.mg-lane-1'), {}, '<');
-      move(tl, inLane(0), '-=0.1');
-      Kit.draw(tl, arrow1.line, { duration: 0.4 }, '-=0.2');
-      Kit.fade(tl, arrow1.head, { duration: 0.15 }, '-=0.1');
+      tl.addLabel('go-update', '-=0.15');
+      move(tl, updates, true, 'go-update');
       tl.addLabel('matched');
 
-      // 4. WHEN NOT MATCHED: the 7 late events are added; 1,200 becomes 1,207.
+      // 4. WHEN NOT MATCHED: the 7 late events move right and are added; 1,200 becomes 1,207.
       tl.fromTo(band, { top: bandTop(3) }, { top: bandTop(4), duration: 0.4, ease: 'power1.inOut', immediateRender: false });
       Kit.enter(tl, one('.mg-lane-2'), {}, '<');
-      move(tl, inLane(1), '-=0.1');
-      Kit.draw(tl, arrow2.line, { duration: 0.4 }, '-=0.2');
-      Kit.fade(tl, arrow2.head, { duration: 0.15 }, '-=0.1');
-      tl.fromTo(num, { color: token('--abyss') }, { color: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, '-=0.05');
-      Kit.roll(tl, num, '1,207', {}, '<');
+      tl.addLabel('go-insert', '-=0.15');
+      move(tl, inserts, false, 'go-insert');
+      tl.fromTo(num, { color: token('--abyss') }, { color: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'go-insert+=0.6');
+      Kit.roll(tl, num, '1,207', {}, 'go-insert+=0.6');
       tl.addLabel('not-matched');
 
       // 5. One commit: all 15 changes, or none.
@@ -4715,9 +4714,8 @@ Deck.register('flow', {
       // ---- Snapshots S1..S3, S3 current.
       G.xs.forEach(function (x, i) {
         if (i > 0) Kit.svg(linksG, 'path', { 'class': 'snap-link', d: 'M' + (G.xs[i - 1] + half) + ',' + G.cy + ' H' + (x - half) });
-        var s = Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { cls: i === 2 ? 'is-current' : '' });
+        Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { cls: i === 2 ? 'is-current' : '' });
         Kit.svg(nodesG, 'text', { 'class': 'd-label is-quiet is-middle', x: x, y: G.opY }, G.ops[i]);
-        return s;
       });
 
       // ---- Readers: the live table reads S3; "read as of" starts on S3 and moves to S1.
@@ -4773,7 +4771,8 @@ Deck.register('flow', {
  * current, and an empty Spark SQL panel. Each step types the statement that makes it happen:
  *   branch  CREATE BRANCH audit RETAIN 7 DAYS: a new name, "audit", pointing at S4 (no new data)
  *   write   DELETE FROM ….branch_audit: a snapshot on the branch only (buoy: new); the audit name
- *           moves to it (its pointer turns buoy while it moves); main stays on S4
+ *           moves to it (its pointer turns buoy while it moves); main stays on S4. The name
+ *           drops first and then slides across, so it passes below the fork link and S5
  *   tag     CREATE TAG `eom-2026-10` AS OF VERSION … RETAIN 180 DAYS: a fixed name on S2
  * A ref is a mono name plus its retention, joined to its snapshot by a pointer: from above for
  * main and the tag, from below for the branch.
@@ -4830,10 +4829,12 @@ Deck.register('flow', {
 
       // ---- The audit branch: a name under S4, which later moves under its own snapshot.
       var nodeBottom = M.cy + half;
+      // Two groups: the outer one moves down, the inner one across (each an attribute transform).
       var audit = Kit.svg(refsG, 'g', { 'class': 'bt-audit', transform: 'translate(0 0)' });
-      var auditName = ref(audit, s4, nodeBottom + G.refBelowGap, 'audit', 'kept 7 days');
-      var auditPtr = Kit.pointer(audit, { x: s4, y: nodeBottom + G.refBelowGap - 30 }, { x: s4, y: nodeBottom });
-      var move = 'translate(' + (B.cx - s4) + ' ' + (B.cy - M.cy) + ')';
+      var auditX = Kit.svg(audit, 'g', { transform: 'translate(0 0)' });
+      var auditName = ref(auditX, s4, nodeBottom + G.refBelowGap, 'audit', 'kept 7 days');
+      var auditPtr = Kit.pointer(auditX, { x: s4, y: nodeBottom + G.refBelowGap - 30 }, { x: s4, y: nodeBottom });
+      var drop = 'translate(0 ' + (B.cy - M.cy) + ')', across = 'translate(' + (B.cx - s4) + ' 0)';
 
       // Its own snapshot, forked from S4: the table's fifth snapshot, seen only by the branch.
       var fork = Kit.svg(linksG, 'path', { 'class': 'snap-link', d: 'M' + (s4 + half) + ',' + M.cy +
@@ -4867,8 +4868,11 @@ Deck.register('flow', {
       tl.addLabel('move', '-=0.1');
       tl.fromTo(auditPtr.line, { stroke: token('--current') }, { stroke: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move');
       tl.fromTo(auditPtr.dot, { fill: token('--current') }, { fill: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'move');
+      // Down first, across 0.25 s later: the name stays below the fork link and clear of S5.
       tl.fromTo(audit, { attr: { transform: 'translate(0 0)' } },
-        { attr: { transform: move }, duration: 0.7, ease: 'power1.inOut', immediateRender: false }, 'move+=0.15');
+        { attr: { transform: drop }, duration: 0.6, ease: 'power1.inOut', immediateRender: false }, 'move+=0.15');
+      tl.fromTo(auditX, { attr: { transform: 'translate(0 0)' } },
+        { attr: { transform: across }, duration: 0.6, ease: 'power1.inOut', immediateRender: false }, 'move+=0.4');
       tl.addLabel('write');
 
       // 3. CREATE TAG: a fixed name for an older snapshot, kept for 180 days.

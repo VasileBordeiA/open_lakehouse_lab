@@ -709,7 +709,7 @@
       </div>
       <div class="cm-head at" style="left: 1080px; top: 250px">
         <p class="item-name">Merge-on-read</p>
-        <p class="item-line">Spark if the table says so; Trino always</p>
+        <p class="item-line">Spark if the table says so; Trino, for row-level changes</p>
       </div>
       <svg class="stage-svg cm-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="cm-label">
         <title id="cm-label">The same data file of six rows, and the same change to two of its rows, handled two ways. Copy-on-write writes a new copy of the whole file with the two rows changed; the old file is no longer used by the new snapshot but is kept for older ones, and a reader reads just the new file. Merge-on-read leaves the file as it is and writes a small delete file that marks the two old rows as deleted, plus a small data file with their new versions; a reader reads all three and merges them.</title>
@@ -730,18 +730,20 @@
       <p class="body bottom-line cm-uses at">Used for GDPR deletes, corrections and upserts; delete files need format v2.</p>
       <aside class="notes">
         <p>Changing single rows is an everyday job for a table: honouring a GDPR deletion request, fixing a wrong value, or upserting a batch of changes.</p>
-        <p>There are two ways to write such a change. Copy-on-write, on the left, writes a new copy of every data file that holds a changed row, and the next snapshot uses the copy instead of the old file. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and every reader merges them at query time.</p>
-        <p>So copy-on-write makes writes slower and keeps reads as fast as possible, while merge-on-read makes small writes cheap and reads do extra work until a compaction rewrites the files. On a copy of the lab’s table, changing one row with copy-on-write rewrote a 325-row file; with merge-on-read it wrote one small delete file and a one-row data file.</p>
-        <p>Delete files came with version 2 of the format; Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties, while Trino always writes delete files, and either way the old file stays in storage for older snapshots.</p>
-        <p>Your lab table is format version 2 and copy-on-write, set when notebook 01 creates it, and in notebook 03 you’ll see the rewritten files appear in the storage console.</p>
+        <p>Copy-on-write, on the left, writes a new copy of every data file that holds a changed row, and the next snapshot uses the copy instead of the old file, which stays for older snapshots. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and readers merge them at query time.</p>
+        <p>So copy-on-write makes writes slower and keeps reads fast, while merge-on-read makes small writes cheap and reads do extra work until a compaction rewrites the files. On a copy of the lab’s table, changing one row with copy-on-write rewrote a 325-row file; merge-on-read wrote one small delete file and a one-row data file.</p>
+        <p>Delete files came with version 2 of the format. Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties; Trino writes delete files for its row-level changes whatever the table says, though a DELETE that covers whole partitions just drops their files.</p>
+        <p>Your lab table is format version 2 and copy-on-write, set when notebook 01 creates it; in notebook 03 you’ll see the rewritten files appear in the storage console.</p>
       </aside>
     </section>
 
     <!-- 20. MERGE sorts changes into updates and inserts ============================== -->
     <section class="slide" data-id="merge" data-title="MERGE INTO" data-layout="content">
       <h1>MERGE sorts changes into updates and inserts</h1>
-      <!-- The statement is notebook 03's MERGE. Source rows (the 15 changes, ordered by event time),
-           lanes and arrows are drawn by slides/20-merge.js; the counter is a Kit.odometer. -->
+      <!-- The statement is notebook 03's MERGE; the target sits beside it. Below: the source (the 15
+           changes in file order) in the middle, the update lane on the left, the insert lane on the
+           right. Each group of rows moves as one rigid block, so no row crosses another. Drawn by
+           slides/20-merge.js; the counter is a Kit.odometer. -->
       <div class="code is-lines at mg-code" style="left: 120px; top: 256px; width: 880px">
         <span class="code-tag">Spark SQL</span>
         <span class="code-line">MERGE INTO open_lakehouse.events_enriched AS target</span>
@@ -750,27 +752,28 @@
         <span class="code-line">WHEN MATCHED THEN UPDATE SET *</span>
         <span class="code-line">WHEN NOT MATCHED THEN INSERT *</span>
       </div>
-      <div class="mg-source at" style="left: 1110px; top: 272px">
-        <span class="mono mg-name">event_changes</span><span class="mg-count">15 rows</span>
+      <div class="mg-target at" style="left: 1110px; top: 262px">
+        <p class="mono mg-name">events_enriched</p>
       </div>
-      <div class="mg-lane mg-lane-1 at" style="left: 120px; top: 640px">
+      <p class="mg-counter at" style="left: 1370px; top: 318px"><span class="mg-num">1,200</span> <span class="mg-rows">rows</span></p>
+      <p class="body mg-commit at" style="left: 1110px; top: 452px; width: 690px">One statement, one commit: readers see all 15 changes or none.</p>
+      <div class="mg-lane mg-lane-1 at" style="left: 120px; top: 600px">
         <p class="item-name">Matched: update</p>
         <p class="item-line">8 corrections replace their rows</p>
       </div>
-      <div class="mg-lane mg-lane-2 at" style="left: 120px; top: 790px">
+      <div class="mg-source at" style="left: 722px; top: 600px">
+        <p class="mg-src-name">event_changes</p>
+        <p class="item-line">15 rows</p>
+      </div>
+      <div class="mg-lane mg-lane-2 at" style="left: 1326px; top: 600px">
         <p class="item-name">Not matched: insert</p>
         <p class="item-line">7 late events are added</p>
       </div>
       <svg class="stage-svg mg-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mg-label">
-        <title id="mg-label">A MERGE INTO statement in Spark SQL, with events_enriched as the target and the view event_changes as the source, matched on event_id. Fifteen source rows sort into two lanes: the 8 corrections whose event id is already in the table are updated, and the 7 late events whose id is new are inserted. The table goes from 1,200 to 1,207 rows: updates replace rows, inserts add them.</title>
-        <g class="mg-arrows"></g>
+        <title id="mg-label">A MERGE INTO statement in Spark SQL, with events_enriched as the target and the view event_changes as the source, matched on event_id. The fifteen source rows split into two lanes: the 8 corrections whose event id is already in the table move left to be updated, and the 7 late events whose id is new move right to be inserted; dimmed copies stay where the source rows were. The table goes from 1,200 to 1,207 rows: updates replace rows, inserts add them.</title>
+        <g class="mg-table"></g>
         <g class="mg-tokens"></g>
       </svg>
-      <div class="mg-target at" style="left: 1560px; top: 686px">
-        <p class="mono mg-name">events_enriched</p>
-      </div>
-      <p class="mg-counter at" style="left: 1560px; top: 850px"><span class="mg-num">1,200</span> <span class="mg-rows">rows</span></p>
-      <p class="body bottom-line mg-commit at">One statement, one commit: readers see all 15 changes or none.</p>
       <aside class="notes">
         <p>MERGE INTO compares a source with a target table, matches rows on a key and decides row by row: update the rows that match, insert the ones that don’t. Doing both in one statement is called an upsert.</p>
         <p>In notebook 03 the source is event_changes, a temporary view over a file of 15 changes: 8 corrections to purchases already in the table, and 7 late events that hadn’t arrived yet.</p>
@@ -801,28 +804,28 @@
         <span class="chip tt-chip">Read as of</span>
         <p class="tt-value"><span class="tt-num">1,207</span> <span class="tt-rows">rows</span></p>
       </div>
-      <div class="code is-lines at tt-code tt-code-trino" style="left: 120px; top: 630px; width: 946px">
+      <div class="code is-lines at tt-code tt-code-trino" style="left: 120px; top: 630px; width: 820px">
         <span class="code-tag">Trino</span>
         <span class="code-line">SELECT count(*)</span>
         <span class="code-line">FROM iceberg.open_lakehouse.events_enriched</span>
         <span class="code-line">FOR VERSION AS OF &lt;snapshot_id&gt;</span>
         <span class="code-line quiet">-- or by time:</span>
-        <span class="code-line">FOR TIMESTAMP AS OF TIMESTAMP '2026-11-19 09:00:00 UTC'</span>
+        <span class="code-line">FOR TIMESTAMP AS OF TIMESTAMP '&lt;time&gt; UTC'</span>
       </div>
-      <div class="code is-lines at tt-code tt-code-spark" style="left: 1106px; top: 630px; width: 694px">
+      <div class="code is-lines at tt-code tt-code-spark" style="left: 980px; top: 630px; width: 820px">
         <span class="code-tag">Spark SQL</span>
         <span class="code-line">SELECT count(*)</span>
         <span class="code-line">FROM open_lakehouse.events_enriched</span>
         <span class="code-line">VERSION AS OF &lt;snapshot_id&gt;</span>
         <span class="code-line quiet">-- or by time:</span>
-        <span class="code-line">TIMESTAMP AS OF '2026-11-19 09:00:00'</span>
+        <span class="code-line">TIMESTAMP AS OF '&lt;time&gt;'</span>
       </div>
       <p class="body bottom-line tt-uses at">Audit a past report, reproduce a training set, recover from a mistake.</p>
       <aside class="notes">
         <p>Every snapshot stays readable until it is expired, so you can query the table as it was at any of them: that is time travel.</p>
         <p>These are your table’s snapshots at the end of notebook 03: S1 from the first load in notebook 01, S2 from the MERGE and S3 from the UPDATE. The live table reads S3 and has 1,207 rows; reading as of S1 gives 1,200, the count before the MERGE.</p>
         <p>Time travel only reads: afterwards the live table still has 1,207 rows, and making an old snapshot current again is a rollback, a separate procedure.</p>
-        <p>You pick the snapshot by its id, or by a time, which selects the snapshot that was current then. Trino puts FOR VERSION AS OF or FOR TIMESTAMP AS OF after the table name, and Spark SQL uses VERSION AS OF and TIMESTAMP AS OF; Spark reads the time in the session’s time zone, which is UTC in the lab.</p>
+        <p>You pick the snapshot by its id, or by a time such as '2026-11-19 09:00:00', which selects the snapshot that was current then, so it must fall after your table’s first commit. Trino puts FOR VERSION AS OF or FOR TIMESTAMP AS OF after the table name, and Spark SQL uses VERSION AS OF and TIMESTAMP AS OF; Spark reads the time in the session’s time zone, which is UTC in the lab.</p>
         <p>That is how you audit what a report saw last month, rebuild a model’s training set exactly, or find and undo a bad write. In notebook 03 you’ll list the snapshots, read the first one from Spark and from Trino, and can roll a scratch copy back.</p>
       </aside>
     </section>
@@ -863,7 +866,7 @@
         <p>That pattern is called write-audit-publish: if the checks pass and main hasn’t moved, the fast_forward procedure moves main up to the branch.</p>
         <p>The tag eom-2026-10 marks the snapshot from the end of October, so a month-end report can be rerun on exactly that data. Retention says how long a name is kept: snapshot expiry never removes the snapshot a branch or tag points to, and it drops the name once that snapshot is older than the retention.</p>
         <p>You read a branch or a tag by name, with VERSION AS OF 'audit' in Spark SQL or FOR VERSION AS OF 'eom-2026-10' in Trino.</p>
-        <p>Not in the lab: try it later on a scratch table, such as the copy notebook 03 makes for its rollback exercise.</p>
+        <p>Not in the lab: try it later on a scratch copy, as notebook 03’s rollback exercise does, with CREATE TABLE open_lakehouse.events_scratch USING iceberg AS SELECT * FROM open_lakehouse.events_enriched, and drop it with PURGE when you’re done.</p>
       </aside>
     </section>
 

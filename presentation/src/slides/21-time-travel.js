@@ -39,9 +39,8 @@
       // ---- Snapshots S1..S3, S3 current.
       G.xs.forEach(function (x, i) {
         if (i > 0) Kit.svg(linksG, 'path', { 'class': 'snap-link', d: 'M' + (G.xs[i - 1] + half) + ',' + G.cy + ' H' + (x - half) });
-        var s = Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { cls: i === 2 ? 'is-current' : '' });
+        Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { cls: i === 2 ? 'is-current' : '' });
         Kit.svg(nodesG, 'text', { 'class': 'd-label is-quiet is-middle', x: x, y: G.opY }, G.ops[i]);
-        return s;
       });
 
       // ---- Readers: the live table reads S3; "read as of" starts on S3 and moves to S1.

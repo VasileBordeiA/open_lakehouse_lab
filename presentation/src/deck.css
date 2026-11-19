@@ -49,7 +49,7 @@
  *          .odo               rolling number built by Kit.odometer(el, '1,200') and moved with
  *                             Kit.roll(tl, el, '1,207'): a counter that ticks (slides 20, 21);
  *                             set font and colour on the element (buoy once it has changed)
- *          check / cross     <svg class="check" viewBox="0 0 56 56">
+ *          check / cross      <svg class="check" viewBox="0 0 56 56">
  *                               <rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/>
  *                               <path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
  *                             cross: class="check is-cross" with
@@ -830,12 +830,15 @@ kbd {
 .file.cm-del { --file-fill: var(--ice); }                                  /* a delete file: buoy outline */
 
 /* 20. MERGE sorts changes into updates and inserts. Source rows are tokens (an id in a rounded
-   box) that move into the two lanes; the target's row count is a Kit.odometer. */
+   box). The corrections move left into the update lane and the late events right into the insert
+   lane, each group as one rigid block; a dimmed copy (.mg-ghost) stays where each row was. The
+   target's row count is a Kit.odometer. */
 .mg-name { font-size: var(--fs-small); line-height: 1.3; color: var(--abyss); }
-.mg-count { margin-left: 16px; font-size: var(--fs-small); line-height: 1.3; color: var(--text-2); }
+.mg-src-name { font: 400 30px/1.37 var(--font-mono); color: var(--abyss); }   /* level with .item-name */
 .mg-token rect { fill: var(--ice); stroke: var(--current); stroke-width: 2; }
 .mg-token text { font: 400 var(--fs-small) var(--font-mono); fill: var(--abyss); text-anchor: middle; }
-.mg-slot { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-dasharray: 6 7; }   /* where a source row was */
+.mg-ghost rect { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-dasharray: 6 7; }
+.mg-ghost text { font: 400 var(--fs-small) var(--font-mono); fill: var(--abyss-40); text-anchor: middle; }
 .mg-counter { display: flex; align-items: baseline; gap: 14px; margin: 0; }
 .mg-num { font: 600 64px var(--font-head); color: var(--abyss); }
 .mg-rows { font-size: var(--fs-label); color: var(--text-2); }
