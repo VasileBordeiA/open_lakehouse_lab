@@ -14,6 +14,35 @@ You play three roles in turn, all on **one copy of the data**:
 
 Along the way you'll see how a lakehouse works inside: storage, catalog and compute as separate layers, the metadata files that turn a folder of Parquet files into a real table, snapshots, and time travel.
 
+## Kickoff presentation
+
+The course comes with a kickoff talk: 35 slides, about 40 minutes. It covers what a lakehouse is and why openness matters, why folders of files fall short, how an Apache Iceberg table works inside, and what runs in your lab. The diagrams build step by step, one key press at a time, and every slide has speaker notes. Present it to a group, or click through it on your own with the notes open.
+
+**Open it.** Double-click `presentation/lakehouse-kickoff.html`. It's a single file that opens in your web browser and works offline: no internet, no install and no server.
+
+| Key | What it does |
+|---|---|
+| **Right arrow**, **Space** or **Page Down** | Next step or slide |
+| **Left arrow** or **Page Up** | Previous step or slide |
+| **Home** / **End** | First / last slide |
+| A slide number, then **Enter** | Go to that slide |
+| **S** | Open the presenter window: speaker notes, a timer and the next slide. It stays in step with the main window, whichever one you use, so you can show the main window on a projector and keep the presenter window on your laptop. |
+| **R** | Reset the timer (in the presenter window) |
+| **O** | Overview of all slides. Click one, or pick it with the arrow keys and press **Enter**. |
+| **F** | Full screen |
+| **?** | Show all the keys. **Esc** closes the overview or this help. |
+
+**Print it or save it as a PDF.** Use your browser's *Print* (**Ctrl+P**, or **Cmd+P** on a Mac) and choose *Save as PDF*. You get one slide per page, each fully built, without the notes.
+
+**For maintainers.** The slides are made from the files in `presentation/src/`: `index.html` (every slide and its speaker notes), `deck.css`, `engine.js` (keys, steps, presenter window, print) and one script per animated slide in `src/slides/`. `presentation/vendor/` holds the pinned GSAP library and the IBM Plex fonts. After changing anything there, rebuild the single file (it needs only Python 3) and commit it with your change:
+
+```bash
+python3 presentation/build.py
+python3 -m unittest discover -s presentation/tests -p 'test_build.py'
+```
+
+The second command tests the build script, and checks that the built file loads nothing from outside itself and stays under 1.5 MB. To test the engine, open `presentation/tests/engine-tests.html` through a local web server: for example, run `python3 -m http.server 8000 --bind 127.0.0.1` in the `presentation` folder, then open http://127.0.0.1:8000/tests/engine-tests.html. Every test should pass.
+
 ## What you need
 
 | You need | Details |
