@@ -853,3 +853,64 @@ kbd {
 /* 22. Branches and tags give snapshots names: refs are a mono name plus its retention, joined to
    their snapshot by a pointer. */
 .bt-ref-name { font: 400 var(--fs-label) var(--font-mono); fill: var(--abyss); }   /* Plex Mono ships in 400 only */
+
+/* 23. Columns are tracked by id, not by name: the schema as a row of column cards (an id badge
+   over the name) inside the metadata file; the data files under it never move. A new column's
+   card is buoy (new); a renamed column's outline turns buoy (slides/23-schema-evolution.js). */
+.sv-box { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
+.sv-card.is-new .sv-box { fill: var(--buoy-wash); stroke: var(--buoy); }
+.sv-card.is-more .sv-box { stroke: var(--abyss-40); }
+.sv-badge { fill: var(--glacier-35); }
+.sv-card.is-new .sv-badge { fill: var(--ice); }
+.sv-id, .sv-name { font: 400 var(--fs-small) var(--font-mono); fill: var(--abyss); }
+.sv-id { text-anchor: middle; }
+.sv-card.is-more .sv-name { font-family: var(--font-body); fill: var(--text-2); }
+
+/* 24. Filter on the timestamp, skip the days: one box per partition holding its data file. The
+   same partition box is used on slide 25. */
+.hp-box, .pe-box { fill: rgba(238, 245, 246, 0.55); stroke: var(--abyss-40); stroke-width: 2; }
+
+/* 25. Change the partitioning without a rewrite: month partitions, the change of spec (dashed),
+   day partitions, and the query's range under them. */
+.pe-divider { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
+.pe-range { fill: none; stroke: var(--current); stroke-width: 3; stroke-linecap: round; }
+
+/* 26. Getting existing tables into Iceberg: in place (left) and copy (right) under a local
+   waterline; new metadata, its pointers and new files are buoy. */
+.mi-split { stroke: var(--abyss-12); stroke-width: 2; }
+.mi-none { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-dasharray: 8 8; }   /* nothing copied */
+
+/* 27. Three jobs keep a table healthy: rollback, compaction, expiry. A file no current snapshot
+   uses is quiet (.mt-old); what expiry deletes is outlined in buoy just before it goes. */
+.mt-ref { font: 400 var(--fs-label) var(--font-mono); fill: var(--abyss); }   /* Plex Mono ships in 400 only */
+.mt-ref.is-middle { text-anchor: middle; }
+.file.mt-old { --file-fill: var(--ice); --file-stroke: var(--abyss-40); }
+.pointer.mt-quiet { stroke: var(--abyss-40); }
+.pointer-dot.mt-quiet { fill: var(--abyss-40); }
+.snap.mt-expiring rect.snap-box { stroke: var(--buoy); }
+.file.mt-expiring { --file-fill: var(--ice); --file-stroke: var(--buoy); }
+.mt-cut { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
+
+/* 28. What we gained: slide 11's themes as rows; the problem (crossed) and Iceberg's answer
+   (ticked one per step, as on slide 6). */
+.gn-col { white-space: nowrap; }
+.gn-col-ice { color: var(--abyss); font-weight: 500; }
+.gn-rows { width: 1680px; }
+.gn-rows li {
+  display: grid;
+  grid-template-columns: 400px 600px 680px;
+  align-items: center;
+  height: 132px;
+  box-sizing: border-box;
+  border-top: 2px solid var(--abyss-12);
+}
+.gn-rows li:last-child { border-bottom: 2px solid var(--abyss-12); }
+.gn-old, .gn-new { display: flex; align-items: center; gap: 24px; font-size: var(--fs-line); line-height: 1.3; }
+.gn-old { color: var(--text-2); }
+.gn-new { color: var(--abyss); font-weight: 500; }
+.gn-rows .check { flex: none; width: 44px; height: 44px; }
+
+/* 29. What an open table format gives you: slide 12's picture answered (the missing layer is now
+   the solid metadata box), with engines on the table. */
+.sm-meta { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
+.sm-chip { transform: translateX(-50%); }

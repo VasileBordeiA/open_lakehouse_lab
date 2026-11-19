@@ -861,6 +861,67 @@ kbd {
 /* 22. Branches and tags give snapshots names: refs are a mono name plus its retention, joined to
    their snapshot by a pointer. */
 .bt-ref-name { font: 400 var(--fs-label) var(--font-mono); fill: var(--abyss); }   /* Plex Mono ships in 400 only */
+
+/* 23. Columns are tracked by id, not by name: the schema as a row of column cards (an id badge
+   over the name) inside the metadata file; the data files under it never move. A new column's
+   card is buoy (new); a renamed column's outline turns buoy (slides/23-schema-evolution.js). */
+.sv-box { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
+.sv-card.is-new .sv-box { fill: var(--buoy-wash); stroke: var(--buoy); }
+.sv-card.is-more .sv-box { stroke: var(--abyss-40); }
+.sv-badge { fill: var(--glacier-35); }
+.sv-card.is-new .sv-badge { fill: var(--ice); }
+.sv-id, .sv-name { font: 400 var(--fs-small) var(--font-mono); fill: var(--abyss); }
+.sv-id { text-anchor: middle; }
+.sv-card.is-more .sv-name { font-family: var(--font-body); fill: var(--text-2); }
+
+/* 24. Filter on the timestamp, skip the days: one box per partition holding its data file. The
+   same partition box is used on slide 25. */
+.hp-box, .pe-box { fill: rgba(238, 245, 246, 0.55); stroke: var(--abyss-40); stroke-width: 2; }
+
+/* 25. Change the partitioning without a rewrite: month partitions, the change of spec (dashed),
+   day partitions, and the query's range under them. */
+.pe-divider { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
+.pe-range { fill: none; stroke: var(--current); stroke-width: 3; stroke-linecap: round; }
+
+/* 26. Getting existing tables into Iceberg: in place (left) and copy (right) under a local
+   waterline; new metadata, its pointers and new files are buoy. */
+.mi-split { stroke: var(--abyss-12); stroke-width: 2; }
+.mi-none { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-dasharray: 8 8; }   /* nothing copied */
+
+/* 27. Three jobs keep a table healthy: rollback, compaction, expiry. A file no current snapshot
+   uses is quiet (.mt-old); what expiry deletes is outlined in buoy just before it goes. */
+.mt-ref { font: 400 var(--fs-label) var(--font-mono); fill: var(--abyss); }   /* Plex Mono ships in 400 only */
+.mt-ref.is-middle { text-anchor: middle; }
+.file.mt-old { --file-fill: var(--ice); --file-stroke: var(--abyss-40); }
+.pointer.mt-quiet { stroke: var(--abyss-40); }
+.pointer-dot.mt-quiet { fill: var(--abyss-40); }
+.snap.mt-expiring rect.snap-box { stroke: var(--buoy); }
+.file.mt-expiring { --file-fill: var(--ice); --file-stroke: var(--buoy); }
+.mt-cut { fill: none; stroke: var(--abyss-40); stroke-width: 2.5; stroke-dasharray: 8 8; }
+
+/* 28. What we gained: slide 11's themes as rows; the problem (crossed) and Iceberg's answer
+   (ticked one per step, as on slide 6). */
+.gn-col { white-space: nowrap; }
+.gn-col-ice { color: var(--abyss); font-weight: 500; }
+.gn-rows { width: 1680px; }
+.gn-rows li {
+  display: grid;
+  grid-template-columns: 400px 600px 680px;
+  align-items: center;
+  height: 132px;
+  box-sizing: border-box;
+  border-top: 2px solid var(--abyss-12);
+}
+.gn-rows li:last-child { border-bottom: 2px solid var(--abyss-12); }
+.gn-old, .gn-new { display: flex; align-items: center; gap: 24px; font-size: var(--fs-line); line-height: 1.3; }
+.gn-old { color: var(--text-2); }
+.gn-new { color: var(--abyss); font-weight: 500; }
+.gn-rows .check { flex: none; width: 44px; height: 44px; }
+
+/* 29. What an open table format gives you: slide 12's picture answered (the missing layer is now
+   the solid metadata box), with engines on the table. */
+.sm-meta { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
+.sm-chip { transform: translateX(-50%); }
 </style>
 </head>
 <body>
@@ -1723,6 +1784,285 @@ kbd {
         <p>The tag eom-2026-10 marks the snapshot from the end of October, so a month-end report can be rerun on exactly that data. Retention says how long a name is kept: snapshot expiry never removes the snapshot a branch or tag points to, and it drops the name once that snapshot is older than the retention.</p>
         <p>You read a branch or a tag by name, with VERSION AS OF 'audit' in Spark SQL or FOR VERSION AS OF 'eom-2026-10' in Trino.</p>
         <p>Not in the lab: try it later on a scratch copy, as notebook 03’s rollback exercise does, with CREATE TABLE open_lakehouse.events_scratch USING iceberg AS SELECT * FROM open_lakehouse.events_enriched, and drop it with PURGE when you’re done.</p>
+      </aside>
+    </section>
+
+    <!-- 23. Schema evolution by field id ============================================= -->
+    <section class="slide" data-id="schema-evolution" data-title="Schema evolution" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>Columns are tracked by id, not by name</h1>
+      <!-- SQL above the water; below it, the schema in the table's metadata file (one card per
+           column: its id and its name) and the data files, which never move. Cards and files are
+           drawn by slides/23-schema-evolution.js; the ids are the lab table's real field ids. -->
+      <div class="code is-lines at sv-code" style="left: 120px; top: 232px; width: 1340px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ADD COLUMNS (promo_code STRING)</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch RENAME COLUMN customer_id TO user_id</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ALTER COLUMN promo_code AFTER event_id</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch DROP COLUMN session_id</span>
+      </div>
+      <svg class="stage-svg sv-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="sv-label">
+        <title id="sv-label">The table's schema, kept in its metadata file: each column has a permanent id, 1 product_id, 2 event_id, 3 event_ts, 4 customer_id, 5 session_id, and 6 to 20 for fifteen more. Adding promo_code gives it id 21. Renaming customer_id to user_id keeps id 4. Moving promo_code after event_id changes only the order. Dropping session_id removes id 5. The data files below never change.</title>
+        <g class="sv-page"></g>
+        <g class="sv-cards"></g>
+        <g class="sv-files"></g>
+      </svg>
+      <div class="sv-note at" style="left: 560px; top: 830px">
+        <p class="item-name">Data files stay as they are</p>
+        <p class="item-line">Each change writes one new metadata file: no new snapshot, nothing rewritten</p>
+      </div>
+      <aside class="notes">
+        <p>Iceberg gives every column a permanent id, kept in the table’s metadata and in every data file it writes, and readers match columns by that id, not by name or position. These are your lab table’s real ids: product_id is 1, event_id is 2, and so on up to 20.</p>
+        <p>Adding promo_code gives it the next free id, 21, and since the old files have no column 21, their rows simply read it as NULL.</p>
+        <p>Renaming customer_id to user_id changes only the name next to id 4, and moving a column changes only the order. Dropping session_id retires id 5 for good: it is never reused, so old files can’t be misread.</p>
+        <p>Each statement writes one new metadata file: no data file is rewritten and no snapshot is added, and older snapshots are still read with the columns they had.</p>
+        <p>These statements run on a scratch copy. In notebook 03 you’ll add promo_code and experiment_id to your own table with ADD COLUMNS, check that the number of snapshots doesn’t change, and find the new metadata file.</p>
+      </aside>
+    </section>
+
+    <!-- 24. Hidden partitioning ======================================================== -->
+    <section class="slide" data-id="hidden-partitioning" data-title="Hidden partitioning" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>Filter on the timestamp, skip the days</h1>
+      <!-- The table is created with days(event_ts); the query filters on event_ts only, and only
+           the matching day's file is read. Day partitions and row counts are those of a copy of the
+           lab table (verified). Drawn by slides/24-hidden-partitioning.js. -->
+      <div class="code is-lines at hp-code hp-code-ddl" style="left: 120px; top: 232px; width: 820px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">CREATE TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">USING iceberg</span>
+        <span class="code-line">PARTITIONED BY (days(event_ts))</span>
+        <span class="code-line">AS SELECT * FROM open_lakehouse.events_enriched</span>
+      </div>
+      <div class="code is-lines at hp-code hp-code-query" style="left: 980px; top: 232px; width: 820px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">SELECT count(*)</span>
+        <span class="code-line">FROM open_lakehouse.events_scratch</span>
+        <span class="code-line">WHERE event_ts &gt;= '2026-10-03'</span>
+        <span class="code-line">  AND event_ts &lt;  '2026-10-04'</span>
+      </div>
+      <svg class="stage-svg hp-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="hp-label">
+        <title id="hp-label">A table created with PARTITIONED BY days(event_ts): Iceberg puts each row in the partition of its day, 2026-10-01 to 2026-10-07, one data file each. A query that filters only on event_ts, from 3 to 4 October, reads the one file of 2026-10-03, 325 rows, and skips the other six.</title>
+        <g class="hp-parts"></g>
+        <g class="hp-lines"></g>
+      </svg>
+      <div class="hp-read at" style="left: 120px; top: 818px">
+        <p class="item-name">1 of 7 files read</p>
+        <p class="item-line">The filter on event_ts is enough: Iceberg maps it to the day</p>
+      </div>
+      <p class="body bottom-line hp-hive at">Hive-style tables need their own date column, and queries must filter on it to skip days.</p>
+      <aside class="notes">
+        <p>Partitioning groups a table’s files by a value, here the day, so a query about one day can skip the files of every other day.</p>
+        <p>With PARTITIONED BY days(event_ts), Iceberg works out each row’s day from event_ts as it writes, and records each file’s day in the metadata: there is no extra column to fill in.</p>
+        <p>The query filters on event_ts only, and Iceberg turns that range into the day 2026-10-03. On a copy of the lab table it read 1 file of 7 and counted 325 rows.</p>
+        <p>In a Hive-style table, the day is a separate column that every writer must fill in and every query must filter on, or it reads everything.</p>
+        <p>Your lab table is partitioned by an event_date column that notebook 01 derives from event_ts. That works, but you filter on event_date to use the partitions; a filter on event_ts alone still skipped files in our test, thanks to the statistics each manifest keeps per file, but only days(event_ts) makes partition pruning automatic.</p>
+        <p>You’ll see the event_date folders in notebook 01; days(event_ts) itself isn’t in the lab, so try it later on a scratch table.</p>
+      </aside>
+    </section>
+
+    <!-- 25. Partition evolution ========================================================= -->
+    <section class="slide" data-id="partition-evolution" data-title="Partition evolution" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>Change the partitioning without a rewrite</h1>
+      <!-- Old data in month partitions; the partition field is replaced; new data lands in day
+           partitions; one query spans both. Matches the scratch-table test (5 of 13 files read).
+           Drawn by slides/25-partition-evolution.js. -->
+      <div class="code is-lines at pe-code pe-code-alter" style="left: 120px; top: 232px; width: 820px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">REPLACE PARTITION FIELD months(event_ts)</span>
+        <span class="code-line">WITH days(event_ts)</span>
+      </div>
+      <div class="code is-lines at pe-code pe-code-query" style="left: 980px; top: 232px; width: 820px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">SELECT count(*)</span>
+        <span class="code-line">FROM open_lakehouse.events_scratch</span>
+        <span class="code-line">WHERE event_ts &gt;= '2026-09-15'</span>
+        <span class="code-line">  AND event_ts &lt;  '2026-10-05'</span>
+      </div>
+      <svg class="stage-svg pe-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="pe-label">
+        <title id="pe-label">Older data, July to September 2026, sits in month partitions, one file per month. The partition field is replaced: months of event_ts become days of event_ts, and no existing file changes. New data, 1 to 10 October, lands in day partitions. A query from 15 September to 5 October reads September's month file and the files of 1 to 4 October, 5 files of 13.</title>
+        <g class="pe-blocks"></g>
+        <g class="pe-lines"></g>
+      </svg>
+      <div class="pe-read at" style="left: 120px; top: 892px">
+        <p class="item-name">5 of 13 files read</p>
+        <p class="item-line">September as one month file, then four day files</p>
+      </div>
+      <aside class="notes">
+        <p>Tables grow, and the partitioning that suited them last year may not suit them now: here, monthly partitions were fine until the data grew, and now we want daily ones.</p>
+        <p>REPLACE PARTITION FIELD changes the table’s partition spec in its metadata only. The existing files keep their month partitions and nothing is rewritten.</p>
+        <p>New data is written with the new spec, one partition per day, and the table keeps both specs side by side.</p>
+        <p>A query plans each part with its own spec: on our scratch table, this range read September’s whole month file plus four day files, 5 files of 13, and skipped the other 8. In Trino the same change is ALTER TABLE with SET PROPERTIES partitioning = ARRAY['day(event_ts)'].</p>
+        <p>With folders of files, changing the partitioning meant rewriting the whole table into new folders. Not in the lab: try it later on a scratch table.</p>
+      </aside>
+    </section>
+
+    <!-- 26. Getting existing tables in ================================================== -->
+    <section class="slide" data-id="migration" data-title="Getting existing tables in" data-layout="content">
+      <h1>Getting existing tables into Iceberg</h1>
+      <!-- Left: in place (new metadata over the existing files). Right: a copy (new metadata and
+           new files). The in-place procedures need a Hive catalog, so their panel says it doesn't
+           run in the lab; CTAS and RTAS were verified. Drawn by slides/26-migration.js. -->
+      <div class="mi-head at" style="left: 120px; top: 250px">
+        <p class="item-name">In place</p>
+        <p class="item-line">Only new metadata; the files stay as they are</p>
+      </div>
+      <div class="mi-head at" style="left: 1000px; top: 250px">
+        <p class="item-name">Copy</p>
+        <p class="item-line">Every row is read and written to new files</p>
+      </div>
+      <svg class="stage-svg mi-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mi-label">
+        <title id="mi-label">The same existing table, four data files, brought into Iceberg two ways. In place: new Iceberg metadata is written that points at the existing files, which stay as they are. Copy: every row is read and written to new data files, with new metadata pointing at them; the existing files are left alone.</title>
+        <g class="mi-water"></g>
+        <g class="mi-files"></g>
+        <g class="mi-lines"></g>
+      </svg>
+      <div class="code is-lines at mi-code mi-code-place" style="left: 120px; top: 668px; width: 800px">
+        <span class="code-tag">Spark procedures, for Hive-catalog tables; not in this lab</span>
+        <span class="code-line">CALL spark_catalog.system.snapshot(</span>
+        <span class="code-line">  'db.events', 'db.events_test')</span>
+        <span class="code-line">CALL spark_catalog.system.migrate('db.events')</span>
+        <span class="code-line">CALL spark_catalog.system.add_files(</span>
+        <span class="code-line">  'db.events_iceberg', 'db.events')</span>
+      </div>
+      <div class="code is-lines at mi-code mi-code-copy" style="left: 1000px; top: 668px; width: 800px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">CREATE TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">USING iceberg PARTITIONED BY (days(event_ts))</span>
+        <span class="code-line">AS SELECT * FROM &lt;existing_table&gt;</span>
+        <span class="code-line">REPLACE TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">USING iceberg AS SELECT * FROM &lt;existing_table&gt;</span>
+      </div>
+      <aside class="notes">
+        <p>Most teams start with tables that already exist, often Hive tables of Parquet files, and there are two ways to bring them into Iceberg.</p>
+        <p>In place, Iceberg’s Spark procedures write only new metadata that points at the existing files: snapshot makes a test copy and leaves the old table alone, migrate replaces the old table with an Iceberg table of the same name, and add_files adds the files to an Iceberg table you already have. That is fast, but the files keep their old layout, and the procedures need the old table in a Hive catalog, which this lab doesn’t have.</p>
+        <p>The other way is a copy. CREATE TABLE … AS SELECT reads every row and writes new files, so you choose the partitioning and file sizes as you go, and REPLACE TABLE … AS SELECT does the same to an existing Iceberg table in one commit, keeping its history.</p>
+        <p>A copy costs time and storage, but the result is a freshly laid out table, and the old one stays untouched until you drop it.</p>
+        <p>The in-place procedures aren’t in the lab. Notebook 03’s rollback exercise makes its scratch copy with exactly this CREATE TABLE … AS SELECT form, so try REPLACE TABLE later on a scratch table like that one.</p>
+      </aside>
+    </section>
+
+    <!-- 27. Keeping tables healthy ====================================================== -->
+    <section class="slide" data-id="maintenance" data-title="Keeping tables healthy" data-layout="content">
+      <h1>Three jobs keep a table healthy</h1>
+      <!-- Three small mechanisms side by side, one per step, each with its own procedure typed
+           into the shared Spark SQL panel: a rollback (the main pointer swings back), compaction
+           (small files become one, in a new snapshot) and expiry (old snapshots and the files only
+           they use are deleted). Drawn by slides/27-maintenance.js. -->
+      <div class="mt-head at" style="left: 120px; top: 250px">
+        <p class="item-name">Roll back</p>
+        <p class="item-line">Undo a bad write</p>
+      </div>
+      <div class="mt-head at" style="left: 700px; top: 250px">
+        <p class="item-name">Compact</p>
+        <p class="item-line">Merge small files into big ones</p>
+      </div>
+      <div class="mt-head at" style="left: 1280px; top: 250px">
+        <p class="item-name">Expire snapshots</p>
+        <p class="item-line">Delete old snapshots and their files</p>
+      </div>
+      <svg class="stage-svg mt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mt-label">
+        <title id="mt-label">Three maintenance jobs. Roll back: the table's main pointer moves from S3, a bad delete, back to S2; S3 is kept until it expires. Compact: six small files are rewritten into one file, committed as a new snapshot, S2; S1 keeps the small files. Expire snapshots: S1 and S2 are older than the cut-off, so they are removed, together with the files that only they used; S3 and S4 and their files stay.</title>
+        <g class="mt-links"></g>
+        <g class="mt-files"></g>
+        <g class="mt-nodes"></g>
+        <g class="mt-marks"></g>
+      </svg>
+      <div class="code is-lines at mt-code" style="left: 120px; top: 772px; width: 1680px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">CALL iceberg.system.rollback_to_snapshot('open_lakehouse.events_scratch', &lt;snapshot_id&gt;)</span>
+        <span class="code-line">CALL iceberg.system.rewrite_data_files('open_lakehouse.events_scratch')</span>
+        <span class="code-line">CALL iceberg.system.expire_snapshots('open_lakehouse.events_scratch', TIMESTAMP '2026-11-12')</span>
+      </div>
+      <aside class="notes">
+        <p>Iceberg never changes a file in place, so a busy table collects old snapshots, old files and many small files, and three jobs keep it in shape.</p>
+        <p>A rollback makes an earlier snapshot current again, the undo for a bad write. Nothing is deleted: the bad snapshot stays in the history until it expires.</p>
+        <p>Compaction, rewrite_data_files in Spark or ALTER TABLE … EXECUTE optimize in Trino, rewrites many small files into a few large ones and commits a new snapshot, so reads open fewer files while older snapshots keep the small ones.</p>
+        <p>Expiry removes the snapshots older than a cut-off, always keeping the current one, then deletes the files that no remaining snapshot uses; on our scratch table it deleted the 7 small files a compaction had replaced. Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
+        <p>Never expire snapshots on your lab table: notebook 03 reads its first snapshot, which expiry would delete.</p>
+        <p>You can try the rollback in notebook 03’s optional part, on a scratch copy; compaction and expiry aren’t in the lab, so try them later on a scratch table.</p>
+      </aside>
+    </section>
+
+    <!-- 28. What we gained ============================================================== -->
+    <section class="slide" data-id="gained" data-title="What we gained" data-layout="content">
+      <h1>What we gained</h1>
+      <!-- Slide 11's four themes again: the problem with folders of files on the left (crossed, as
+           on slide 11), Iceberg's answer on the right, ticked one theme per step. -->
+      <p class="item-line gn-col at" style="left: 520px; top: 268px">Folders of files</p>
+      <p class="item-line gn-col gn-col-ice at" style="left: 1120px; top: 268px">Iceberg table</p>
+      <ul class="gn-rows at" style="left: 120px; top: 330px">
+        <li><p class="item-name">Correctness</p>
+          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Readers can see half-written data</span></p>
+          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Atomic commits: all of a change or none</span></p></li>
+        <li><p class="item-name">Performance</p>
+          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Every query lists folders</span></p>
+          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>File lists and stats come from metadata</span></p></li>
+        <li><p class="item-name">Flexibility</p>
+          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>New partitioning rewrites the table</span></p>
+          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Schema and partitions change in metadata</span></p></li>
+        <li><p class="item-name">History</p>
+          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Only the current state</span></p>
+          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Time travel, rollback, branches and tags</span></p></li>
+      </ul>
+      <aside class="notes">
+        <p>These are the four themes from Part 2 again, with the problem on the left and Iceberg’s answer on the right, one per press.</p>
+        <p>Correctness: every change is one atomic commit, so readers see a whole snapshot and never half a job.</p>
+        <p>Performance: engines read the file list and column statistics from the metadata instead of listing folders, and skip the files that can’t match.</p>
+        <p>Flexibility: the schema and the partitioning live in the metadata, so both can change without rewriting data.</p>
+        <p>History: every snapshot stays readable until it expires, which gives you time travel, rollback, branches and tags.</p>
+        <p>You’ll lean on all four in the lab, most of all in notebooks 01 and 03.</p>
+      </aside>
+    </section>
+
+    <!-- 29. Summary ======================================================================= -->
+    <section class="slide" data-id="summary" data-title="Summary" data-layout="waterline" style="--waterline-y: 580px">
+      <h1>What an open table format gives you</h1>
+      <!-- The answer to slide 12: the same picture and waterline, with the missing layer between
+           the table and its files now filled in, and engines on the table. Two benefits people
+           see above the water, two that come from below it. Static. -->
+      <div class="sm-row at" style="left: 120px; top: 300px">
+        <p class="item-name">Many engines, one copy</p>
+        <p class="item-line">Spark, Trino and others share the same table</p>
+      </div>
+      <div class="sm-row at" style="left: 120px; top: 432px">
+        <p class="item-name">Data you can trust</p>
+        <p class="item-line">Atomic commits, time travel, changes without rewrites</p>
+      </div>
+      <div class="sm-row at" style="left: 120px; top: 640px">
+        <p class="item-name">Performance at scale</p>
+        <p class="item-line">Metadata plans each query; no folder listings</p>
+      </div>
+      <div class="sm-row at" style="left: 120px; top: 772px">
+        <p class="item-name">Open, no lock-in</p>
+        <p class="item-line">A public spec over open files, developed at Apache</p>
+      </div>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="sm-label">
+        <title id="sm-label">Spark, Trino and Flink all use one table, which rests on the waterline. Below the water, the Iceberg metadata tracks the table's data files: the layer that was missing on the slide about what we needed is now in place.</title>
+        <path class="pointer" d="M1240,392 C1240,431 1330,431 1330,470"/><circle class="pointer-dot" cx="1330" cy="470" r="6"/>
+        <path class="pointer" d="M1400,392 V470"/><circle class="pointer-dot" cx="1400" cy="470" r="6"/>
+        <path class="pointer" d="M1560,392 C1560,431 1470,431 1470,470"/><circle class="pointer-dot" cx="1470" cy="470" r="6"/>
+        <text class="d-label is-quiet is-end" x="1266" y="566">one table</text>
+        <use href="#g-table" x="1290" y="476" width="220" height="104"/>
+        <path class="pointer" d="M1400,580 V636"/><circle class="pointer-dot" cx="1400" cy="636" r="6"/>
+        <rect class="sm-meta" x="1200" y="644" width="400" height="88" rx="14"/>
+        <text class="d-label is-strong is-middle" x="1400" y="697">Iceberg metadata</text>
+        <path class="pointer" d="M1400,732 V786"/><circle class="pointer-dot" cx="1400" cy="786" r="6"/>
+        <use href="#g-file" class="file" x="1213" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1279" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1345" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1411" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1477" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1543" y="792" width="44" height="56"/>
+      </svg>
+      <span class="chip sm-chip at" style="left: 1240px; top: 340px">Spark</span>
+      <span class="chip sm-chip at" style="left: 1400px; top: 340px">Trino</span>
+      <span class="chip sm-chip at" style="left: 1560px; top: 340px">Flink</span>
+      <aside class="notes">
+        <p>To sum up this part: Iceberg keeps the simple picture of one table above the water, and does the bookkeeping below it.</p>
+        <p>Many engines can share one copy of the data, as Spark and Trino do in this lab, and the data stays trustworthy: atomic commits, time travel and rollback, and schema and partition changes without rewrites.</p>
+        <p>Performance at scale comes from the metadata: file lists, partition values and column statistics let an engine plan a query without listing folders.</p>
+        <p>And it’s open: a public specification over open file formats such as Parquet, developed as an Apache project, so your data isn’t tied to one vendor or one engine.</p>
+        <p>This is the layer that was missing at the end of Part 2. Next: your lab, where you’ll see all of it on your own laptop.</p>
       </aside>
     </section>
 
@@ -4882,6 +5222,645 @@ Deck.register('flow', {
       Kit.fade(tl, tagPtr.dot, { duration: 0.15 }, '-=0.05');
       Kit.enter(tl, one('.bt-def-tag'), {}, '<');
       tl.addLabel('tag');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 23, columns are tracked by id, not by name (schema evolution). Below the water, the
+ * schema in the table's metadata file: one card per column with its permanent id (the lab
+ * table's real field ids) and its name; under it, the data files, which never move. Each step
+ * types its ALTER TABLE into the Spark SQL panel above the water:
+ *   add      ADD COLUMNS (promo_code STRING): a new card, id 21 (buoy: new)
+ *   rename   RENAME COLUMN customer_id TO user_id: the name changes, id 4 stays (buoy outline)
+ *   reorder  ALTER COLUMN promo_code AFTER event_id: promo_code drops below the row, the cards
+ *            after event_id slide right one slot, promo_code slides left under its new slot
+ *            and rises into it, so no card passes over another
+ *   drop     DROP COLUMN session_id: its card goes, and the card after it closes the gap
+ * Every card is three nested groups: slot (x, attribute transform), dip (y, attribute
+ * transform) and an entry wrapper with no transform of its own (for Kit.enter).
+ */
+(function () {
+  var STEPS = ['add', 'rename', 'reorder', 'drop'];
+
+  var G = {
+    page: { x: 120, y: 552, w: 1532, h: 236 },
+    labelY: 742,                                       // the page's caption, in the lane under the row
+    card: { y: 580, w: 196, h: 88, rx: 12 },
+    slot0: 152, pitch: 212,                            // slot k starts at slot0 + k * pitch
+    dip: 100,                                          // the lane under the row (reorder); the caption
+                                                       // sits at its left end, clear of promo_code's path
+    files: { x: 152, y: 832, w: 60, h: 76, pitch: 84, n: 4, labelY: 946 }
+  };
+  // The lab table's columns, in table order (ids from its metadata); 6-20 stand in one card.
+  var COLS = [
+    { id: '1', name: 'product_id' },
+    { id: '2', name: 'event_id' },
+    { id: '3', name: 'event_ts' },
+    { id: '4', name: 'customer_id', renamed: 'user_id' },
+    { id: '5', name: 'session_id' },
+    { id: '6–20', name: '15 more', more: true },
+    { id: '21', name: 'promo_code', added: true }
+  ];
+
+  function slotX(k) { return G.slot0 + k * G.pitch; }
+  function at(x, y) { return 'translate(' + x + ' ' + y + ')'; }
+
+  Deck.register('schema-evolution', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var pageG = one('.sv-page'), cardsG = one('.sv-cards'), filesG = one('.sv-files');
+      var C = G.card;
+
+      // ---- The metadata file that holds the schema.
+      Kit.page(pageG, G.page.x, G.page.y, G.page.w, G.page.h);
+      Kit.svg(pageG, 'text', { 'class': 'd-label is-quiet', x: G.slot0, y: G.labelY }, 'the schema, in the metadata file');
+
+      // ---- One card per column: an id badge over the name.
+      var cards = COLS.map(function (col, k) {
+        var slot = Kit.svg(cardsG, 'g', { 'class': 'sv-card' + (col.added ? ' is-new' : '') + (col.more ? ' is-more' : ''),
+          transform: at(slotX(k), 0) });
+        var dip = Kit.svg(slot, 'g', { transform: at(0, 0) });
+        var wrap = Kit.svg(dip, 'g');
+        var box = Kit.svg(wrap, 'rect', { 'class': 'sv-box', x: 0, y: C.y, width: C.w, height: C.h, rx: C.rx });
+        var bw = col.id.length > 2 ? 76 : col.id.length > 1 ? 48 : 36;
+        Kit.svg(wrap, 'rect', { 'class': 'sv-badge', x: 14, y: C.y + 12, width: bw, height: 32, rx: 6 });
+        Kit.svg(wrap, 'text', { 'class': 'sv-id', x: 14 + bw / 2, y: C.y + 36 }, col.id);
+        var name = Kit.svg(wrap, 'text', { 'class': 'sv-name', x: 16, y: C.y + 72 }, col.name);
+        var renamed = col.renamed ? Kit.svg(wrap, 'text', { 'class': 'sv-name', x: 16, y: C.y + 72 }, col.renamed) : null;
+        return { slot: slot, dip: dip, wrap: wrap, box: box, name: name, renamed: renamed };
+      });
+      var eventTs = cards[2], customer = cards[3], session = cards[4], more = cards[5], promo = cards[6];
+
+      // ---- The data files: they never move on this slide.
+      var F = G.files;
+      for (var i = 0; i < F.n; i++) Kit.use(filesG, 'g-file', F.x + i * F.pitch, F.y, F.w, F.h, 'file');
+      Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet', x: F.x, y: F.labelY }, 'data files, columns stored by id');
+
+      var lines = Array.prototype.slice.call(el.querySelectorAll('.sv-code .code-line'));
+      var typing = { duration: 0.45 };
+      function slide(card, from, to, dur, pos) {
+        tl.fromTo(card.slot, { attr: { transform: at(slotX(from), 0) } },
+          { attr: { transform: at(slotX(to), 0) }, duration: dur, ease: 'power1.inOut', immediateRender: false }, pos);
+      }
+      function dipTo(card, from, to, pos) {
+        tl.fromTo(card.dip, { attr: { transform: at(0, from) } },
+          { attr: { transform: at(0, to) }, duration: 0.4, ease: 'power1.inOut', immediateRender: false }, pos);
+      }
+
+      var tl = gsap.timeline({ paused: true });
+      // Step 0: the schema (20 columns) and the files. promo_code and user_id don't exist yet.
+      tl.set([promo.wrap, customer.renamed], { autoAlpha: 0 }, 0);
+
+      // 1. ADD COLUMNS: a new column gets the next free id, 21.
+      Kit.fade(tl, one('.sv-code'), { duration: 0.3 });
+      Kit.type(tl, lines[0], typing, '-=0.1');
+      Kit.enter(tl, promo.wrap, { y: 12, duration: 0.5 }, '+=0.05');
+      Kit.enter(tl, one('.sv-note'), {}, '-=0.15');
+      tl.addLabel('add');
+
+      // 2. RENAME COLUMN: only the name next to id 4 changes.
+      Kit.type(tl, lines[1], typing);
+      tl.fromTo(customer.box, { stroke: token('--current') }, { stroke: token('--buoy'), duration: 0.3, ease: 'power1.inOut', immediateRender: false }, '+=0.05');
+      tl.fromTo(customer.name, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.3, ease: 'power1.inOut', immediateRender: false }, '<');
+      tl.fromTo(customer.renamed, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, '-=0.1');
+      tl.addLabel('rename');
+
+      // 3. ALTER COLUMN … AFTER: promo_code moves to slot 2, under the row, while the others make room.
+      Kit.type(tl, lines[2], typing);
+      tl.addLabel('move', '+=0.05');
+      dipTo(promo, 0, G.dip, 'move');
+      [eventTs, customer, session, more].forEach(function (card, i) { slide(card, 2 + i, 3 + i, 0.6, 'move+=0.3'); });
+      slide(promo, 6, 2, 0.7, 'move+=0.3');
+      dipTo(promo, G.dip, 0, 'move+=1.05');
+      tl.addLabel('reorder');
+
+      // 4. DROP COLUMN: session_id (id 5) goes; the card after it closes the gap.
+      Kit.type(tl, lines[3], typing);
+      tl.fromTo(session.wrap, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.4, ease: 'power1.inOut', immediateRender: false }, '+=0.05');
+      slide(more, 6, 5, 0.5, '-=0.1');
+      tl.addLabel('drop');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 24, filter on the timestamp, skip the days (hidden partitioning). Step 0: the headline and
+ * the empty water. Steps:
+ *   create  the CREATE TABLE … PARTITIONED BY (days(event_ts)) is typed; the seven day partitions
+ *           of a copy of the lab table appear, one data file each, with their real row counts
+ *   query   the query, which filters on event_ts only, is typed; its pointer reads the 2026-10-03
+ *           partition and the other six fade (1 of 7 files read, 325 rows: verified)
+ *   hive    the bottom line: what a Hive-style table would need instead
+ * The pointer starts under the measured query panel, so moving the panel keeps it attached.
+ */
+(function () {
+  var STEPS = ['create', 'query', 'hive'];
+
+  var G = {
+    part: { x0: 120, pitch: 240, w: 200, y: 586, h: 196, rx: 14 },
+    dayY: 622,                                          // baseline of the day inside a partition
+    file: { y: 642, w: 60, h: 76 },
+    rowsY: 762,                                         // baseline of the row count
+    read: 2,                                            // 2026-10-03
+    rows: [150, 93, 325, 162, 156, 192, 129],           // per day, on a copy of the lab table
+    ptrInset: 90, ptrGap: 10                            // where the pointer leaves the query panel
+  };
+
+  Deck.register('hidden-partitioning', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var partsG = one('.hp-parts'), linesG = one('.hp-lines');
+      var P = G.part;
+
+      // ---- One partition per day, each holding that day's data file.
+      var parts = G.rows.map(function (n, k) {
+        var x = P.x0 + k * P.pitch, cx = x + P.w / 2;
+        var g = Kit.svg(partsG, 'g', { 'class': 'hp-part' });
+        var box = Kit.svg(g, 'rect', { 'class': 'hp-box', x: x, y: P.y, width: P.w, height: P.h, rx: P.rx });
+        Kit.svg(g, 'text', { 'class': 'd-label mono is-middle', x: cx, y: G.dayY }, '2026-10-0' + (k + 1));
+        Kit.use(g, 'g-file', cx - G.file.w / 2, G.file.y, G.file.w, G.file.h, 'file');
+        var rows = Kit.svg(g, 'text', { 'class': 'd-label is-quiet is-middle', x: cx, y: G.rowsY }, n + ' rows');
+        return { g: g, box: box, rows: rows, cx: cx };
+      });
+      var hit = parts[G.read];
+      var skipped = parts.filter(function (p, k) { return k !== G.read; }).map(function (p) { return p.g; });
+
+      // ---- The query reads the one partition its filter can match.
+      var qb = Kit.box(one('.hp-code-query'));
+      var ptr = Kit.pointer(linesG, { x: qb.x + G.ptrInset, y: qb.b + G.ptrGap }, { x: hit.cx, y: P.y });
+
+      var ddl = Array.prototype.slice.call(el.querySelectorAll('.hp-code-ddl .code-line'));
+      var query = Array.prototype.slice.call(el.querySelectorAll('.hp-code-query .code-line'));
+      var typing = { duration: 0.3, stagger: 0.14 };
+
+      // A band behind the two WHERE lines: the only filter is on event_ts.
+      var qcode = one('.hp-code-query');
+      var band = document.createElement('span');
+      band.className = 'code-band';
+      band.style.left = '22px';
+      band.style.width = (qcode.clientWidth - 44) + 'px';
+      band.style.top = (query[2].offsetTop - 2) + 'px';
+      band.style.height = (query[3].offsetTop + query[3].offsetHeight - query[2].offsetTop + 4) + 'px';
+      qcode.insertBefore(band, query[0]);
+
+      var tl = gsap.timeline({ paused: true });
+
+      // 1. CREATE TABLE … PARTITIONED BY (days(event_ts)): Iceberg sorts the rows into days.
+      Kit.fade(tl, one('.hp-code-ddl'), { duration: 0.3 });
+      Kit.type(tl, ddl, typing, '-=0.1');
+      Kit.enter(tl, parts.map(function (p) { return p.g; }), { y: 12, duration: 0.45, stagger: 0.07 }, '+=0.05');
+      tl.addLabel('create');
+
+      // 2. The query filters on event_ts only; only the 2026-10-03 file is read.
+      Kit.fade(tl, one('.hp-code-query'), { duration: 0.3 });
+      Kit.type(tl, query, typing, '-=0.1');
+      Kit.fade(tl, band, { duration: 0.3 }, '+=0.05');
+      Kit.draw(tl, ptr.line, { duration: 0.5 }, '-=0.1');
+      Kit.fade(tl, ptr.dot, { duration: 0.15 }, '-=0.05');
+      tl.fromTo(skipped, { opacity: 1 }, { opacity: 0.28, duration: 0.45, ease: 'power1.inOut', immediateRender: false }, '-=0.1');
+      tl.fromTo(hit.box, { stroke: token('--abyss-40') }, { stroke: token('--current'), duration: 0.3, ease: 'power1.inOut', immediateRender: false }, '<');
+      tl.fromTo(hit.rows, { fill: token('--text-2') }, { fill: token('--abyss'), duration: 0.3, ease: 'power1.inOut', immediateRender: false }, '<');
+      Kit.enter(tl, one('.hp-read'), {}, '-=0.1');
+      tl.addLabel('query');
+
+      // 3. What a Hive-style table would need instead.
+      Kit.enter(tl, one('.hp-hive'));
+      tl.addLabel('hive');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 25, change the partitioning without a rewrite (partition evolution). Step 0: older data,
+ * July to September 2026, in month partitions (one file each). Steps:
+ *   evolve    REPLACE PARTITION FIELD months(event_ts) WITH days(event_ts) is typed; a dashed line
+ *             marks the change and the new spec is named; no existing file moves
+ *   new-data  new data, 1 to 10 October, lands in day partitions (buoy: new files)
+ *   query     a query from 15 September to 5 October is typed; its range is drawn under the
+ *             partitions, and only the partitions it can match stay lit: September's whole month
+ *             file and four day files, 5 of 13 (verified on a scratch table)
+ */
+(function () {
+  var STEPS = ['evolve', 'new-data', 'query'];
+
+  var G = {
+    top: 578, h: 180, rx: 14,
+    month: { x0: 120, pitch: 270, w: 250, names: ['2026-07', '2026-08', '2026-09'] },
+    day: { x0: 990, pitch: 81, w: 69, n: 10 },
+    labelY: 566,                                        // month names and "2026-10", above the blocks
+    dayY: 612,                                          // day number, inside a day block
+    monthFile: { w: 60, h: 76 }, dayFile: { w: 40, h: 51 },
+    divider: { x: 950, y1: 548, y2: 772 },
+    range: { y: 842, from: [2, 14 / 30], to: 4, tick: 9 },   // 15 Sep (into the 3rd month) to 5 Oct (4th day's start)
+    specY: 794,                                         // baseline of the spec names, under the blocks
+    lit: { months: [2], days: [0, 1, 2, 3] }
+  };
+
+  Deck.register('partition-evolution', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var blocksG = one('.pe-blocks'), linesG = one('.pe-lines');
+      var M = G.month, D = G.day;
+
+      function block(x, w, cls) {
+        var g = Kit.svg(blocksG, 'g', { 'class': 'pe-part' + (cls ? ' ' + cls : '') });
+        Kit.svg(g, 'rect', { 'class': 'pe-box', x: x, y: G.top, width: w, height: G.h, rx: cls ? 10 : G.rx });
+        return g;
+      }
+
+      // ---- Old data: one partition per month.
+      var months = M.names.map(function (name, k) {
+        var x = M.x0 + k * M.pitch, cx = x + M.w / 2;
+        var g = block(x, M.w);
+        Kit.svg(g, 'text', { 'class': 'd-label mono is-middle', x: cx, y: G.labelY }, name);
+        Kit.use(g, 'g-file', cx - G.monthFile.w / 2, G.top + (G.h - G.monthFile.h) / 2, G.monthFile.w, G.monthFile.h, 'file');
+        return g;
+      });
+      var monthMid = M.x0 + (M.pitch * 2 + M.w) / 2;
+      var monthSpec = Kit.svg(blocksG, 'text', { 'class': 'd-label mono is-quiet is-middle', x: monthMid, y: G.specY }, 'months(event_ts)');
+
+      // ---- The change of spec, and new data: one partition per day.
+      var divider = Kit.svg(linesG, 'path', { 'class': 'pe-divider', d: 'M' + G.divider.x + ',' + G.divider.y1 + ' V' + G.divider.y2 });
+      var dayMid = D.x0 + (D.pitch * (D.n - 1) + D.w) / 2;
+      var daySpec = Kit.svg(blocksG, 'text', { 'class': 'd-label mono is-quiet is-middle', x: dayMid, y: G.specY }, 'days(event_ts)');
+      var october = Kit.svg(blocksG, 'text', { 'class': 'd-label mono', x: D.x0, y: G.labelY }, '2026-10');
+      var days = [];
+      for (var k = 0; k < D.n; k++) {
+        var x = D.x0 + k * D.pitch, cx = x + D.w / 2;
+        var g = block(x, D.w, 'is-day');
+        Kit.svg(g, 'text', { 'class': 'd-label mono is-middle', x: cx, y: G.dayY }, (k < 9 ? '0' : '') + (k + 1));
+        Kit.use(g, 'g-file', cx - G.dayFile.w / 2, G.dayY + 24, G.dayFile.w, G.dayFile.h, 'file is-new');
+        days.push(g);
+      }
+
+      // ---- The query's range, under the partitions.
+      var R = G.range;
+      var x1 = M.x0 + R.from[0] * M.pitch + R.from[1] * M.w, x2 = D.x0 + R.to * D.pitch;
+      var range = Kit.svg(linesG, 'path', { 'class': 'pe-range', d: 'M' + x1 + ',' + R.y + ' H' + x2 });
+      var ticks = Kit.svg(linesG, 'path', { 'class': 'pe-range', d: 'M' + x1 + ',' + (R.y - R.tick) + ' V' + (R.y + R.tick) +
+        ' M' + x2 + ',' + (R.y - R.tick) + ' V' + (R.y + R.tick) });
+      var rangeLabel = Kit.svg(linesG, 'text', { 'class': 'd-label is-quiet is-end', x: x1 - 16, y: R.y + 8 }, 'query range');
+      var dark = months.filter(function (g, i) { return G.lit.months.indexOf(i) === -1; })
+        .concat(days.filter(function (g, i) { return G.lit.days.indexOf(i) === -1; }));
+
+      var alter = Array.prototype.slice.call(el.querySelectorAll('.pe-code-alter .code-line'));
+      var query = Array.prototype.slice.call(el.querySelectorAll('.pe-code-query .code-line'));
+      var typing = { duration: 0.3, stagger: 0.14 };
+
+      var tl = gsap.timeline({ paused: true });
+
+      // 1. Replace the partition field: only the metadata changes; the month files stay.
+      Kit.fade(tl, one('.pe-code-alter'), { duration: 0.3 });
+      Kit.type(tl, alter, typing, '-=0.1');
+      Kit.fade(tl, divider, { duration: 0.4 }, '+=0.05');      // dashed: fade (Kit.draw would replace the dashes)
+      Kit.fade(tl, [daySpec, october], { duration: 0.4 }, '-=0.2');
+      tl.addLabel('evolve');
+
+      // 2. New data lands in day partitions.
+      Kit.enter(tl, days, { y: 12, duration: 0.4, stagger: 0.06 });
+      tl.addLabel('new-data');
+
+      // 3. One query across both specs: September is read whole, October by day.
+      Kit.fade(tl, one('.pe-code-query'), { duration: 0.3 });
+      Kit.type(tl, query, typing, '-=0.1');
+      Kit.draw(tl, range, { duration: 0.5, ease: 'power2.out' }, '+=0.05');
+      Kit.fade(tl, [ticks, rangeLabel], { duration: 0.25 }, '-=0.3');
+      tl.fromTo(dark, { opacity: 1 }, { opacity: 0.28, duration: 0.45, ease: 'power1.inOut', immediateRender: false }, '-=0.1');
+      Kit.enter(tl, one('.pe-read'), {}, '-=0.15');
+      tl.addLabel('query');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 26, getting existing tables into Iceberg. Both halves start with the same existing table:
+ * four data files under a local waterline. Steps:
+ *   in-place  the in-place procedures are typed (labelled: they need a Hive catalog, so they
+ *             don't run in this lab); new Iceberg metadata (buoy: new) appears over the existing
+ *             files and points at them: the files are reused
+ *   copy      CREATE TABLE … AS SELECT and REPLACE TABLE … AS SELECT are typed; every row is
+ *             written to new files (buoy), and new metadata points at those; the existing files
+ *             are left alone
+ */
+(function () {
+  var STEPS = ['in-place', 'copy'];
+
+  var G = {
+    water: { y: 356, h: 300 },
+    split: { x: 960, y1: 384, y2: 646 },
+    file: { y: 530, w: 52, h: 66, pitch: 66, n: 4 },
+    oldX: [160, 1040],                                  // left edge of the existing files, per half
+    newX: 1440,                                         // left edge of the copy's new files
+    meta: { y: 388, w: 250, h: 84 },
+    noCopy: { x: 560, y: 518, w: 276, h: 90 },          // the in-place half: where a copy's files would be
+    arrow: { x1: 1310, x2: 1416 },
+    labelY: 634
+  };
+
+  Deck.register('migration', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var waterG = one('.mi-water'), filesG = one('.mi-files'), linesG = one('.mi-lines');
+      var F = G.file, groupW = F.pitch * (F.n - 1) + F.w;
+
+      // ---- Local waterline: the files and metadata sit under the water.
+      Kit.svg(waterG, 'rect', { x: 0, y: G.water.y, width: 1920, height: G.water.h, fill: 'url(#g-water-fade)' });
+      Kit.svg(waterG, 'line', { 'class': 'waterline-line', x1: 0, y1: G.water.y, x2: 1920, y2: G.water.y });
+      Kit.svg(waterG, 'path', { 'class': 'mi-split', d: 'M' + G.split.x + ',' + G.split.y1 + ' V' + G.split.y2 });
+
+      function fileGroup(x0, cls) {
+        var g = Kit.svg(filesG, 'g');
+        var tops = [];
+        for (var i = 0; i < F.n; i++) {
+          var x = x0 + i * F.pitch;
+          Kit.use(g, 'g-file', x, F.y, F.w, F.h, 'file' + (cls ? ' ' + cls : ''));
+          tops.push({ x: x + F.w / 2 - 4, y: F.y });       // land left of the fold
+        }
+        g.tops = tops;
+        g.cx = x0 + groupW / 2;
+        return g;
+      }
+      function label(cx, text) {
+        return Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet is-middle', x: cx, y: G.labelY }, text);
+      }
+      // New Iceberg metadata over a file group, with a pointer to each file (buoy: new).
+      function metadata(group) {
+        var x = group.cx - G.meta.w / 2;
+        var g = Kit.svg(linesG, 'g');
+        Kit.page(g, x, G.meta.y, G.meta.w, G.meta.h, 'is-new');
+        Kit.svg(g, 'text', { 'class': 'd-label is-middle', x: group.cx - 8, y: G.meta.y + G.meta.h / 2 + 8 }, 'Iceberg metadata');
+        var from = { x: group.cx, y: G.meta.y + G.meta.h };
+        var ptrs = group.tops.map(function (t) { return Kit.pointer(linesG, from, t, 'is-change'); });
+        return { page: g, lines: ptrs.map(function (p) { return p.line; }), dots: ptrs.map(function (p) { return p.dot; }) };
+      }
+
+      // ---- In place: the existing files, then metadata that points at them.
+      var oldL = fileGroup(G.oldX[0]);
+      label(oldL.cx, 'existing files');
+      var metaL = metadata(oldL);
+      var N = G.noCopy;
+      var noCopy = Kit.svg(filesG, 'g');
+      Kit.svg(noCopy, 'rect', { 'class': 'mi-none', x: N.x, y: N.y, width: N.w, height: N.h, rx: 12 });
+      Kit.svg(noCopy, 'text', { 'class': 'd-label is-quiet is-middle', x: N.x + N.w / 2, y: N.y + N.h / 2 + 8 }, 'no new files');
+
+      // ---- Copy: the existing files, every row written to new files, metadata for those.
+      var oldR = fileGroup(G.oldX[1]);
+      label(oldR.cx, 'existing files');
+      var ay = F.y + F.h / 2;
+      var arrow = Kit.svg(linesG, 'path', { 'class': 'arrow', d: 'M' + G.arrow.x1 + ',' + ay + ' H' + (G.arrow.x2 - 10) });
+      var head = Kit.svg(linesG, 'path', { 'class': 'arrow-head', d: 'M-16,-9 L0,0 L-16,9 Z', transform: 'translate(' + G.arrow.x2 + ' ' + ay + ')' });
+      var newR = fileGroup(G.newX, 'is-new');
+      var newLabel = label(newR.cx, 'new files');
+      var metaR = metadata(newR);
+
+      var place = Array.prototype.slice.call(el.querySelectorAll('.mi-code-place .code-line'));
+      var copy = Array.prototype.slice.call(el.querySelectorAll('.mi-code-copy .code-line'));
+      var typing = { duration: 0.3, stagger: 0.12 };
+
+      var tl = gsap.timeline({ paused: true });
+      function meta(m, pos) {
+        Kit.enter(tl, m.page, { y: -12, duration: 0.45 }, pos);
+        Kit.draw(tl, m.lines, { duration: 0.4, stagger: 0.06 }, '-=0.1');
+        Kit.fade(tl, m.dots, { duration: 0.15, stagger: 0.06 }, '-=0.25');
+      }
+
+      // 1. In place: only new metadata, over the files that are already there.
+      Kit.fade(tl, one('.mi-code-place'), { duration: 0.3 });
+      Kit.type(tl, place, typing, '-=0.1');
+      meta(metaL, '+=0.05');
+      Kit.fade(tl, noCopy, { duration: 0.35 }, '-=0.1');
+      tl.addLabel('in-place');
+
+      // 2. Copy: every row is read and written again, then metadata for the new files.
+      Kit.fade(tl, one('.mi-code-copy'), { duration: 0.3 });
+      Kit.type(tl, copy, typing, '-=0.1');
+      Kit.draw(tl, arrow, { duration: 0.35 }, '+=0.05');
+      Kit.fade(tl, head, { duration: 0.15 }, '-=0.1');
+      Kit.enter(tl, newR.querySelectorAll('use'), { y: 12, duration: 0.4, stagger: 0.06 }, '-=0.05');
+      Kit.fade(tl, newLabel, { duration: 0.3 }, '-=0.2');
+      meta(metaR, '-=0.05');
+      tl.addLabel('copy');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 27, three jobs keep a table healthy. Three small mechanisms side by side; each step types
+ * its procedure into the shared Spark SQL panel and runs one of them:
+ *   rollback  main points at S3, a bad delete; it swings back to S2 (its pointer turns buoy while it
+ *             changes) and the current ring follows; S3 stays in the history
+ *   compact   six small files under S1; copies of them gather into one file (buoy: new) under a
+ *             new snapshot S2 (buoy), which becomes current; S1 keeps its small files (quiet)
+ *   expire    a cut-off between S2 and S3: S1, S2 and the two files only they use turn buoy (this
+ *             is the change) and are deleted; S3, S4 and the files they use stay
+ * Moving groups (the main ref, current rings, file copies) move by attribute transforms.
+ */
+(function () {
+  var STEPS = ['rollback', 'compact', 'expire'];
+
+  var G = {
+    cy: 450, size: 64,
+    back: { xs: [152, 322, 492], ops: ['load', 'update', 'bad delete'], opY: 524, refY: 380 },
+    compact: { s1: 732, s2: 982, small: { w: 32, h: 41, xs: [672, 716, 760], ys: [512, 566] },
+               big: { w: 64, h: 81, y: 506 }, labelY: 640 },
+    expire: { xs: [1312, 1440, 1568, 1696], old: 2, file: { w: 40, h: 51, y: 516 },
+              cut: { x: 1504, y1: 400, y2: 576, labelY: 390 }, labelY: 612 },
+    ring: 8
+  };
+
+  Deck.register('maintenance', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var linksG = one('.mt-links'), filesG = one('.mt-files'), nodesG = one('.mt-nodes'), marksG = one('.mt-marks');
+      var half = G.size / 2, top = G.cy - half, bottom = G.cy + half;
+
+      function link(parent, x1, x2, cls) {
+        return Kit.svg(parent, 'path', { 'class': 'snap-link' + (cls ? ' ' + cls : ''), d: 'M' + (x1 + half) + ',' + G.cy + ' H' + (x2 - half) });
+      }
+      function row(xs, labels) {
+        return xs.map(function (x, i) {
+          if (i > 0) link(linksG, xs[i - 1], x);
+          return Kit.snap(nodesG, x, G.cy, labels ? labels[i] : 'S' + (i + 1), { size: G.size });
+        });
+      }
+      // The buoy current ring, as its own group so it can move.
+      function ring(x) {
+        var g = Kit.svg(marksG, 'g', { 'class': 'snap is-current', transform: 'translate(0 0)' });
+        var r = G.ring;
+        Kit.svg(g, 'rect', { 'class': 'snap-ring', x: x - half - r, y: top - r, width: G.size + 2 * r, height: G.size + 2 * r, rx: 14 });
+        return g;
+      }
+      function move(target, dx, dur, pos) {
+        tl.fromTo(target, { attr: { transform: 'translate(0 0)' } },
+          { attr: { transform: 'translate(' + dx + ' 0)' }, duration: dur, ease: 'power1.inOut', immediateRender: false }, pos);
+      }
+
+      // ---- Roll back: main points at S3, a bad delete.
+      var B = G.back;
+      row(B.xs);
+      B.xs.forEach(function (x, i) {
+        Kit.svg(nodesG, 'text', { 'class': 'd-label is-quiet is-middle', x: x, y: B.opY }, B.ops[i]);
+      });
+      var backRing = ring(B.xs[2]);
+      var main = Kit.svg(marksG, 'g', { transform: 'translate(0 0)' });
+      Kit.svg(main, 'text', { 'class': 'mt-ref is-middle', x: B.xs[2], y: B.refY }, 'main');
+      var mainPtr = Kit.pointer(main, { x: B.xs[2], y: B.refY + 12 }, { x: B.xs[2], y: top });
+
+      // ---- Compact: six small files under S1; one file under a new S2.
+      var C = G.compact;
+      Kit.snap(nodesG, C.s1, G.cy, 'S1', { size: G.size });
+      var compactRing = ring(C.s1);
+      var smalls = [], copies = Kit.svg(filesG, 'g');
+      C.small.ys.forEach(function (y) {
+        C.small.xs.forEach(function (x) { smalls.push(Kit.use(filesG, 'g-file', x, y, C.small.w, C.small.h, 'file')); });
+      });
+      var bigX = C.s2 - C.big.w / 2, bigCx = C.s2, bigCy = C.big.y + C.big.h / 2;
+      var gather = smalls.map(function (f) {
+        var x = Number(f.getAttribute('x')), y = Number(f.getAttribute('y'));
+        var g = Kit.svg(copies, 'g', { transform: 'translate(0 0)' });
+        Kit.use(g, 'g-file', x, y, C.small.w, C.small.h, 'file is-new');
+        return { g: g, dx: bigCx - (x + C.small.w / 2), dy: bigCy - (y + C.small.h / 2) };
+      });
+      var compLink = link(linksG, C.s1, C.s2);
+      var s2 = Kit.snap(nodesG, C.s2, G.cy, 'S2', { size: G.size, cls: 'is-new' });
+      var big = Kit.use(filesG, 'g-file', bigX, C.big.y, C.big.w, C.big.h, 'file is-new');
+      var smallLabel = Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet is-middle', x: C.s1, y: C.labelY }, '6 small files');
+      var bigLabel = Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet is-middle', x: C.s2, y: C.labelY }, '1 file');
+      Kit.pointer(linksG, { x: C.s1, y: bottom }, { x: C.s1, y: C.small.ys[0] });
+      var s2Ptr = Kit.pointer(linksG, { x: C.s2, y: bottom }, { x: C.s2 - 6, y: C.big.y }, 'is-change');
+
+      // ---- Expire: S1..S4, each with the file it wrote; S1's and S2's are no longer current.
+      var E = G.expire, EF = E.file;
+      var exLinks = [];
+      var exNodes = E.xs.map(function (x, i) {
+        if (i > 0) exLinks.push(link(linksG, E.xs[i - 1], x));
+        return Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { size: G.size });
+      });
+      ring(E.xs[3]);
+      var exFiles = [], exPtrs = [], overlays = [];
+      E.xs.forEach(function (x, i) {
+        var isOld = i < E.old;
+        exFiles.push(Kit.use(filesG, 'g-file', x - EF.w / 2, EF.y, EF.w, EF.h, 'file' + (isOld ? ' mt-old' : '')));
+        exPtrs.push(Kit.pointer(linksG, { x: x, y: bottom }, { x: x, y: EF.y }, isOld ? 'mt-quiet' : ''));
+        if (isOld) {
+          overlays.push(Kit.snap(nodesG, x, G.cy, 'S' + (i + 1), { size: G.size, cls: 'mt-expiring' }));
+          overlays.push(Kit.use(filesG, 'g-file', x - EF.w / 2, EF.y, EF.w, EF.h, 'file mt-expiring'));
+        }
+      });
+      var oldLabel = Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet is-middle', x: (E.xs[0] + E.xs[1]) / 2, y: E.labelY }, 'only S1 and S2 use these');
+      var deleted = Kit.svg(filesG, 'text', { 'class': 'd-label is-quiet is-middle', x: (E.xs[0] + E.xs[1]) / 2, y: G.cy + 8 }, 'deleted');
+      var cut = Kit.svg(linksG, 'path', { 'class': 'mt-cut', d: 'M' + E.cut.x + ',' + E.cut.y1 + ' V' + E.cut.y2 });
+      var cutLabel = Kit.svg(linksG, 'text', { 'class': 'd-label is-quiet is-middle', x: E.cut.x, y: E.cut.labelY }, 'cut-off');
+      var going = exNodes.slice(0, E.old)
+        .concat(exFiles.slice(0, E.old))
+        .concat(exPtrs.slice(0, E.old).reduce(function (a, p) { return a.concat([p.line, p.dot]); }, []))
+        .concat(exLinks.slice(0, E.old))
+        .concat([oldLabel]);
+
+      var lines = Array.prototype.slice.call(el.querySelectorAll('.mt-code .code-line'));
+      var typing = { duration: 0.45 };
+
+      var tl = gsap.timeline({ paused: true });
+      // (Kit.draw hides strokes with opacity until they draw; never give them autoAlpha 0 here, or they stay
+      // invisible after the draw.)
+      tl.set([s2, big, bigLabel, overlays, cut, cutLabel, deleted, s2Ptr.dot], { autoAlpha: 0 }, 0);
+      tl.set(gather.map(function (c) { return c.g; }), { autoAlpha: 0 }, 0);
+
+      // 1. Roll back: the main pointer swings from S3 back to S2. Nothing is deleted.
+      Kit.fade(tl, one('.mt-code'), { duration: 0.3 });
+      Kit.type(tl, lines[0], typing, '-=0.1');
+      tl.addLabel('swing', '+=0.05');
+      tl.fromTo(mainPtr.line, { stroke: token('--current') }, { stroke: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'swing');
+      tl.fromTo(mainPtr.dot, { fill: token('--current') }, { fill: token('--buoy'), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'swing');
+      move(main, B.xs[1] - B.xs[2], 0.6, 'swing+=0.15');
+      move(backRing, B.xs[1] - B.xs[2], 0.6, 'swing+=0.15');
+      tl.addLabel('rollback');
+
+      // 2. Compact: the small files' rows are written into one file, in a new snapshot.
+      Kit.type(tl, lines[1], typing);
+      tl.addLabel('merge', '+=0.05');
+      tl.fromTo(gather.map(function (c) { return c.g; }), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01, immediateRender: false }, 'merge');
+      gather.forEach(function (c) {
+        tl.fromTo(c.g, { attr: { transform: 'translate(0 0)' } },
+          { attr: { transform: 'translate(' + c.dx + ' ' + c.dy + ')' }, duration: 0.65, ease: 'power1.inOut', immediateRender: false }, 'merge');
+      });
+      tl.fromTo(smalls, { opacity: 1 }, { opacity: 0.4, duration: 0.4, ease: 'power1.inOut', immediateRender: false }, 'merge+=0.1');
+      Kit.fade(tl, big, { duration: 0.25 }, 'merge+=0.5');
+      tl.fromTo(gather.map(function (c) { return c.g; }), { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.2, ease: 'power1.inOut', immediateRender: false }, 'merge+=0.6');
+      Kit.draw(tl, compLink, { duration: 0.35 }, 'merge+=0.55');
+      Kit.enter(tl, s2, { y: 10, duration: 0.4 }, 'merge+=0.7');
+      Kit.draw(tl, s2Ptr.line, { duration: 0.25 }, 'merge+=0.85');
+      Kit.fade(tl, s2Ptr.dot, { duration: 0.15 }, 'merge+=1.05');
+      Kit.fade(tl, bigLabel, { duration: 0.3 }, '<');
+      move(compactRing, C.s2 - C.s1, 0.6, 'merge+=1.0');
+      tl.addLabel('compact');
+
+      // 3. Expire: snapshots older than the cut-off go, with the files only they use.
+      Kit.type(tl, lines[2], typing);
+      Kit.fade(tl, [cut, cutLabel], { duration: 0.35 }, '+=0.05');
+      tl.fromTo(overlays, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: 'power1.inOut', immediateRender: false }, '+=0.1');
+      tl.fromTo(going.concat(overlays), { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.5, ease: 'power1.inOut', immediateRender: false }, '+=0.25');
+      Kit.fade(tl, deleted, { duration: 0.35 }, '-=0.1');
+      tl.addLabel('expire');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 28, what we gained. Slide 11's four themes as rows: the problem with folders of files on
+ * the left (crossed, as on slide 11) is on screen from the start; each step answers one theme on
+ * the right, ticking it as slide 6 ticks its checklist.
+ */
+(function () {
+  var STEPS = ['correctness', 'performance', 'flexibility', 'history'];
+
+  Deck.register('gained', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var tl = gsap.timeline({ paused: true });
+
+      Array.prototype.forEach.call(el.querySelectorAll('.gn-rows li'), function (li, i) {
+        var cell = li.querySelector('.gn-new');
+        var box = cell.querySelector('.check-box');
+        tl.fromTo(box,
+          { fill: token('--ice'), stroke: token('--abyss-40') },
+          { fill: token('--glacier-35'), stroke: token('--current'), duration: 0.3, ease: 'power2.out' });
+        Kit.draw(tl, cell.querySelector('.check-mark'), { duration: 0.4, ease: 'power2.out' }, '<0.1');
+        Kit.enter(tl, cell.querySelector('span'), { y: 10, duration: 0.4 }, '<');
+        tl.addLabel(STEPS[i]);
+      });
       return tl;
     }
   });

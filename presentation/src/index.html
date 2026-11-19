@@ -870,6 +870,285 @@
       </aside>
     </section>
 
+    <!-- 23. Schema evolution by field id ============================================= -->
+    <section class="slide" data-id="schema-evolution" data-title="Schema evolution" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>Columns are tracked by id, not by name</h1>
+      <!-- SQL above the water; below it, the schema in the table's metadata file (one card per
+           column: its id and its name) and the data files, which never move. Cards and files are
+           drawn by slides/23-schema-evolution.js; the ids are the lab table's real field ids. -->
+      <div class="code is-lines at sv-code" style="left: 120px; top: 232px; width: 1340px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ADD COLUMNS (promo_code STRING)</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch RENAME COLUMN customer_id TO user_id</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ALTER COLUMN promo_code AFTER event_id</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch DROP COLUMN session_id</span>
+      </div>
+      <svg class="stage-svg sv-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="sv-label">
+        <title id="sv-label">The table's schema, kept in its metadata file: each column has a permanent id, 1 product_id, 2 event_id, 3 event_ts, 4 customer_id, 5 session_id, and 6 to 20 for fifteen more. Adding promo_code gives it id 21. Renaming customer_id to user_id keeps id 4. Moving promo_code after event_id changes only the order. Dropping session_id removes id 5. The data files below never change.</title>
+        <g class="sv-page"></g>
+        <g class="sv-cards"></g>
+        <g class="sv-files"></g>
+      </svg>
+      <div class="sv-note at" style="left: 560px; top: 830px">
+        <p class="item-name">Data files stay as they are</p>
+        <p class="item-line">Each change writes one new metadata file: no new snapshot, nothing rewritten</p>
+      </div>
+      <aside class="notes">
+        <p>Iceberg gives every column a permanent id, kept in the table’s metadata and in every data file it writes, and readers match columns by that id, not by name or position. These are your lab table’s real ids: product_id is 1, event_id is 2, and so on up to 20.</p>
+        <p>Adding promo_code gives it the next free id, 21, and since the old files have no column 21, their rows simply read it as NULL.</p>
+        <p>Renaming customer_id to user_id changes only the name next to id 4, and moving a column changes only the order. Dropping session_id retires id 5 for good: it is never reused, so old files can’t be misread.</p>
+        <p>Each statement writes one new metadata file: no data file is rewritten and no snapshot is added, and older snapshots are still read with the columns they had.</p>
+        <p>These statements run on a scratch copy. In notebook 03 you’ll add promo_code and experiment_id to your own table with ADD COLUMNS, check that the number of snapshots doesn’t change, and find the new metadata file.</p>
+      </aside>
+    </section>
+
+    <!-- 24. Hidden partitioning ======================================================== -->
+    <section class="slide" data-id="hidden-partitioning" data-title="Hidden partitioning" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>Filter on the timestamp, skip the days</h1>
+      <!-- The table is created with days(event_ts); the query filters on event_ts only, and only
+           the matching day's file is read. Day partitions and row counts are those of a copy of the
+           lab table (verified). Drawn by slides/24-hidden-partitioning.js. -->
+      <div class="code is-lines at hp-code hp-code-ddl" style="left: 120px; top: 232px; width: 820px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">CREATE TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">USING iceberg</span>
+        <span class="code-line">PARTITIONED BY (days(event_ts))</span>
+        <span class="code-line">AS SELECT * FROM open_lakehouse.events_enriched</span>
+      </div>
+      <div class="code is-lines at hp-code hp-code-query" style="left: 980px; top: 232px; width: 820px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">SELECT count(*)</span>
+        <span class="code-line">FROM open_lakehouse.events_scratch</span>
+        <span class="code-line">WHERE event_ts &gt;= '2026-10-03'</span>
+        <span class="code-line">  AND event_ts &lt;  '2026-10-04'</span>
+      </div>
+      <svg class="stage-svg hp-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="hp-label">
+        <title id="hp-label">A table created with PARTITIONED BY days(event_ts): Iceberg puts each row in the partition of its day, 2026-10-01 to 2026-10-07, one data file each. A query that filters only on event_ts, from 3 to 4 October, reads the one file of 2026-10-03, 325 rows, and skips the other six.</title>
+        <g class="hp-parts"></g>
+        <g class="hp-lines"></g>
+      </svg>
+      <div class="hp-read at" style="left: 120px; top: 818px">
+        <p class="item-name">1 of 7 files read</p>
+        <p class="item-line">The filter on event_ts is enough: Iceberg maps it to the day</p>
+      </div>
+      <p class="body bottom-line hp-hive at">Hive-style tables need their own date column, and queries must filter on it to skip days.</p>
+      <aside class="notes">
+        <p>Partitioning groups a table’s files by a value, here the day, so a query about one day can skip the files of every other day.</p>
+        <p>With PARTITIONED BY days(event_ts), Iceberg works out each row’s day from event_ts as it writes, and records each file’s day in the metadata: there is no extra column to fill in.</p>
+        <p>The query filters on event_ts only, and Iceberg turns that range into the day 2026-10-03. On a copy of the lab table it read 1 file of 7 and counted 325 rows.</p>
+        <p>In a Hive-style table, the day is a separate column that every writer must fill in and every query must filter on, or it reads everything.</p>
+        <p>Your lab table is partitioned by an event_date column that notebook 01 derives from event_ts. That works, but you filter on event_date to use the partitions; a filter on event_ts alone still skipped files in our test, thanks to the statistics each manifest keeps per file, but only days(event_ts) makes partition pruning automatic.</p>
+        <p>You’ll see the event_date folders in notebook 01; days(event_ts) itself isn’t in the lab, so try it later on a scratch table.</p>
+      </aside>
+    </section>
+
+    <!-- 25. Partition evolution ========================================================= -->
+    <section class="slide" data-id="partition-evolution" data-title="Partition evolution" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>Change the partitioning without a rewrite</h1>
+      <!-- Old data in month partitions; the partition field is replaced; new data lands in day
+           partitions; one query spans both. Matches the scratch-table test (5 of 13 files read).
+           Drawn by slides/25-partition-evolution.js. -->
+      <div class="code is-lines at pe-code pe-code-alter" style="left: 120px; top: 232px; width: 820px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">REPLACE PARTITION FIELD months(event_ts)</span>
+        <span class="code-line">WITH days(event_ts)</span>
+      </div>
+      <div class="code is-lines at pe-code pe-code-query" style="left: 980px; top: 232px; width: 820px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">SELECT count(*)</span>
+        <span class="code-line">FROM open_lakehouse.events_scratch</span>
+        <span class="code-line">WHERE event_ts &gt;= '2026-09-15'</span>
+        <span class="code-line">  AND event_ts &lt;  '2026-10-05'</span>
+      </div>
+      <svg class="stage-svg pe-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="pe-label">
+        <title id="pe-label">Older data, July to September 2026, sits in month partitions, one file per month. The partition field is replaced: months of event_ts become days of event_ts, and no existing file changes. New data, 1 to 10 October, lands in day partitions. A query from 15 September to 5 October reads September's month file and the files of 1 to 4 October, 5 files of 13.</title>
+        <g class="pe-blocks"></g>
+        <g class="pe-lines"></g>
+      </svg>
+      <div class="pe-read at" style="left: 120px; top: 892px">
+        <p class="item-name">5 of 13 files read</p>
+        <p class="item-line">September as one month file, then four day files</p>
+      </div>
+      <aside class="notes">
+        <p>Tables grow, and the partitioning that suited them last year may not suit them now: here, monthly partitions were fine until the data grew, and now we want daily ones.</p>
+        <p>REPLACE PARTITION FIELD changes the table’s partition spec in its metadata only. The existing files keep their month partitions and nothing is rewritten.</p>
+        <p>New data is written with the new spec, one partition per day, and the table keeps both specs side by side.</p>
+        <p>A query plans each part with its own spec: on our scratch table, this range read September’s whole month file plus four day files, 5 files of 13, and skipped the other 8. In Trino the same change is ALTER TABLE with SET PROPERTIES partitioning = ARRAY['day(event_ts)'].</p>
+        <p>With folders of files, changing the partitioning meant rewriting the whole table into new folders. Not in the lab: try it later on a scratch table.</p>
+      </aside>
+    </section>
+
+    <!-- 26. Getting existing tables in ================================================== -->
+    <section class="slide" data-id="migration" data-title="Getting existing tables in" data-layout="content">
+      <h1>Getting existing tables into Iceberg</h1>
+      <!-- Left: in place (new metadata over the existing files). Right: a copy (new metadata and
+           new files). The in-place procedures need a Hive catalog, so their panel says it doesn't
+           run in the lab; CTAS and RTAS were verified. Drawn by slides/26-migration.js. -->
+      <div class="mi-head at" style="left: 120px; top: 250px">
+        <p class="item-name">In place</p>
+        <p class="item-line">Only new metadata; the files stay as they are</p>
+      </div>
+      <div class="mi-head at" style="left: 1000px; top: 250px">
+        <p class="item-name">Copy</p>
+        <p class="item-line">Every row is read and written to new files</p>
+      </div>
+      <svg class="stage-svg mi-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mi-label">
+        <title id="mi-label">The same existing table, four data files, brought into Iceberg two ways. In place: new Iceberg metadata is written that points at the existing files, which stay as they are. Copy: every row is read and written to new data files, with new metadata pointing at them; the existing files are left alone.</title>
+        <g class="mi-water"></g>
+        <g class="mi-files"></g>
+        <g class="mi-lines"></g>
+      </svg>
+      <div class="code is-lines at mi-code mi-code-place" style="left: 120px; top: 668px; width: 800px">
+        <span class="code-tag">Spark procedures, for Hive-catalog tables; not in this lab</span>
+        <span class="code-line">CALL spark_catalog.system.snapshot(</span>
+        <span class="code-line">  'db.events', 'db.events_test')</span>
+        <span class="code-line">CALL spark_catalog.system.migrate('db.events')</span>
+        <span class="code-line">CALL spark_catalog.system.add_files(</span>
+        <span class="code-line">  'db.events_iceberg', 'db.events')</span>
+      </div>
+      <div class="code is-lines at mi-code mi-code-copy" style="left: 1000px; top: 668px; width: 800px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">CREATE TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">USING iceberg PARTITIONED BY (days(event_ts))</span>
+        <span class="code-line">AS SELECT * FROM &lt;existing_table&gt;</span>
+        <span class="code-line">REPLACE TABLE open_lakehouse.events_scratch</span>
+        <span class="code-line">USING iceberg AS SELECT * FROM &lt;existing_table&gt;</span>
+      </div>
+      <aside class="notes">
+        <p>Most teams start with tables that already exist, often Hive tables of Parquet files, and there are two ways to bring them into Iceberg.</p>
+        <p>In place, Iceberg’s Spark procedures write only new metadata that points at the existing files: snapshot makes a test copy and leaves the old table alone, migrate replaces the old table with an Iceberg table of the same name, and add_files adds the files to an Iceberg table you already have. That is fast, but the files keep their old layout, and the procedures need the old table in a Hive catalog, which this lab doesn’t have.</p>
+        <p>The other way is a copy. CREATE TABLE … AS SELECT reads every row and writes new files, so you choose the partitioning and file sizes as you go, and REPLACE TABLE … AS SELECT does the same to an existing Iceberg table in one commit, keeping its history.</p>
+        <p>A copy costs time and storage, but the result is a freshly laid out table, and the old one stays untouched until you drop it.</p>
+        <p>The in-place procedures aren’t in the lab. Notebook 03’s rollback exercise makes its scratch copy with exactly this CREATE TABLE … AS SELECT form, so try REPLACE TABLE later on a scratch table like that one.</p>
+      </aside>
+    </section>
+
+    <!-- 27. Keeping tables healthy ====================================================== -->
+    <section class="slide" data-id="maintenance" data-title="Keeping tables healthy" data-layout="content">
+      <h1>Three jobs keep a table healthy</h1>
+      <!-- Three small mechanisms side by side, one per step, each with its own procedure typed
+           into the shared Spark SQL panel: a rollback (the main pointer swings back), compaction
+           (small files become one, in a new snapshot) and expiry (old snapshots and the files only
+           they use are deleted). Drawn by slides/27-maintenance.js. -->
+      <div class="mt-head at" style="left: 120px; top: 250px">
+        <p class="item-name">Roll back</p>
+        <p class="item-line">Undo a bad write</p>
+      </div>
+      <div class="mt-head at" style="left: 700px; top: 250px">
+        <p class="item-name">Compact</p>
+        <p class="item-line">Merge small files into big ones</p>
+      </div>
+      <div class="mt-head at" style="left: 1280px; top: 250px">
+        <p class="item-name">Expire snapshots</p>
+        <p class="item-line">Delete old snapshots and their files</p>
+      </div>
+      <svg class="stage-svg mt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mt-label">
+        <title id="mt-label">Three maintenance jobs. Roll back: the table's main pointer moves from S3, a bad delete, back to S2; S3 is kept until it expires. Compact: six small files are rewritten into one file, committed as a new snapshot, S2; S1 keeps the small files. Expire snapshots: S1 and S2 are older than the cut-off, so they are removed, together with the files that only they used; S3 and S4 and their files stay.</title>
+        <g class="mt-links"></g>
+        <g class="mt-files"></g>
+        <g class="mt-nodes"></g>
+        <g class="mt-marks"></g>
+      </svg>
+      <div class="code is-lines at mt-code" style="left: 120px; top: 772px; width: 1680px">
+        <span class="code-tag">Spark SQL</span>
+        <span class="code-line">CALL iceberg.system.rollback_to_snapshot('open_lakehouse.events_scratch', &lt;snapshot_id&gt;)</span>
+        <span class="code-line">CALL iceberg.system.rewrite_data_files('open_lakehouse.events_scratch')</span>
+        <span class="code-line">CALL iceberg.system.expire_snapshots('open_lakehouse.events_scratch', TIMESTAMP '2026-11-12')</span>
+      </div>
+      <aside class="notes">
+        <p>Iceberg never changes a file in place, so a busy table collects old snapshots, old files and many small files, and three jobs keep it in shape.</p>
+        <p>A rollback makes an earlier snapshot current again, the undo for a bad write. Nothing is deleted: the bad snapshot stays in the history until it expires.</p>
+        <p>Compaction, rewrite_data_files in Spark or ALTER TABLE … EXECUTE optimize in Trino, rewrites many small files into a few large ones and commits a new snapshot, so reads open fewer files while older snapshots keep the small ones.</p>
+        <p>Expiry removes the snapshots older than a cut-off, always keeping the current one, then deletes the files that no remaining snapshot uses; on our scratch table it deleted the 7 small files a compaction had replaced. Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
+        <p>Never expire snapshots on your lab table: notebook 03 reads its first snapshot, which expiry would delete.</p>
+        <p>You can try the rollback in notebook 03’s optional part, on a scratch copy; compaction and expiry aren’t in the lab, so try them later on a scratch table.</p>
+      </aside>
+    </section>
+
+    <!-- 28. What we gained ============================================================== -->
+    <section class="slide" data-id="gained" data-title="What we gained" data-layout="content">
+      <h1>What we gained</h1>
+      <!-- Slide 11's four themes again: the problem with folders of files on the left (crossed, as
+           on slide 11), Iceberg's answer on the right, ticked one theme per step. -->
+      <p class="item-line gn-col at" style="left: 520px; top: 268px">Folders of files</p>
+      <p class="item-line gn-col gn-col-ice at" style="left: 1120px; top: 268px">Iceberg table</p>
+      <ul class="gn-rows at" style="left: 120px; top: 330px">
+        <li><p class="item-name">Correctness</p>
+          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Readers can see half-written data</span></p>
+          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Atomic commits: all of a change or none</span></p></li>
+        <li><p class="item-name">Performance</p>
+          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Every query lists folders</span></p>
+          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>File lists and stats come from metadata</span></p></li>
+        <li><p class="item-name">Flexibility</p>
+          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>New partitioning rewrites the table</span></p>
+          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Schema and partitions change in metadata</span></p></li>
+        <li><p class="item-name">History</p>
+          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Only the current state</span></p>
+          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Time travel, rollback, branches and tags</span></p></li>
+      </ul>
+      <aside class="notes">
+        <p>These are the four themes from Part 2 again, with the problem on the left and Iceberg’s answer on the right, one per press.</p>
+        <p>Correctness: every change is one atomic commit, so readers see a whole snapshot and never half a job.</p>
+        <p>Performance: engines read the file list and column statistics from the metadata instead of listing folders, and skip the files that can’t match.</p>
+        <p>Flexibility: the schema and the partitioning live in the metadata, so both can change without rewriting data.</p>
+        <p>History: every snapshot stays readable until it expires, which gives you time travel, rollback, branches and tags.</p>
+        <p>You’ll lean on all four in the lab, most of all in notebooks 01 and 03.</p>
+      </aside>
+    </section>
+
+    <!-- 29. Summary ======================================================================= -->
+    <section class="slide" data-id="summary" data-title="Summary" data-layout="waterline" style="--waterline-y: 580px">
+      <h1>What an open table format gives you</h1>
+      <!-- The answer to slide 12: the same picture and waterline, with the missing layer between
+           the table and its files now filled in, and engines on the table. Two benefits people
+           see above the water, two that come from below it. Static. -->
+      <div class="sm-row at" style="left: 120px; top: 300px">
+        <p class="item-name">Many engines, one copy</p>
+        <p class="item-line">Spark, Trino and others share the same table</p>
+      </div>
+      <div class="sm-row at" style="left: 120px; top: 432px">
+        <p class="item-name">Data you can trust</p>
+        <p class="item-line">Atomic commits, time travel, changes without rewrites</p>
+      </div>
+      <div class="sm-row at" style="left: 120px; top: 640px">
+        <p class="item-name">Performance at scale</p>
+        <p class="item-line">Metadata plans each query; no folder listings</p>
+      </div>
+      <div class="sm-row at" style="left: 120px; top: 772px">
+        <p class="item-name">Open, no lock-in</p>
+        <p class="item-line">A public spec over open files, developed at Apache</p>
+      </div>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="sm-label">
+        <title id="sm-label">Spark, Trino and Flink all use one table, which rests on the waterline. Below the water, the Iceberg metadata tracks the table's data files: the layer that was missing on the slide about what we needed is now in place.</title>
+        <path class="pointer" d="M1240,392 C1240,431 1330,431 1330,470"/><circle class="pointer-dot" cx="1330" cy="470" r="6"/>
+        <path class="pointer" d="M1400,392 V470"/><circle class="pointer-dot" cx="1400" cy="470" r="6"/>
+        <path class="pointer" d="M1560,392 C1560,431 1470,431 1470,470"/><circle class="pointer-dot" cx="1470" cy="470" r="6"/>
+        <text class="d-label is-quiet is-end" x="1266" y="566">one table</text>
+        <use href="#g-table" x="1290" y="476" width="220" height="104"/>
+        <path class="pointer" d="M1400,580 V636"/><circle class="pointer-dot" cx="1400" cy="636" r="6"/>
+        <rect class="sm-meta" x="1200" y="644" width="400" height="88" rx="14"/>
+        <text class="d-label is-strong is-middle" x="1400" y="697">Iceberg metadata</text>
+        <path class="pointer" d="M1400,732 V786"/><circle class="pointer-dot" cx="1400" cy="786" r="6"/>
+        <use href="#g-file" class="file" x="1213" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1279" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1345" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1411" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1477" y="792" width="44" height="56"/>
+        <use href="#g-file" class="file" x="1543" y="792" width="44" height="56"/>
+      </svg>
+      <span class="chip sm-chip at" style="left: 1240px; top: 340px">Spark</span>
+      <span class="chip sm-chip at" style="left: 1400px; top: 340px">Trino</span>
+      <span class="chip sm-chip at" style="left: 1560px; top: 340px">Flink</span>
+      <aside class="notes">
+        <p>To sum up this part: Iceberg keeps the simple picture of one table above the water, and does the bookkeeping below it.</p>
+        <p>Many engines can share one copy of the data, as Spark and Trino do in this lab, and the data stays trustworthy: atomic commits, time travel and rollback, and schema and partition changes without rewrites.</p>
+        <p>Performance at scale comes from the metadata: file lists, partition values and column statistics let an engine plan a query without listing folders.</p>
+        <p>And it’s open: a public specification over open file formats such as Parquet, developed as an Apache project, so your data isn’t tied to one vendor or one engine.</p>
+        <p>This is the layer that was missing at the end of Part 2. Next: your lab, where you’ll see all of it on your own laptop.</p>
+      </aside>
+    </section>
+
   </main>
 </div>
 <script src="../vendor/gsap.min.js"></script>
@@ -891,5 +1170,11 @@
 <script src="slides/20-merge.js"></script>
 <script src="slides/21-time-travel.js"></script>
 <script src="slides/22-branches-tags.js"></script>
+<script src="slides/23-schema-evolution.js"></script>
+<script src="slides/24-hidden-partitioning.js"></script>
+<script src="slides/25-partition-evolution.js"></script>
+<script src="slides/26-migration.js"></script>
+<script src="slides/27-maintenance.js"></script>
+<script src="slides/28-gained.js"></script>
 </body>
 </html>
