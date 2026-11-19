@@ -25,7 +25,7 @@
  *   viewBox="0 0 1920 1080"> so SVG units equal stage pixels and line up with HTML placed
  *   with .at + inline left/top. Keep everything inside the stage (Deck.audit checks it).
  *
- *   Text:  .lede (36px subhead), .body (32px), .quiet (secondary colour), .mono,
+ *   Text:  .body (32px), .quiet (secondary colour), .mono,
  *          .source (24px attribution, bottom-left), .label (26px HTML diagram label),
  *          .bottom-line (with .at: a slide's one line of text at the bottom-left, top 952px;
  *                             .body for a takeaway, .item-line for a quiet fact)
@@ -73,7 +73,7 @@
  *                             .snap.is-pending: dashed (written but not committed yet).
  *                             Kit.snap() builds one at any size. A "current" marker that moves
  *                             is a <g class="snap is-current"> holding only the ring (slides 17-18)
- *          .snap-link         line from a snapshot to its parent; .is-pending dashed, .is-quiet
+ *          .snap-link         line from a snapshot to its parent; .is-pending dashed
  *          Kit.page()         a metadata file drawn at any size, to hold snapshots (slides 14, 16)
  *          .pointer + .pointer-dot   reference line with a dot head (r="6"); .is-change: buoy
  *          .arrow + .arrow-head      data-flow line and its head; the head is a path drawn with
@@ -83,7 +83,7 @@
  *                             <rect fill="url(#g-water)"> (or url(#g-water-fade) to fade out)
  *          .d-label           24px diagram text; .is-quiet, .is-strong, .is-big (26px),
  *                             .on-dark, .mono, .is-end, .is-middle (text-anchor)
- *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
+ *          .d-rule            hairline (abyss 12%)
  *   Motion and drawing helpers: src/kit.js (window.Kit: draw, enter, fade, type, use, svg, curve,
  *          pointer, snap, page, odometer, roll, box).
  */
@@ -128,7 +128,7 @@
   --fs-display: 128px;  /* title slide headline only */
   --fs-divider: 104px;  /* divider headline */
   --fs-h1: 80px;        /* slide headline */
-  --fs-sub: 36px;       /* subhead, lede */
+  --fs-sub: 36px;       /* subhead */
   --fs-body: 32px;      /* body text */
   --fs-name: 34px;      /* .item-name */
   --fs-line: 28px;      /* .item-line */
@@ -529,7 +529,6 @@ kbd {
 
 /* 4.2 Text. */
 .at { position: absolute; }                         /* place with inline left/top in stage px */
-.lede { font-size: var(--fs-sub); line-height: 1.3; color: var(--text-2); }
 .body { font-size: var(--fs-body); line-height: 1.35; }
 .label { font-size: var(--fs-label); line-height: 1.3; }
 .item-name { font: 600 var(--fs-name)/1.2 var(--font-body); color: var(--abyss); }
@@ -634,7 +633,6 @@ kbd {
 .d-label.is-end { text-anchor: end; }
 .d-label.is-middle { text-anchor: middle; }
 .d-rule { stroke: var(--abyss-12); stroke-width: 2; }
-.d-quiet-stroke { stroke: var(--abyss-40); }
 
 /* Files. The symbols read custom properties that the <use class="file"> element sets. */
 .file { --file-fill: var(--glacier-35); --file-stroke: var(--current); --file-ink: var(--current); }
@@ -679,7 +677,6 @@ kbd {
 .snap.is-pending text { fill: var(--text-2); }
 .snap-link { fill: none; stroke: var(--current); stroke-width: 2.5; stroke-linecap: round; }  /* to the parent */
 .snap-link.is-pending { stroke-dasharray: 8 9; }
-.snap-link.is-quiet { stroke: var(--abyss-40); }
 .pointer { fill: none; stroke: var(--current); stroke-width: 2.5; stroke-linecap: round; }
 .pointer-dot { fill: var(--current); }                                    /* r="6" */
 .pointer.is-change { stroke: var(--buoy); }

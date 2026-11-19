@@ -550,10 +550,9 @@
       </svg>
       <aside class="notes">
         <p>This is what sits under the water of one Iceberg table, built from the top down in the order an engine reads it.</p>
-        <p>The catalog, which is the Iceberg REST catalog in the lab, stores only the table’s name and a pointer to its current metadata file. That metadata file is JSON: it holds the schema, the partitioning and the list of snapshots. Each snapshot points to a manifest list, which names the manifests that make up that version of the table.</p>
-        <p>Each manifest lists data files with their partition values, row counts and column statistics, and the data files themselves are plain Parquet.</p>
-        <p>The last press is a second commit, and the writer works from the bottom up: new data files, a new manifest, a new manifest list that reuses the two old manifests, and a v2 metadata file that lists both snapshots. Only then does the catalog swap its one pointer from v1 to v2, in a single atomic step, and nothing old is changed or deleted, which is what makes time travel possible.</p>
-        <p>In notebook 01 you’ll find these files in the table’s metadata folder in the storage console, as files ending in .metadata.json and .avro, and in notebook 03 you’ll read an older snapshot.</p>
+        <p>The catalog, which is the Iceberg REST catalog in the lab, stores only the table’s name and a pointer to its current metadata file. That metadata file is JSON: it holds the schema, the partitioning and the list of snapshots. Each snapshot points to a manifest list, which names the manifests that make up that version of the table. Each manifest lists data files with their partition values, row counts and column statistics, and the data files themselves are plain Parquet.</p>
+        <p>The last press is a second commit, and the writer works from the bottom up: new data files, a new manifest and a new manifest list that reuses the two old manifests, then it asks the catalog to commit. The catalog writes v2.metadata.json, which lists both snapshots, and swaps its one pointer from v1 to v2 in a single atomic step. Nothing old is changed or deleted, which is what makes time travel possible.</p>
+        <p>In notebook 01 you’ll find these files in the storage console, in the table’s metadata folder, ending in .metadata.json and .avro; in notebook 03 you’ll read an older snapshot.</p>
       </aside>
     </section>
 
@@ -638,7 +637,7 @@
       </div>
       <div class="dc-callout dc-callout-5 at" style="top: 942px" data-layer="data">
         <p class="item-name">Plain Parquet files</p>
-        <p class="item-line">Open files that any engine can read</p>
+        <p class="item-line">Open files that any Iceberg engine can read</p>
       </div>
       <aside class="notes">
         <p>Each layer of the tree buys you something, one per press.</p>
@@ -691,9 +690,9 @@
       <p class="body bottom-line cf-rule at">One atomic swap of the catalog pointer decides who wins.</p>
       <aside class="notes">
         <p>Iceberg uses optimistic concurrency: writers don’t lock the table, and each one works from the snapshot that was current when it started. Here both writers start from S1.</p>
-        <p>Writer 1 finishes first, and the catalog swaps the table’s pointer from S1 to S2. Writer 2 then asks the catalog to replace S1 with its own snapshot, but the pointer now says S2, so the catalog refuses: that check-and-swap in one step is what keeps commits atomic.</p>
-        <p>Writer 2 doesn’t start over: it refreshes, checks that Writer 1’s changes don’t clash with its own, re-applies its changes on top of S2, reusing the data files it already wrote, and commits S3. Two appends never clash, so a retry like this succeeds; if both writers changed the same rows, for example with overlapping updates or deletes, the check fails and the second job must be rerun.</p>
-        <p>These guarantees hold per table: Iceberg does not make a change across several tables atomic. The lab runs one writer at a time, but every commit you make in notebook 03 goes through this same swap.</p>
+        <p>Writer 1 finishes first, and the catalog swaps the table’s pointer to the metadata file whose current snapshot is S2. Writer 2 then asks the catalog to commit on top of S1, but the current snapshot is now S2, so the catalog refuses: that check-and-swap in one step is what keeps commits atomic.</p>
+        <p>Writer 2 doesn’t start over: it refreshes, checks that Writer 1’s changes don’t clash with its own, re-applies its changes on top of S2, reusing the data files it already wrote, and commits S3. Two appends never clash, so a retry like this succeeds; if both rewrote or deleted from the same data files (on a copy-on-write table even different rows in one file count), the check fails and the second job must be rerun.</p>
+        <p>These guarantees hold per table: Spark and Trino commit one table at a time. The lab runs one writer at a time, but every commit you make in notebook 03 goes through this same swap.</p>
       </aside>
     </section>
 
@@ -729,11 +728,10 @@
       </div>
       <p class="body bottom-line cm-uses at">Used for GDPR deletes, corrections and upserts; delete files need format v2.</p>
       <aside class="notes">
-        <p>Changing single rows is an everyday job for a table: honouring a GDPR deletion request, fixing a wrong value, or upserting a batch of changes.</p>
-        <p>Copy-on-write, on the left, writes a new copy of every data file that holds a changed row, and the next snapshot uses the copy instead of the old file, which stays for older snapshots. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and readers merge them at query time.</p>
-        <p>So copy-on-write makes writes slower and keeps reads fast, while merge-on-read makes small writes cheap and reads do extra work until a compaction rewrites the files. On a copy of the lab’s table, changing one row with copy-on-write rewrote a 325-row file; merge-on-read wrote one small delete file and a one-row data file.</p>
-        <p>Delete files came with version 2 of the format. Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties; Trino writes delete files for its row-level changes whatever the table says, though a DELETE that covers whole partitions just drops their files.</p>
-        <p>Your lab table is format version 2 and copy-on-write, set when notebook 01 creates it; in notebook 03 you’ll see the rewritten files appear in the storage console.</p>
+        <p>Changing single rows is an everyday job: honouring a GDPR deletion request, fixing a wrong value, or upserting a batch of changes. Copy-on-write, on the left, writes a new copy of every data file that holds a changed row; the next snapshot uses the copy, and the old file stays for older snapshots. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and readers merge them at query time.</p>
+        <p>Copy-on-write makes writes slower and keeps reads fast; merge-on-read makes small writes cheap, and reads do extra work until a compaction rewrites the files. On a copy of the lab table, changing one row with copy-on-write rewrote a 325-row file; merge-on-read wrote a small delete file and a one-row data file.</p>
+        <p>Delete files came with version 2 of the format. Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties; Trino writes delete files whatever the table says, though a DELETE that covers whole partitions just drops their files.</p>
+        <p>Your lab table is format version 2 and copy-on-write, set by notebook 01; in notebook 03 you’ll see the rewritten files in the storage console.</p>
       </aside>
     </section>
 
@@ -862,10 +860,8 @@
       </div>
       <aside class="notes">
         <p>A branch is a named line of snapshots and a tag is a name fixed to one snapshot, much like in git; every table already has one branch, main, which normal reads and writes use.</p>
-        <p>Creating the audit branch adds only a name. A write that names the branch, like this DELETE on branch_audit, commits a snapshot that only the branch sees, so the table’s readers stay on S4 while you check the change.</p>
-        <p>That pattern is called write-audit-publish: if the checks pass and main hasn’t moved, the fast_forward procedure moves main up to the branch.</p>
-        <p>The tag eom-2026-10 marks the snapshot from the end of October, so a month-end report can be rerun on exactly that data. Retention says how long a name is kept: snapshot expiry never removes the snapshot a branch or tag points to, and it drops the name once that snapshot is older than the retention.</p>
-        <p>You read a branch or a tag by name, with VERSION AS OF 'audit' in Spark SQL or FOR VERSION AS OF 'eom-2026-10' in Trino.</p>
+        <p>Creating the audit branch adds only a name. A write that names the branch, like this DELETE on branch_audit, commits a snapshot that only the branch sees, so the table’s readers stay on S4 while you check the change. That pattern is called write-audit-publish: if the checks pass and main hasn’t moved, the fast_forward procedure moves main up to the branch.</p>
+        <p>The tag eom-2026-10 marks the snapshot from the end of October, so a month-end report can be rerun on exactly that data. Retention says how long a name is kept: snapshot expiry never removes the snapshot a branch or tag points to, and it drops the name once that snapshot is older than the retention. You read a branch or a tag by name: VERSION AS OF 'audit' in Spark SQL, FOR VERSION AS OF 'eom-2026-10' in Trino.</p>
         <p>Not in the lab: try it later on a scratch copy, as notebook 03’s rollback exercise does, with CREATE TABLE open_lakehouse.events_scratch USING iceberg AS SELECT * FROM open_lakehouse.events_enriched, and drop it with PURGE when you’re done.</p>
       </aside>
     </section>
@@ -933,12 +929,11 @@
       </div>
       <p class="body bottom-line hp-hive at">Hive-style tables need their own date column, and queries must filter on it to skip days.</p>
       <aside class="notes">
-        <p>Partitioning groups a table’s files by a value, here the day, so a query about one day can skip the files of every other day.</p>
-        <p>With PARTITIONED BY days(event_ts), Iceberg works out each row’s day from event_ts as it writes, and records each file’s day in the metadata: there is no extra column to fill in.</p>
+        <p>Partitioning groups a table’s files by a value, here the day, so a query about one day can skip the files of every other day. With PARTITIONED BY days(event_ts), Iceberg works out each row’s day from event_ts as it writes, and records each file’s day in the metadata: there is no extra column to fill in.</p>
         <p>The query filters on event_ts only, and Iceberg turns that range into the day 2026-10-03: on a copy of the lab table it read 1 file of 7 and counted 325 rows.</p>
         <p>In a Hive-style table, the day is a separate column that every writer must fill in and every query must filter on, or it reads everything.</p>
-        <p>Your lab table is partitioned by an event_date column that notebook 01 derives from event_ts. That works, but you filter on event_date to use the partitions; a filter on event_ts alone still skipped files in our test, because each file holds a single day and the manifests keep every file’s smallest and largest event_ts, but only days(event_ts) makes partition pruning automatic.</p>
-        <p>You’ll see the event_date folders in notebook 01; days(event_ts) itself isn’t in the lab, so try it later on a scratch table, dropping any older events_scratch first with DROP TABLE IF EXISTS open_lakehouse.events_scratch PURGE.</p>
+        <p>Your lab table is partitioned by an event_date column that notebook 01 derives from event_ts, so you filter on event_date to use the partitions. A filter on event_ts alone still skipped files in our test, because each file holds one day and the manifests keep each file’s smallest and largest event_ts, but only days(event_ts) makes the pruning automatic.</p>
+        <p>You’ll see the event_date folders in notebook 01; days(event_ts) itself isn’t in the lab, so try it later on a scratch table, after DROP TABLE IF EXISTS open_lakehouse.events_scratch PURGE.</p>
       </aside>
     </section>
 
@@ -971,11 +966,10 @@
         <p class="item-line">September as one month file, then four day files</p>
       </div>
       <aside class="notes">
-        <p>Tables grow, and the partitioning that suited them last year may not suit them now: here, monthly partitions were fine until the data grew, and now we want daily ones.</p>
-        <p>REPLACE PARTITION FIELD changes the table’s partition spec in its metadata only: the existing files keep their month partitions and nothing is rewritten.</p>
-        <p>New data is written with the new spec, one partition per day, and the table keeps both specs side by side.</p>
-        <p>A query plans each part with its own spec: on our scratch table, this range read September’s whole month file plus four day files, 5 files of 13, and skipped the other 8. In Trino the same change is ALTER TABLE with SET PROPERTIES partitioning = ARRAY['day(event_ts)'].</p>
-        <p>With folders of files, changing the partitioning meant rewriting the whole table. Not in the lab: try it later on a scratch copy that starts with monthly partitions, CREATE TABLE open_lakehouse.events_scratch USING iceberg PARTITIONED BY (months(event_ts)) AS SELECT * FROM open_lakehouse.events_enriched, after dropping any older events_scratch with PURGE. The lab’s events all fall in October 2026, so that copy has a single month partition; after the ALTER, insert a few rows again, for example INSERT INTO open_lakehouse.events_scratch SELECT * FROM open_lakehouse.events_enriched WHERE event_date = DATE '2026-10-07', and SELECT spec_id, partition FROM open_lakehouse.events_scratch.files shows the month file beside a new day file; drop the copy with PURGE when you’re done.</p>
+        <p>A table’s partitioning can outgrow it: monthly partitions were fine until the data grew, and now we want daily ones.</p>
+        <p>REPLACE PARTITION FIELD changes the partition spec in the table’s metadata only: the existing files keep their month partitions and nothing is rewritten, whereas folders of files would mean rewriting the whole table. New data is written with the new spec, one partition per day, and the table keeps both specs.</p>
+        <p>A query plans each part with its own spec: on our scratch table, this range read September’s month file plus four day files, 5 files of 13, and skipped the other 8. In Trino the same change is ALTER TABLE … SET PROPERTIES partitioning = ARRAY['day(event_ts)'].</p>
+        <p>Not in the lab: to try it later, drop any older copy with PURGE and run CREATE TABLE open_lakehouse.events_scratch USING iceberg PARTITIONED BY (months(event_ts)) AS SELECT * FROM open_lakehouse.events_enriched. All its events fall in October 2026; after the ALTER, insert one day again with INSERT INTO open_lakehouse.events_scratch SELECT * FROM open_lakehouse.events_enriched WHERE event_date = DATE '2026-10-07', and SELECT spec_id, partition FROM open_lakehouse.events_scratch.files shows the month file beside a new day file.</p>
       </aside>
     </section>
 
@@ -1016,10 +1010,8 @@
         <span class="code-line">USING iceberg AS SELECT * FROM &lt;existing_table&gt;</span>
       </div>
       <aside class="notes">
-        <p>Most teams start with tables that already exist, often Hive tables of Parquet files, and there are two ways to bring them into Iceberg.</p>
-        <p>In place, Iceberg’s Spark procedures write only new metadata that points at the existing files: snapshot makes a test copy and leaves the old table alone, migrate replaces the old table with an Iceberg table of the same name, and add_files adds existing files to an Iceberg table you already have. That is fast, but the files keep their old layout; snapshot and migrate need the old table in a Hive catalog, and add_files can also take a folder of Parquet files, but this lab has neither: its raw files are JSON.</p>
-        <p>The other way is a copy: CREATE TABLE … AS SELECT reads every row and writes new files, so you choose the partitioning and file sizes as you go, and REPLACE TABLE … AS SELECT does the same to an existing Iceberg table in one commit, keeping its history.</p>
-        <p>A copy costs time and storage, but the result is a freshly laid out table, and the old one stays untouched until you drop it.</p>
+        <p>Most teams start with tables that already exist, often Hive tables of Parquet files, and there are two ways to bring them into Iceberg. In place, Iceberg’s Spark procedures write only new metadata that points at the existing files: snapshot makes a test copy and leaves the old table alone, migrate replaces the old table with an Iceberg table of the same name, and add_files adds existing files to an Iceberg table you already have. That is fast, but the files keep their old layout; snapshot and migrate need the old table in a Hive catalog, and add_files can also take a folder of Parquet files, but this lab has neither: its raw files are JSON.</p>
+        <p>The other way is a copy: CREATE TABLE … AS SELECT reads every row and writes new files, so you choose the partitioning and file sizes as you go, and REPLACE TABLE … AS SELECT does the same to an existing Iceberg table in one commit, keeping its history. A copy costs time and storage, but the result is a freshly laid out table, and the old one stays untouched until you drop it.</p>
         <p>The in-place procedures aren’t in the lab. Notebook 03’s rollback exercise makes its scratch copy with a CREATE TABLE … AS SELECT like this one; to try both forms later, first drop any older copy with DROP TABLE IF EXISTS open_lakehouse.events_scratch PURGE.</p>
       </aside>
     </section>
@@ -1057,12 +1049,10 @@
         <span class="code-line">CALL iceberg.system.expire_snapshots('open_lakehouse.events_scratch', TIMESTAMP '&lt;cut-off time&gt;')</span>
       </div>
       <aside class="notes">
-        <p>Iceberg never changes a file in place, so a busy table collects old snapshots, old files and many small files, and three jobs keep it in shape.</p>
-        <p>A rollback makes an earlier snapshot current again, the undo for a bad write, and deletes nothing: the bad snapshot stays in the history until it expires.</p>
+        <p>Iceberg never changes a file in place, so a busy table collects old snapshots and small files; three jobs keep it in shape. A rollback makes an earlier snapshot current again, the undo for a bad write, and deletes nothing: the bad snapshot stays until it expires.</p>
         <p>Compaction, rewrite_data_files in Spark or ALTER TABLE … EXECUTE optimize in Trino, rewrites many small files into a few large ones and commits a new snapshot, so reads open fewer files while older snapshots keep the small ones.</p>
-        <p>Expiry removes the snapshots committed before a cut-off, always keeping the current one, then deletes the files that no remaining snapshot lists: put a time such as '2026-11-12 00:00:00' in place of &lt;cut-off time&gt;, earlier than the oldest snapshot you still want to read. Here S3 is a compaction that replaced the two files S1 and S2 listed, so only those two go; on a table that only ever appends, expiry deletes no data files at all, only old metadata. On our scratch table it deleted the 7 small files a compaction had replaced, and Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
-        <p>Never expire snapshots on your lab table: notebook 03 reads its first snapshot, which expiry would delete.</p>
-        <p>You can try the rollback in notebook 03’s optional part, on a scratch copy, and the end of that notebook explains expire_snapshots without running it; compaction and expiry aren’t in the lab, so try them later on a scratch table.</p>
+        <p>Expiry removes the snapshots committed before a cut-off, always keeping the current one, then deletes the files that no remaining snapshot lists: in place of &lt;cut-off time&gt; put a time such as '2026-11-12 00:00:00', earlier than the oldest snapshot you still want to read. Here S3 is a compaction that replaced the two files S1 and S2 listed, so only those two go; on an append-only table, expiry deletes only old metadata. Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
+        <p>Never expire snapshots on your lab table: notebook 03 reads its first snapshot, which expiry would delete. That notebook’s optional part tries the rollback on a scratch copy, and its end explains expire_snapshots without running it; compaction and expiry aren’t in the lab: try them later on a scratch table.</p>
       </aside>
     </section>
 
@@ -1309,7 +1299,7 @@
         <p>That’s the talk: an open lakehouse is one table above the water and open files below it, and Iceberg is the bookkeeping that makes those files behave like a table.</p>
         <p>Questions now, and afterwards the lab is yours: start with the README in the lab folder and notebook 00.</p>
         <p>Each section of a notebook ends with a checkpoint that tells you whether it worked, and the solutions folder has the same notebooks with every answer filled in if you get stuck.</p>
-        <p>Keep this file too: the key O shows every slide, and each slide’s notes say which notebook practises its topic.</p>
+        <p>Keep this file too: the key O shows every slide, and you can press S to read these notes beside each slide; they say which notebook practises each topic, or that it isn’t in the lab.</p>
       </aside>
     </section>
 

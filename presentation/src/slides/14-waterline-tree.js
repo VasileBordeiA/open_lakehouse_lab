@@ -72,7 +72,7 @@
       // ---- Layer labels on the margin.
       var lab = {
         catalog: label('catalog', G.cat.top + G.cat.h / 2),
-        metadata: label('metadata', M.top + M.h / 2),
+        metadata: label('metadata file', M.top + M.h / 2),
         list: label('manifest list', L.top + L.h / 2),
         mans: label('manifests', N.top + N.h / 2),
         data: label('data files', D.top + D.h / 2)
