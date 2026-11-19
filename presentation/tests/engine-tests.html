@@ -607,6 +607,61 @@
       at(0, 0, 'messages from another file, without a document key, or from another deck window are ignored');
     });
 
+    test('presenter-arrow-keys-scroll-notes', async function () {
+      // In a deck window, Down and Up arrow stay unbound.
+      Deck.go(1, 0);
+      var ev = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+      document.dispatchEvent(ev);
+      at(1, 0, 'ArrowDown in a deck window does not navigate');
+      eq(ev.defaultPrevented, false, 'ArrowDown in a deck window is left to the browser');
+      // A presenter window (presenter-fixture.html#presenter, its own document key) at 1280x800.
+      var frame = document.createElement('iframe');
+      frame.style.cssText = 'position: fixed; left: 0; top: 0; width: 1280px; height: 800px; border: 0; opacity: 0; pointer-events: none; z-index: -1';
+      var loaded = new Promise(function (r) { frame.addEventListener('load', r, { once: true }); });
+      frame.src = 'presenter-fixture.html#presenter';
+      document.body.appendChild(frame);
+      try {
+        await loaded;
+        var doc = frame.contentDocument, win = frame.contentWindow;
+        if (!doc || !win.Deck) fail('cannot reach presenter-fixture.html (open the tests through a local web server)');
+        await win.Deck.ready();
+        await sleep(100);
+        eq(doc.documentElement.classList.contains('presenter-mode'), true, 'fixture runs as a presenter window');
+        var body = doc.querySelector('.pv-notes-body'), box = doc.querySelector('.pv-notes');
+        var press = function (k) { doc.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); };
+        var settledScroll = async function () { // smooth scrolling: wait until scrollTop stops changing
+          var last = -1;
+          for (var n = 0; n < 40 && body.scrollTop !== last; n++) { last = body.scrollTop; await sleep(60); }
+          return body.scrollTop;
+        };
+        var pos = function () { return JSON.stringify([win.Deck.index(), win.Deck.step()]); };
+        if (!(body.scrollHeight > body.clientHeight + 60)) fail('fixture notes should overflow the notes pane');
+        eq(body.scrollTop, 0, 'notes start at the top');
+        eq(box.classList.contains('has-more'), true, 'the more-below cue shows while notes run past the pane');
+        press('ArrowDown');
+        var down = await settledScroll();
+        if (!(down > 0)) fail('ArrowDown should scroll the notes down, scrollTop ' + down);
+        eq(pos(), '[0,0]', 'ArrowDown does not navigate');
+        press('ArrowRight');
+        await sleep(500);
+        eq(pos(), '[0,1]', 'ArrowRight still steps in the presenter window');
+        eq(body.scrollTop, down, 'a step on the same slide keeps the notes where they were');
+        press('ArrowUp');
+        eq(await settledScroll(), 0, 'ArrowUp scrolls the notes back to the top');
+        for (var n = 0; n < 30 && box.classList.contains('has-more'); n++) { press('ArrowDown'); await settledScroll(); }
+        eq(body.scrollTop + body.clientHeight >= body.scrollHeight - 2, true, 'repeated ArrowDown reaches the end of the notes');
+        eq(box.classList.contains('has-more'), false, 'the cue hides at the end of the notes');
+        press('ArrowRight');
+        await sleep(500);
+        eq(pos(), '[1,0]', 'ArrowRight moves to the next slide');
+        eq(body.scrollTop, 0, 'a new slide shows its notes from the top');
+        eq(box.classList.contains('has-more'), false, 'no cue when the notes fit');
+        eq(JSON.stringify(win.__errors), '[]', 'presenter fixture errors');
+      } finally {
+        frame.remove();
+      }
+    });
+
     test('no-uncaught-errors', function () {
       eq(JSON.stringify(window.__errors), '[]', 'errors');
     });

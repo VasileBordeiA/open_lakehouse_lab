@@ -80,7 +80,8 @@
  *
  * Keys: Right arrow / Space / Page Down next; Left arrow / Page Up previous; Home / End; digits then
  * Enter jump; O overview; ? help; F full screen; S presenter window; R resets the presenter timer;
- * Esc closes overlays. Touch: swipe left or right.
+ * Down / Up arrow scroll the notes in the presenter window; Esc closes overlays. Touch: swipe left
+ * or right.
  *
  * PRESENTER SYNC
  * --------------
@@ -722,6 +723,7 @@
     ['Presenter window', ['S']],
     ['Full screen', ['F']],
     ['Reset the timer (presenter window)', ['R']],
+    ['Scroll the notes (presenter window)', ['Down arrow', 'Up arrow']],
     ['This help', ['?']],
     ['Close the overview or help', ['Esc']]
   ];
@@ -949,6 +951,7 @@
       case 'o': case 'O': openOverview(); break;
       case '?': openHelp(); break;
       case 'r': case 'R': if (!presenterMode) return; resetTimer(); break;
+      case 'ArrowDown': case 'ArrowUp': if (!presenterMode) return; scrollNotes(key === 'ArrowDown' ? 1 : -1); break;
       default: return;
     }
     e.preventDefault();
@@ -1152,6 +1155,7 @@
   var pv = {};
   var timerStart = null;
   var pvNextIndex = null;
+  var pvNotesIndex = null;
 
   function formatElapsed(ms) {
     var s = Math.floor(ms / 1000);
@@ -1178,15 +1182,19 @@
     var n = stepsOf(cur);
     pv.step.textContent = n ? 'Step ' + curStep + ' of ' + n : 'No steps';
     pv.current.textContent = title(cur);
-    pv.notes.textContent = '';
-    var text = notes(cur);
-    (text ? text.split('\n\n') : ['No notes for this slide.']).forEach(function (para) {
-      pv.notes.appendChild(make('p', { text: para }));
-    });
+    // Notes change with the slide only, so a pane scrolled down stays put while you step.
+    if (cur !== pvNotesIndex) {
+      pvNotesIndex = cur;
+      pv.notes.textContent = '';
+      var text = notes(cur);
+      (text ? text.split('\n\n') : ['No notes for this slide.']).forEach(function (para) {
+        pv.notes.appendChild(make('p', { text: para }));
+      });
+      pv.notes.scrollTop = 0;
+    }
     var nextIndex = cur + 1 < slides.length ? cur + 1 : -1;
     if (nextIndex !== pvNextIndex) {
       pvNextIndex = nextIndex;
-      pv.notes.scrollTop = 0;
       pv.thumb.textContent = '';
       if (nextIndex === -1) {
         pv.nextTitle.textContent = 'End of the deck';
@@ -1196,6 +1204,22 @@
         fitThumbs();
       }
     }
+    updateNotesCue();
+  }
+
+  // Shows the "more below" cue while the notes run on past the bottom of their pane.
+  function updateNotesCue() {
+    var body = pv.notes;
+    pv.notesBox.classList.toggle('has-more', body.scrollHeight - body.scrollTop - body.clientHeight > 2);
+  }
+
+  // Down / Up arrow in the presenter window: scroll the notes by most of a pane, keeping a few
+  // lines in view for context.
+  function scrollNotes(dir) {
+    var body = pv.notes;
+    var by = dir * Math.max(40, Math.round(body.clientHeight * 0.7));
+    if (typeof body.scrollBy === 'function') body.scrollBy({ top: by, behavior: reduced() ? 'auto' : 'smooth' });
+    else body.scrollTop += by;
   }
 
   function buildPresenter() {
@@ -1209,6 +1233,7 @@
     pv.nextTitle = make('p', { className: 'pv-next-title' });
     pv.thumb = make('div', { className: 'pv-thumb' });
     pv.notes = make('div', { className: 'pv-notes-body' });
+    pv.more = make('p', { className: 'pv-more', 'aria-hidden': 'true', text: 'More below: press the Down arrow' });
     var bar = make('header', { className: 'pv-bar' }, [
       pv.counter, pv.step, pv.current,
       make('span', { className: 'pv-timer-wrap' }, [pv.timer, make('span', { className: 'pv-hint', text: 'R resets' })])
@@ -1217,8 +1242,12 @@
       make('h2', { className: 'pv-label', text: 'Next slide' }), pv.nextTitle, pv.thumb
     ]);
     var notesBox = make('section', { className: 'pv-notes', 'aria-label': 'Speaker notes' }, [
-      make('h2', { className: 'pv-label', text: 'Notes' }), pv.notes
+      make('h2', { className: 'pv-label', text: 'Notes' }), pv.notes, pv.more
     ]);
+    pv.notesBox = notesBox;
+    pv.notes.addEventListener('scroll', updateNotesCue, { passive: true });
+    window.addEventListener('resize', updateNotesCue);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(updateNotesCue).observe(pv.notes);
     // The wrapper uses display: contents, so its parts and the slide viewport share one page grid.
     document.body.appendChild(make('div', { className: 'deck-presenter' }, [bar, nextBox, notesBox]));
     on('change', function (e) {

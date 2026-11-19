@@ -344,13 +344,14 @@ kbd {
   white-space: nowrap;
 }
 
-/* Presenter view (#presenter): the live slide, the next slide, notes, counter and timer. */
+/* Presenter view (#presenter): the bar (counter, step, title, timer) on top; the live slide with
+   the next slide under it on the left; the notes get the whole right column. */
 .presenter-mode body {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas: "bar bar" "cur next" "notes next";
-  gap: 16px 24px;
+  grid-template-areas: "bar bar" "cur notes" "next notes";
+  gap: 16px 32px;
   height: 100vh;
   padding: 16px 24px 20px;
   box-sizing: border-box;
@@ -380,12 +381,35 @@ kbd {
 .pv-timer.is-idle { color: var(--glacier); }
 .pv-hint { color: var(--glacier); font-size: 15px; }
 .pv-label { margin: 0 0 8px; color: var(--glacier); font: 500 15px/1.2 var(--font-body); }
-.pv-next { grid-area: next; min-height: 0; }
+.pv-next { grid-area: next; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .pv-next-title { margin: 0 0 10px; font: 600 22px/1.2 var(--font-head); }
-.pv-thumb .deck-thumb { outline: 1px solid var(--chrome-line); }
-.pv-notes { grid-area: notes; display: flex; flex-direction: column; min-height: 0; }
-.pv-notes-body { overflow: auto; min-height: 0; padding-right: 8px; font: 400 20px/1.5 var(--font-body); }
+/* The next-slide thumbnail fills the space under the live slide: at most 70% of the column wide,
+   and never taller than that space (container units; older browsers keep the 70% width). */
+.pv-thumb { flex: 1 1 0; min-height: 0; container-type: size; }
+.pv-thumb .deck-thumb {
+  width: 70%;
+  width: min(70cqw, (100cqh - 2px) * 16 / 9);
+  outline: 1px solid var(--chrome-line);
+}
+.pv-notes { grid-area: notes; position: relative; display: flex; flex-direction: column; min-height: 0; }
+.pv-notes-body { flex: 1 1 auto; overflow: auto; min-height: 0; padding-right: 12px; font: 400 20px/1.5 var(--font-body); }
 .pv-notes-body p { margin: 0 0 0.8em; max-width: 60ch; }
+.pv-notes-body p:last-child { margin-bottom: 0; }
+/* Shown while the notes run on below the pane (engine.js toggles .has-more); Down arrow scrolls. */
+.pv-more {
+  position: absolute;
+  left: 0;
+  right: 16px;
+  bottom: 0;
+  margin: 0;
+  padding-top: 56px;
+  background: linear-gradient(rgba(10, 42, 51, 0), var(--abyss) 70%);
+  color: var(--glacier);
+  font: 500 15px/1.2 var(--font-body);
+  pointer-events: none;
+  visibility: hidden;
+}
+.pv-notes.has-more .pv-more { visibility: visible; }
 
 /* Reduced motion: no crossfade, no waterline rise; the engine seeks timelines instead of playing.
    engine.js mirrors prefers-reduced-motion into this class, so one switch drives JS and CSS. */
@@ -2394,7 +2418,8 @@ kbd {
  *
  * Keys: Right arrow / Space / Page Down next; Left arrow / Page Up previous; Home / End; digits then
  * Enter jump; O overview; ? help; F full screen; S presenter window; R resets the presenter timer;
- * Esc closes overlays. Touch: swipe left or right.
+ * Down / Up arrow scroll the notes in the presenter window; Esc closes overlays. Touch: swipe left
+ * or right.
  *
  * PRESENTER SYNC
  * --------------
@@ -3036,6 +3061,7 @@ kbd {
     ['Presenter window', ['S']],
     ['Full screen', ['F']],
     ['Reset the timer (presenter window)', ['R']],
+    ['Scroll the notes (presenter window)', ['Down arrow', 'Up arrow']],
     ['This help', ['?']],
     ['Close the overview or help', ['Esc']]
   ];
@@ -3263,6 +3289,7 @@ kbd {
       case 'o': case 'O': openOverview(); break;
       case '?': openHelp(); break;
       case 'r': case 'R': if (!presenterMode) return; resetTimer(); break;
+      case 'ArrowDown': case 'ArrowUp': if (!presenterMode) return; scrollNotes(key === 'ArrowDown' ? 1 : -1); break;
       default: return;
     }
     e.preventDefault();
@@ -3466,6 +3493,7 @@ kbd {
   var pv = {};
   var timerStart = null;
   var pvNextIndex = null;
+  var pvNotesIndex = null;
 
   function formatElapsed(ms) {
     var s = Math.floor(ms / 1000);
@@ -3492,15 +3520,19 @@ kbd {
     var n = stepsOf(cur);
     pv.step.textContent = n ? 'Step ' + curStep + ' of ' + n : 'No steps';
     pv.current.textContent = title(cur);
-    pv.notes.textContent = '';
-    var text = notes(cur);
-    (text ? text.split('\n\n') : ['No notes for this slide.']).forEach(function (para) {
-      pv.notes.appendChild(make('p', { text: para }));
-    });
+    // Notes change with the slide only, so a pane scrolled down stays put while you step.
+    if (cur !== pvNotesIndex) {
+      pvNotesIndex = cur;
+      pv.notes.textContent = '';
+      var text = notes(cur);
+      (text ? text.split('\n\n') : ['No notes for this slide.']).forEach(function (para) {
+        pv.notes.appendChild(make('p', { text: para }));
+      });
+      pv.notes.scrollTop = 0;
+    }
     var nextIndex = cur + 1 < slides.length ? cur + 1 : -1;
     if (nextIndex !== pvNextIndex) {
       pvNextIndex = nextIndex;
-      pv.notes.scrollTop = 0;
       pv.thumb.textContent = '';
       if (nextIndex === -1) {
         pv.nextTitle.textContent = 'End of the deck';
@@ -3510,6 +3542,22 @@ kbd {
         fitThumbs();
       }
     }
+    updateNotesCue();
+  }
+
+  // Shows the "more below" cue while the notes run on past the bottom of their pane.
+  function updateNotesCue() {
+    var body = pv.notes;
+    pv.notesBox.classList.toggle('has-more', body.scrollHeight - body.scrollTop - body.clientHeight > 2);
+  }
+
+  // Down / Up arrow in the presenter window: scroll the notes by most of a pane, keeping a few
+  // lines in view for context.
+  function scrollNotes(dir) {
+    var body = pv.notes;
+    var by = dir * Math.max(40, Math.round(body.clientHeight * 0.7));
+    if (typeof body.scrollBy === 'function') body.scrollBy({ top: by, behavior: reduced() ? 'auto' : 'smooth' });
+    else body.scrollTop += by;
   }
 
   function buildPresenter() {
@@ -3523,6 +3571,7 @@ kbd {
     pv.nextTitle = make('p', { className: 'pv-next-title' });
     pv.thumb = make('div', { className: 'pv-thumb' });
     pv.notes = make('div', { className: 'pv-notes-body' });
+    pv.more = make('p', { className: 'pv-more', 'aria-hidden': 'true', text: 'More below: press the Down arrow' });
     var bar = make('header', { className: 'pv-bar' }, [
       pv.counter, pv.step, pv.current,
       make('span', { className: 'pv-timer-wrap' }, [pv.timer, make('span', { className: 'pv-hint', text: 'R resets' })])
@@ -3531,8 +3580,12 @@ kbd {
       make('h2', { className: 'pv-label', text: 'Next slide' }), pv.nextTitle, pv.thumb
     ]);
     var notesBox = make('section', { className: 'pv-notes', 'aria-label': 'Speaker notes' }, [
-      make('h2', { className: 'pv-label', text: 'Notes' }), pv.notes
+      make('h2', { className: 'pv-label', text: 'Notes' }), pv.notes, pv.more
     ]);
+    pv.notesBox = notesBox;
+    pv.notes.addEventListener('scroll', updateNotesCue, { passive: true });
+    window.addEventListener('resize', updateNotesCue);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(updateNotesCue).observe(pv.notes);
     // The wrapper uses display: contents, so its parts and the slide viewport share one page grid.
     document.body.appendChild(make('div', { className: 'deck-presenter' }, [bar, nextBox, notesBox]));
     on('change', function (e) {

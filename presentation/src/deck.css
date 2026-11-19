@@ -336,13 +336,14 @@ kbd {
   white-space: nowrap;
 }
 
-/* Presenter view (#presenter): the live slide, the next slide, notes, counter and timer. */
+/* Presenter view (#presenter): the bar (counter, step, title, timer) on top; the live slide with
+   the next slide under it on the left; the notes get the whole right column. */
 .presenter-mode body {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas: "bar bar" "cur next" "notes next";
-  gap: 16px 24px;
+  grid-template-areas: "bar bar" "cur notes" "next notes";
+  gap: 16px 32px;
   height: 100vh;
   padding: 16px 24px 20px;
   box-sizing: border-box;
@@ -372,12 +373,35 @@ kbd {
 .pv-timer.is-idle { color: var(--glacier); }
 .pv-hint { color: var(--glacier); font-size: 15px; }
 .pv-label { margin: 0 0 8px; color: var(--glacier); font: 500 15px/1.2 var(--font-body); }
-.pv-next { grid-area: next; min-height: 0; }
+.pv-next { grid-area: next; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .pv-next-title { margin: 0 0 10px; font: 600 22px/1.2 var(--font-head); }
-.pv-thumb .deck-thumb { outline: 1px solid var(--chrome-line); }
-.pv-notes { grid-area: notes; display: flex; flex-direction: column; min-height: 0; }
-.pv-notes-body { overflow: auto; min-height: 0; padding-right: 8px; font: 400 20px/1.5 var(--font-body); }
+/* The next-slide thumbnail fills the space under the live slide: at most 70% of the column wide,
+   and never taller than that space (container units; older browsers keep the 70% width). */
+.pv-thumb { flex: 1 1 0; min-height: 0; container-type: size; }
+.pv-thumb .deck-thumb {
+  width: 70%;
+  width: min(70cqw, (100cqh - 2px) * 16 / 9);
+  outline: 1px solid var(--chrome-line);
+}
+.pv-notes { grid-area: notes; position: relative; display: flex; flex-direction: column; min-height: 0; }
+.pv-notes-body { flex: 1 1 auto; overflow: auto; min-height: 0; padding-right: 12px; font: 400 20px/1.5 var(--font-body); }
 .pv-notes-body p { margin: 0 0 0.8em; max-width: 60ch; }
+.pv-notes-body p:last-child { margin-bottom: 0; }
+/* Shown while the notes run on below the pane (engine.js toggles .has-more); Down arrow scrolls. */
+.pv-more {
+  position: absolute;
+  left: 0;
+  right: 16px;
+  bottom: 0;
+  margin: 0;
+  padding-top: 56px;
+  background: linear-gradient(rgba(10, 42, 51, 0), var(--abyss) 70%);
+  color: var(--glacier);
+  font: 500 15px/1.2 var(--font-body);
+  pointer-events: none;
+  visibility: hidden;
+}
+.pv-notes.has-more .pv-more { visibility: visible; }
 
 /* Reduced motion: no crossfade, no waterline rise; the engine seeks timelines instead of playing.
    engine.js mirrors prefers-reduced-motion into this class, so one switch drives JS and CSS. */

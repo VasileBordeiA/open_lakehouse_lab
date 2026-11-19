@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Presenter fixture</title>
+<link rel="stylesheet" href="../src/deck.css">
+</head>
+<body>
+<!-- engine-tests.html loads this page in an iframe at #presenter (test presenter-arrow-keys-scroll-notes):
+     slide 1 has one step and notes far longer than the notes pane; slide 2 has short notes. Its own path
+     gives it its own sync document key, so it never steers the test page's deck. -->
+<div class="deck-viewport">
+  <main id="stage" class="stage">
+    <section class="slide" data-id="long" data-title="Long notes" data-layout="content">
+      <h1>Long notes</h1>
+      <div class="fx-step" style="position: absolute; left: 120px; top: 400px; width: 300px; height: 200px; background: var(--glacier)"></div>
+      <aside class="notes">
+        <p>Paragraph one. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph two. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph three. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph four. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph five. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph six. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph seven. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph eight. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph nine. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph ten. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph eleven. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+        <p>Paragraph twelve. These notes are long on purpose, so that they run well past the bottom of the presenter window's notes pane at any usual window size.</p>
+      </aside>
+    </section>
+    <section class="slide" data-id="short" data-title="Short notes" data-layout="content">
+      <h1>Short notes</h1>
+      <aside class="notes">Short notes.</aside>
+    </section>
+  </main>
+</div>
+<script>
+  window.__errors = [];
+  window.addEventListener('error', function (e) { window.__errors.push('error: ' + (e.message || e)); });
+  window.addEventListener('unhandledrejection', function (e) { window.__errors.push('rejection: ' + e.reason); });
+</script>
+<script src="../vendor/gsap.min.js"></script>
+<script src="../src/engine.js"></script>
+<script>
+  Deck.register('long', {
+    steps: ['shown'],
+    build: function (el, gsap) {
+      var tl = gsap.timeline({ paused: true });
+      tl.from(el.querySelector('.fx-step'), { opacity: 0, duration: 0.2, ease: 'power2.out' }).addLabel('shown');
+      return tl;
+    }
+  });
+</script>
+</body>
+</html>
