@@ -16,7 +16,7 @@ Along the way you'll see how a lakehouse works inside: storage, catalog and comp
 
 ## Kickoff presentation
 
-The course comes with a kickoff talk: 35 slides, about 40 minutes. It covers what a lakehouse is and why openness matters, why folders of files fall short, how an Apache Iceberg table works inside, and what runs in your lab. The diagrams build step by step, one key press at a time, and every slide has speaker notes. Present it to a group, or click through it on your own with the notes open.
+The course comes with a kickoff talk: 35 slides, about 40 minutes. It covers what a lakehouse is and why openness matters, why folders of files fall short, how an Apache Iceberg table works inside, and what runs in your lab. The diagrams build step by step, one key press at a time, and every slide has speaker notes. Present it to a group, or click through it on your own with the notes open (press **S**).
 
 **Open it.** Double-click `presentation/lakehouse-kickoff.html`. It's a single file that opens in your web browser and works offline: no internet, no install and no server.
 
@@ -28,20 +28,14 @@ The course comes with a kickoff talk: 35 slides, about 40 minutes. It covers wha
 | A slide number, then **Enter** | Go to that slide |
 | **S** | Open the presenter window: speaker notes, a timer and the next slide. It stays in step with the main window, whichever one you use, so you can show the main window on a projector and keep the presenter window on your laptop. |
 | **R** | Reset the timer (in the presenter window) |
+| **Down arrow** / **Up arrow** | Scroll the notes (in the presenter window). A fade at the bottom of the notes means there's more below. |
 | **O** | Overview of all slides. Click one, or pick it with the arrow keys and press **Enter**. |
 | **F** | Full screen |
 | **?** | Show all the keys. **Esc** closes the overview or this help. |
 
 **Print it or save it as a PDF.** Use your browser's *Print* (**Ctrl+P**, or **Cmd+P** on a Mac) and choose *Save as PDF*. You get one slide per page, each fully built, without the notes.
 
-**For maintainers.** The slides are made from the files in `presentation/src/`: `index.html` (every slide and its speaker notes), `deck.css`, `engine.js` (keys, steps, presenter window, print) and one script per animated slide in `src/slides/`. `presentation/vendor/` holds the pinned GSAP library and the IBM Plex fonts. After changing anything there, rebuild the single file (it needs only Python 3) and commit it with your change:
-
-```bash
-python3 presentation/build.py
-python3 -m unittest discover -s presentation/tests -p 'test_build.py'
-```
-
-The second command tests the build script, and checks that the built file loads nothing from outside itself and stays under 1.5 MB. To test the engine, open `presentation/tests/engine-tests.html` through a local web server: for example, run `python3 -m http.server 8000 --bind 127.0.0.1` in the `presentation` folder, then open http://127.0.0.1:8000/tests/engine-tests.html. Every test should pass.
+**Changing the slides?** See [For maintainers](#for-maintainers).
 
 ## What you need
 
@@ -351,6 +345,15 @@ make solutions   # executes solutions/00-04 and saves their outputs (leaves the 
 python3 scripts/generate_data.py --out data
 make test
 ```
+
+**Changing the kickoff presentation.** The slides are made from the files in `presentation/src/`: `index.html` (every slide and its speaker notes), `deck.css`, `engine.js` (keys, steps, presenter window, print) and one script per animated slide in `src/slides/`. `presentation/vendor/` holds the pinned GSAP library and the IBM Plex fonts. After changing anything there, rebuild the single file (it needs only Python 3) and commit it with your change:
+
+```bash
+python3 presentation/build.py
+python3 -m unittest discover -s presentation/tests -p 'test_build.py'
+```
+
+The second command tests the build script, checks that a fresh build loads nothing from outside itself and stays under 1.5 MB, and fails if the committed `presentation/lakehouse-kickoff.html` differs from a fresh build (so a forgotten rebuild doesn't ship). To test the engine, open `presentation/tests/engine-tests.html` through a local web server: for example, run `python3 -m http.server 8000 --bind 127.0.0.1` in the `presentation` folder, then open http://127.0.0.1:8000/tests/engine-tests.html. Every test should pass. Printing and the presenter window's syncing were tested in Chrome only.
 
 **Versions.** Every image tag, Spark and Iceberg version, credential and host port is pinned in `.env`. After changing an image tag, run `bash scripts/check_images.sh`: it checks that every image publishes both `linux/amd64` and `linux/arm64`.
 

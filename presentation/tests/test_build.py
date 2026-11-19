@@ -135,6 +135,21 @@ class RealDeckTests(unittest.TestCase):
         self.assertNotIn("<script src=", html)
         self.assertNotIn('<link rel="stylesheet"', html)
 
+    def test_committed_build_is_current(self):
+        """The shipped lakehouse-kickoff.html must equal a fresh build of src/ + vendor/."""
+        here = Path(__file__).resolve().parent.parent
+        shipped = here / "lakehouse-kickoff.html"
+        hint = "run python3 presentation/build.py and commit presentation/lakehouse-kickoff.html"
+        self.assertTrue(shipped.is_file(), f"presentation/lakehouse-kickoff.html is missing: {hint}")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "deck.html"
+            build_mod.build(here / "src", here / "vendor", out)
+            fresh = out.read_bytes()
+        self.assertTrue(
+            shipped.read_bytes() == fresh,
+            f"presentation/lakehouse-kickoff.html is out of date with presentation/src/: {hint}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
