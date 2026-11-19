@@ -3,10 +3,12 @@
  * schema in the table's metadata file: one card per column with its permanent id (the lab
  * table's real field ids) and its name; under it, the data files, which never move. Each step
  * types its ALTER TABLE into the Spark SQL panel above the water:
- *   add      ADD COLUMNS (promo_code STRING): a new card, id 21 (buoy: new)
+ *   add      ADD COLUMNS (device_os STRING): a new card, id 23 (buoy: new). The ids are those of the
+ *            lab table after notebook 03 (promo_code 21, experiment_id 22), which a CTAS copy keeps,
+ *            so the new column is one the lab table doesn't have
  *   rename   RENAME COLUMN customer_id TO user_id: the name changes, id 4 stays (buoy outline)
- *   reorder  ALTER COLUMN promo_code AFTER event_id: promo_code drops below the row, the cards
- *            after event_id slide right one slot, promo_code slides left under its new slot
+ *   reorder  ALTER COLUMN device_os AFTER event_id: device_os drops below the row, the cards
+ *            after event_id slide right one slot, device_os slides left under its new slot
  *            and rises into it, so no card passes over another
  *   drop     DROP COLUMN session_id: its card goes, and the card after it closes the gap
  * Every card is three nested groups: slot (x, attribute transform), dip (y, attribute
@@ -21,18 +23,19 @@
     card: { y: 580, w: 196, h: 88, rx: 12 },
     slot0: 152, pitch: 212,                            // slot k starts at slot0 + k * pitch
     dip: 100,                                          // the lane under the row (reorder); the caption
-                                                       // sits at its left end, clear of promo_code's path
+                                                       // sits at its left end, clear of device_os's path
     files: { x: 152, y: 832, w: 60, h: 76, pitch: 84, n: 4, labelY: 946 }
   };
-  // The lab table's columns, in table order (ids from its metadata); 6-20 stand in one card.
+  // The lab table's columns after notebook 03, in table order (ids from its metadata); 6-22 stand in
+  // one card.
   var COLS = [
     { id: '1', name: 'product_id' },
     { id: '2', name: 'event_id' },
     { id: '3', name: 'event_ts' },
     { id: '4', name: 'customer_id', renamed: 'user_id' },
     { id: '5', name: 'session_id' },
-    { id: '6–20', name: '15 more', more: true },
-    { id: '21', name: 'promo_code', added: true }
+    { id: '6–22', name: '17 more', more: true },
+    { id: '23', name: 'device_os', added: true }
   ];
 
   function slotX(k) { return G.slot0 + k * G.pitch; }
@@ -66,7 +69,7 @@
         var renamed = col.renamed ? Kit.svg(wrap, 'text', { 'class': 'sv-name', x: 16, y: C.y + 72 }, col.renamed) : null;
         return { slot: slot, dip: dip, wrap: wrap, box: box, name: name, renamed: renamed };
       });
-      var eventTs = cards[2], customer = cards[3], session = cards[4], more = cards[5], promo = cards[6];
+      var eventTs = cards[2], customer = cards[3], session = cards[4], more = cards[5], added = cards[6];
 
       // ---- The data files: they never move on this slide.
       var F = G.files;
@@ -85,13 +88,13 @@
       }
 
       var tl = gsap.timeline({ paused: true });
-      // Step 0: the schema (20 columns) and the files. promo_code and user_id don't exist yet.
-      tl.set([promo.wrap, customer.renamed], { autoAlpha: 0 }, 0);
+      // Step 0: the schema (22 columns) and the files. device_os and user_id don't exist yet.
+      tl.set([added.wrap, customer.renamed], { autoAlpha: 0 }, 0);
 
-      // 1. ADD COLUMNS: a new column gets the next free id, 21.
+      // 1. ADD COLUMNS: a new column gets the next free id, 23.
       Kit.fade(tl, one('.sv-code'), { duration: 0.3 });
       Kit.type(tl, lines[0], typing, '-=0.1');
-      Kit.enter(tl, promo.wrap, { y: 12, duration: 0.5 }, '+=0.05');
+      Kit.enter(tl, added.wrap, { y: 12, duration: 0.5 }, '+=0.05');
       Kit.enter(tl, one('.sv-note'), {}, '-=0.15');
       tl.addLabel('add');
 
@@ -102,13 +105,13 @@
       tl.fromTo(customer.renamed, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, '-=0.1');
       tl.addLabel('rename');
 
-      // 3. ALTER COLUMN … AFTER: promo_code moves to slot 2, under the row, while the others make room.
+      // 3. ALTER COLUMN … AFTER: device_os moves to slot 2, under the row, while the others make room.
       Kit.type(tl, lines[2], typing);
       tl.addLabel('move', '+=0.05');
-      dipTo(promo, 0, G.dip, 'move');
+      dipTo(added, 0, G.dip, 'move');
       [eventTs, customer, session, more].forEach(function (card, i) { slide(card, 2 + i, 3 + i, 0.6, 'move+=0.3'); });
-      slide(promo, 6, 2, 0.7, 'move+=0.3');
-      dipTo(promo, G.dip, 0, 'move+=1.05');
+      slide(added, 6, 2, 0.7, 'move+=0.3');
+      dipTo(added, G.dip, 0, 'move+=1.05');
       tl.addLabel('reorder');
 
       // 4. DROP COLUMN: session_id (id 5) goes; the card after it closes the gap.

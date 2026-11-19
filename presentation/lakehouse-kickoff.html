@@ -1795,13 +1795,13 @@ kbd {
            drawn by slides/23-schema-evolution.js; the ids are the lab table's real field ids. -->
       <div class="code is-lines at sv-code" style="left: 120px; top: 232px; width: 1340px">
         <span class="code-tag">Spark SQL</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ADD COLUMNS (promo_code STRING)</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ADD COLUMNS (device_os STRING)</span>
         <span class="code-line">ALTER TABLE open_lakehouse.events_scratch RENAME COLUMN customer_id TO user_id</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ALTER COLUMN promo_code AFTER event_id</span>
+        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ALTER COLUMN device_os AFTER event_id</span>
         <span class="code-line">ALTER TABLE open_lakehouse.events_scratch DROP COLUMN session_id</span>
       </div>
       <svg class="stage-svg sv-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="sv-label">
-        <title id="sv-label">The table's schema, kept in its metadata file: each column has a permanent id, 1 product_id, 2 event_id, 3 event_ts, 4 customer_id, 5 session_id, and 6 to 20 for fifteen more. Adding promo_code gives it id 21. Renaming customer_id to user_id keeps id 4. Moving promo_code after event_id changes only the order. Dropping session_id removes id 5. The data files below never change.</title>
+        <title id="sv-label">The table's schema, kept in its metadata file: each column has a permanent id, 1 product_id, 2 event_id, 3 event_ts, 4 customer_id, 5 session_id, and 6 to 22 for seventeen more. Adding device_os gives it id 23. Renaming customer_id to user_id keeps id 4. Moving device_os after event_id changes only the order. Dropping session_id removes id 5. The data files below never change.</title>
         <g class="sv-page"></g>
         <g class="sv-cards"></g>
         <g class="sv-files"></g>
@@ -1811,11 +1811,11 @@ kbd {
         <p class="item-line">Each change writes one new metadata file: no new snapshot, nothing rewritten</p>
       </div>
       <aside class="notes">
-        <p>Iceberg gives every column a permanent id, kept in the table’s metadata and in every data file it writes, and readers match columns by that id, not by name or position. These are your lab table’s real ids: product_id is 1, event_id is 2, and so on up to 20.</p>
-        <p>Adding promo_code gives it the next free id, 21, and since the old files have no column 21, their rows simply read it as NULL.</p>
+        <p>Iceberg gives every column a permanent id, kept in the table’s metadata and in every data file it writes, and readers match columns by that id, not by name or position. These are your lab table’s real ids after notebook 03, and a copy of it has the same: product_id is 1, event_id is 2, and so on up to experiment_id, 22.</p>
+        <p>Adding device_os gives it the next free id, 23, and since the old files have no column 23, their rows simply read it as NULL.</p>
         <p>Renaming customer_id to user_id changes only the name next to id 4, and moving a column changes only the order. Dropping session_id retires id 5 for good: it is never reused, so old files can’t be misread.</p>
         <p>Each statement writes one new metadata file: no data file is rewritten and no snapshot is added, and older snapshots are still read with the columns they had.</p>
-        <p>These statements run on a scratch copy. In notebook 03 you’ll add promo_code and experiment_id to your own table with ADD COLUMNS, check that the number of snapshots doesn’t change, and find the new metadata file.</p>
+        <p>These statements run on a scratch copy, made with CREATE TABLE … AS SELECT as in the branches slide’s notes; in notebook 03 you’ll add promo_code and experiment_id to your own table the same way, as ids 21 and 22, check that the number of snapshots doesn’t change, and find the new metadata file.</p>
       </aside>
     </section>
 
@@ -1892,7 +1892,7 @@ kbd {
         <p>REPLACE PARTITION FIELD changes the table’s partition spec in its metadata only. The existing files keep their month partitions and nothing is rewritten.</p>
         <p>New data is written with the new spec, one partition per day, and the table keeps both specs side by side.</p>
         <p>A query plans each part with its own spec: on our scratch table, this range read September’s whole month file plus four day files, 5 files of 13, and skipped the other 8. In Trino the same change is ALTER TABLE with SET PROPERTIES partitioning = ARRAY['day(event_ts)'].</p>
-        <p>With folders of files, changing the partitioning meant rewriting the whole table into new folders. Not in the lab: try it later on a scratch table.</p>
+        <p>With folders of files, changing the partitioning meant rewriting the whole table. Not in the lab: try it later on a scratch copy that starts with monthly partitions, CREATE TABLE open_lakehouse.events_scratch USING iceberg PARTITIONED BY (months(event_ts)) AS SELECT * FROM open_lakehouse.events_enriched, and drop it with PURGE afterwards.</p>
       </aside>
     </section>
 
@@ -1971,13 +1971,13 @@ kbd {
         <span class="code-tag">Spark SQL</span>
         <span class="code-line">CALL iceberg.system.rollback_to_snapshot('open_lakehouse.events_scratch', &lt;snapshot_id&gt;)</span>
         <span class="code-line">CALL iceberg.system.rewrite_data_files('open_lakehouse.events_scratch')</span>
-        <span class="code-line">CALL iceberg.system.expire_snapshots('open_lakehouse.events_scratch', TIMESTAMP '2026-11-12')</span>
+        <span class="code-line">CALL iceberg.system.expire_snapshots('open_lakehouse.events_scratch', TIMESTAMP '&lt;cut-off time&gt;')</span>
       </div>
       <aside class="notes">
         <p>Iceberg never changes a file in place, so a busy table collects old snapshots, old files and many small files, and three jobs keep it in shape.</p>
         <p>A rollback makes an earlier snapshot current again, the undo for a bad write. Nothing is deleted: the bad snapshot stays in the history until it expires.</p>
         <p>Compaction, rewrite_data_files in Spark or ALTER TABLE … EXECUTE optimize in Trino, rewrites many small files into a few large ones and commits a new snapshot, so reads open fewer files while older snapshots keep the small ones.</p>
-        <p>Expiry removes the snapshots older than a cut-off, always keeping the current one, then deletes the files that no remaining snapshot uses; on our scratch table it deleted the 7 small files a compaction had replaced. Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
+        <p>Expiry removes the snapshots committed before a cut-off, always keeping the current one, then deletes the files that no remaining snapshot uses: put a time such as '2026-11-12 00:00:00' in place of &lt;cut-off time&gt;, earlier than the oldest snapshot you still want to read. On our scratch table it deleted the 7 small files a compaction had replaced, and Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
         <p>Never expire snapshots on your lab table: notebook 03 reads its first snapshot, which expiry would delete.</p>
         <p>You can try the rollback in notebook 03’s optional part, on a scratch copy; compaction and expiry aren’t in the lab, so try them later on a scratch table.</p>
       </aside>
@@ -5233,10 +5233,12 @@ Deck.register('flow', {
  * schema in the table's metadata file: one card per column with its permanent id (the lab
  * table's real field ids) and its name; under it, the data files, which never move. Each step
  * types its ALTER TABLE into the Spark SQL panel above the water:
- *   add      ADD COLUMNS (promo_code STRING): a new card, id 21 (buoy: new)
+ *   add      ADD COLUMNS (device_os STRING): a new card, id 23 (buoy: new). The ids are those of the
+ *            lab table after notebook 03 (promo_code 21, experiment_id 22), which a CTAS copy keeps,
+ *            so the new column is one the lab table doesn't have
  *   rename   RENAME COLUMN customer_id TO user_id: the name changes, id 4 stays (buoy outline)
- *   reorder  ALTER COLUMN promo_code AFTER event_id: promo_code drops below the row, the cards
- *            after event_id slide right one slot, promo_code slides left under its new slot
+ *   reorder  ALTER COLUMN device_os AFTER event_id: device_os drops below the row, the cards
+ *            after event_id slide right one slot, device_os slides left under its new slot
  *            and rises into it, so no card passes over another
  *   drop     DROP COLUMN session_id: its card goes, and the card after it closes the gap
  * Every card is three nested groups: slot (x, attribute transform), dip (y, attribute
@@ -5251,18 +5253,19 @@ Deck.register('flow', {
     card: { y: 580, w: 196, h: 88, rx: 12 },
     slot0: 152, pitch: 212,                            // slot k starts at slot0 + k * pitch
     dip: 100,                                          // the lane under the row (reorder); the caption
-                                                       // sits at its left end, clear of promo_code's path
+                                                       // sits at its left end, clear of device_os's path
     files: { x: 152, y: 832, w: 60, h: 76, pitch: 84, n: 4, labelY: 946 }
   };
-  // The lab table's columns, in table order (ids from its metadata); 6-20 stand in one card.
+  // The lab table's columns after notebook 03, in table order (ids from its metadata); 6-22 stand in
+  // one card.
   var COLS = [
     { id: '1', name: 'product_id' },
     { id: '2', name: 'event_id' },
     { id: '3', name: 'event_ts' },
     { id: '4', name: 'customer_id', renamed: 'user_id' },
     { id: '5', name: 'session_id' },
-    { id: '6–20', name: '15 more', more: true },
-    { id: '21', name: 'promo_code', added: true }
+    { id: '6–22', name: '17 more', more: true },
+    { id: '23', name: 'device_os', added: true }
   ];
 
   function slotX(k) { return G.slot0 + k * G.pitch; }
@@ -5296,7 +5299,7 @@ Deck.register('flow', {
         var renamed = col.renamed ? Kit.svg(wrap, 'text', { 'class': 'sv-name', x: 16, y: C.y + 72 }, col.renamed) : null;
         return { slot: slot, dip: dip, wrap: wrap, box: box, name: name, renamed: renamed };
       });
-      var eventTs = cards[2], customer = cards[3], session = cards[4], more = cards[5], promo = cards[6];
+      var eventTs = cards[2], customer = cards[3], session = cards[4], more = cards[5], added = cards[6];
 
       // ---- The data files: they never move on this slide.
       var F = G.files;
@@ -5315,13 +5318,13 @@ Deck.register('flow', {
       }
 
       var tl = gsap.timeline({ paused: true });
-      // Step 0: the schema (20 columns) and the files. promo_code and user_id don't exist yet.
-      tl.set([promo.wrap, customer.renamed], { autoAlpha: 0 }, 0);
+      // Step 0: the schema (22 columns) and the files. device_os and user_id don't exist yet.
+      tl.set([added.wrap, customer.renamed], { autoAlpha: 0 }, 0);
 
-      // 1. ADD COLUMNS: a new column gets the next free id, 21.
+      // 1. ADD COLUMNS: a new column gets the next free id, 23.
       Kit.fade(tl, one('.sv-code'), { duration: 0.3 });
       Kit.type(tl, lines[0], typing, '-=0.1');
-      Kit.enter(tl, promo.wrap, { y: 12, duration: 0.5 }, '+=0.05');
+      Kit.enter(tl, added.wrap, { y: 12, duration: 0.5 }, '+=0.05');
       Kit.enter(tl, one('.sv-note'), {}, '-=0.15');
       tl.addLabel('add');
 
@@ -5332,13 +5335,13 @@ Deck.register('flow', {
       tl.fromTo(customer.renamed, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, '-=0.1');
       tl.addLabel('rename');
 
-      // 3. ALTER COLUMN … AFTER: promo_code moves to slot 2, under the row, while the others make room.
+      // 3. ALTER COLUMN … AFTER: device_os moves to slot 2, under the row, while the others make room.
       Kit.type(tl, lines[2], typing);
       tl.addLabel('move', '+=0.05');
-      dipTo(promo, 0, G.dip, 'move');
+      dipTo(added, 0, G.dip, 'move');
       [eventTs, customer, session, more].forEach(function (card, i) { slide(card, 2 + i, 3 + i, 0.6, 'move+=0.3'); });
-      slide(promo, 6, 2, 0.7, 'move+=0.3');
-      dipTo(promo, G.dip, 0, 'move+=1.05');
+      slide(added, 6, 2, 0.7, 'move+=0.3');
+      dipTo(added, G.dip, 0, 'move+=1.05');
       tl.addLabel('reorder');
 
       // 4. DROP COLUMN: session_id (id 5) goes; the card after it closes the gap.
