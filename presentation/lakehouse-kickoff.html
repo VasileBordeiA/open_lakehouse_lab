@@ -924,6 +924,71 @@ kbd {
    the solid metadata box), with engines on the table. */
 .sm-meta { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
 .sm-chip { transform: translateX(-50%); }
+
+/* 30. Part 4 divider: uses the divider layout as is (section 4.1). */
+
+/* 31. What runs in your lab: the README's picture on the waterline. Services are .node boxes,
+   engines are chips (placed by slides/31-lab-architecture.js, so no CSS transform), the catalog
+   is the cylinder on the waterline; .pointer for lookups, .arrow for reading and writing files. */
+.la-chip { white-space: nowrap; }
+
+/* 32. From raw JSON to a model: a path of eight stages (quiet at first, drawn in current as it is
+   reached), notebook brackets under it, the table's row count (a Kit.odometer, buoy while it
+   changes) with one note per step, and the model's two numbers. */
+.jr-base { fill: none; stroke: var(--abyss-12); stroke-width: 4; stroke-linecap: round; }
+.jr-seg { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; }
+.jr-stop { fill: var(--ice); stroke: var(--abyss-40); stroke-width: 2.5; }
+.jr-stop-lit { fill: var(--current); }
+.jr-book { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-linejoin: round; }
+.jr-counter { display: flex; align-items: baseline; gap: 20px; margin: 0; }
+.jr-num { font: 600 128px var(--font-head); letter-spacing: -0.01em; color: var(--abyss); }
+.jr-unit { font-size: var(--fs-sub); color: var(--text-2); }
+.jr-note { left: var(--margin); top: 800px; white-space: nowrap; }
+.jr-stats { position: absolute; right: var(--margin); top: 646px; display: flex; gap: 80px; }   /* right-aligned; numbers on the counter's baseline */
+.jr-stat-num { font: 600 96px/1.15 var(--font-head); letter-spacing: -0.01em; color: var(--abyss); }
+
+/* 33. Six notebooks: a timeline whose bars are as long as each notebook takes (9.33px a minute),
+   number and title above each bar, minutes below it; 99 apart, under a rule. */
+.nb-bar { fill: var(--current); }
+.nb-course { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }   /* stage-sized: the books are placed in stage px */
+.nb-book { top: 340px; height: 218px; }
+.nb-num { font: 600 56px/1 var(--font-head); color: var(--current); }
+.nb-title { margin-top: 14px; font: 500 var(--fs-line)/1.3 var(--font-body); color: var(--abyss); white-space: nowrap; }
+.nb-time { position: absolute; left: 0; top: 184px; font-size: var(--fs-label); line-height: 1.3; color: var(--text-2); white-space: nowrap; }
+.nb-pause { left: var(--margin); top: 660px; }
+.nb-reset {
+  left: var(--margin);
+  top: 780px;
+  width: 1680px;
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+  padding-top: 36px;
+  border-top: 2px solid var(--abyss-12);
+}
+.nb-reset .nb-num { color: var(--text-2); }
+
+/* 34. Start your lab: the start command (larger than other code panels: it is the one line to
+   copy), the three web pages as rows (name, address in current, what it is for), the first
+   notebook. */
+.st-cmd { font-size: 40px; line-height: 1.4; }
+.st-hint { left: 948px; top: 340px; }
+.st-pages { width: 1680px; }
+.st-pages li {
+  display: grid;
+  grid-template-columns: 400px 660px 620px;
+  align-items: center;
+  height: 104px;
+  box-sizing: border-box;
+  border-top: 2px solid var(--abyss-12);
+}
+.st-pages li:last-child { border-bottom: 2px solid var(--abyss-12); }
+.st-pages .item-line { margin-top: 0; }
+.st-url { font: 400 var(--fs-line)/1.3 var(--font-mono); color: var(--current); white-space: nowrap; }   /* Plex Mono ships in 400 only */
+
+/* 35. Questions: the title slide's iceberg as a bookend (it reuses slide 1's classes); the
+   headline sits lower, since it is one line. */
+.slide[data-layout="title"] h1.qa-head { top: 330px; }
 </style>
 </head>
 <body>
@@ -2065,6 +2130,170 @@ kbd {
         <p>Performance at scale comes from the metadata: file lists, partition values and column statistics let an engine plan a query without listing folders.</p>
         <p>And it’s open: a public specification over open file formats such as Parquet, developed as an Apache project, so your data isn’t tied to one vendor or one engine.</p>
         <p>This is the layer that was missing at the end of Part 2. Next: your lab, where you’ll see all of it on your own laptop.</p>
+      </aside>
+    </section>
+
+    <!-- 30. Part 4 divider ============================================================ -->
+    <section class="slide" data-id="part-4" data-title="Part 4: Your lab" data-layout="divider">
+      <div class="waterline divider-water"><p class="divider-sub">On your laptop</p></div>
+      <p class="divider-part">Part 4</p>
+      <h1>Your lab</h1>
+      <aside class="notes">
+        <p>Part 4 is short and practical: the lab you’ll work through on your own after this talk.</p>
+        <p>Everything we just looked at runs on your laptop, in a handful of containers. We’ll see what runs, the path your data takes through the notebooks, how long each notebook takes, and how to start.</p>
+        <p>You don’t need to take notes: the README in the lab folder has all of it, and notebook 00 starts with a tour of the services.</p>
+      </aside>
+    </section>
+
+    <!-- 31. What runs in your lab (the lab's architecture on the waterline) ============= -->
+    <section class="slide" data-id="lab-architecture" data-title="What runs in your lab" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>What runs in your lab</h1>
+      <!-- The README's "How the pieces fit" picture on the waterline. Above: JupyterLab (Spark runs
+           inside it) and CloudBeaver, which sends SQL to Trino. At the waterline: the Iceberg REST
+           catalog. Below: RustFS object storage with the data and metadata files. Both engines
+           look up the same catalog and read and write the same files. Drawn by
+           slides/31-lab-architecture.js; the engine chips are placed by it. -->
+      <svg class="stage-svg la-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="la-label">
+        <title id="la-label">The lab's services. Above the water: JupyterLab, where Python notebooks run Spark, and CloudBeaver, a SQL editor that sends SQL to Trino. At the waterline: the Iceberg REST catalog; Spark and Trino both ask it where a table is. Below the water: RustFS object storage, with the S3 API, holding the Iceberg metadata files and the Parquet data files; the catalog points to the current metadata, and Spark and Trino both read and write the same files there. All of it runs on your laptop, started with one command.</title>
+        <g class="la-top"></g>
+        <g class="la-catalog"></g>
+        <g class="la-store"></g>
+        <g class="la-lines"></g>
+      </svg>
+      <span class="chip la-chip la-spark at">Spark</span>
+      <span class="chip la-chip la-trino at">Trino</span>
+      <p class="body bottom-line la-laptop at">All of it runs on your laptop, started with one command.</p>
+      <aside class="notes">
+        <p>Here is your lab, drawn on the same waterline. Above the water are the two engines and the web pages you use them from: JupyterLab, where your notebooks run Python and Spark, and CloudBeaver, a SQL editor in your browser that sends your queries to Trino.</p>
+        <p>Spark has no container of its own and runs inside the JupyterLab container, while Trino is a server of its own.</p>
+        <p>At the waterline sits the Iceberg REST catalog, the directory of tables: it knows which tables exist and where each one’s current metadata file is. Below the water is RustFS, an S3-compatible object store, keeping every file in one bucket called warehouse: the Parquet data files and Iceberg’s metadata files.</p>
+        <p>Spark and Trino never talk to each other: each one asks the catalog where a table is, then reads or writes the files in storage directly, which is why a table Spark writes can be queried by Trino a second later, with no copy.</p>
+        <p>All five services run in Docker on your laptop and start with one command. Notebook 00 tours them, and the README’s section “How the pieces fit” has the same picture with every port.</p>
+      </aside>
+    </section>
+
+    <!-- 32. From raw JSON to a model (the journey) ===================================== -->
+    <section class="slide" data-id="journey" data-title="From raw JSON to a model" data-layout="content">
+      <h1>From raw JSON to a model</h1>
+      <!-- The course as one path: eight stages, with the notebook for each stage under them. The path
+           lights up stage by stage; the table's row count is a Kit.odometer that rolls 1,212, 1,200,
+           1,207 (buoy while it changes) and a note under it says what happened. The model's two
+           numbers arrive last. Drawn by slides/32-journey.js. -->
+      <svg class="stage-svg jr-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="jr-label">
+        <title id="jr-label">The lab as one path through eight stages: raw JSON, clean, Iceberg table and Trino, then MERGE, new columns and time travel, then ML. Notebook 01 covers raw JSON, clean and Iceberg table; notebook 02 covers Trino; notebook 03 covers MERGE, new columns and time travel; notebook 04 covers ML. The table goes from 1,212 raw events to 1,200 clean events, with 12 rejected, and to 1,207 after the MERGE. The model learns from 300 sessions and reaches an AUC of 0.845.</title>
+        <g class="jr-path"></g>
+        <g class="jr-books"></g>
+      </svg>
+      <p class="jr-counter at" style="left: 120px; top: 616px"><span class="jr-num">1,212</span> <span class="jr-unit">events</span></p>
+      <p class="body jr-note jr-note-1 at">Events from three raw JSON files</p>
+      <p class="body jr-note jr-note-2 at">12 rejected: 4 bots, 4 tests, 4 negative quantities</p>
+      <p class="body jr-note jr-note-3 at">Saved as one Iceberg table; Trino counts the same rows</p>
+      <p class="body jr-note jr-note-4 at">8 corrections and 7 late events, then 2 new columns</p>
+      <p class="body jr-note jr-note-5 at">The first snapshot still reads 1,200</p>
+      <p class="body jr-note jr-note-6 at">The model reads the same table: no export, no copy</p>
+      <div class="jr-stats">
+        <div class="jr-stat jr-stat-1"><p class="jr-stat-num">300</p><p class="item-line">sessions to learn from</p></div>
+        <div class="jr-stat jr-stat-2"><p class="jr-stat-num">0.845</p><p class="item-line">AUC, where 0.5 is guessing</p></div>
+      </div>
+      <aside class="notes">
+        <p>This is the path your data takes through the course, with the notebook for each stage underneath.</p>
+        <p>In notebook 01, Spark reads 1,212 raw events from three JSON files and cleans them down to 1,200: it rejects 4 bot events, 4 test events and 4 events with a negative quantity. You save the clean events as an Iceberg table with one partition per day, and in notebook 02 Trino counts the same 1,200 rows from CloudBeaver, with no copy.</p>
+        <p>Notebook 03 applies 8 corrections and 7 late events in one MERGE, which gives 1,207 rows, then adds two columns, promo_code and experiment_id, and updates rows. Time travel still reads the first snapshot with its 1,200 rows.</p>
+        <p>In notebook 04 you turn the same table into 300 shop sessions with a label, train a logistic regression model on 239 of them and test it on the other 61. In the lab’s test runs its AUC is 0.845, where 0.5 would be guessing.</p>
+        <p>Every one of these numbers is a checkpoint in the notebooks, so you always know you’re on track.</p>
+      </aside>
+    </section>
+
+    <!-- 33. Six notebooks ============================================================== -->
+    <section class="slide" data-id="notebooks" data-title="Six notebooks" data-layout="content">
+      <h1>Six notebooks, about three hours</h1>
+      <!-- Static. The course as a timeline: each notebook's bar is as long as its time (20, 45, 30,
+           45 and 40 minutes, 180 in all, across the 1680px between the margins); its number and
+           title from the notebook sit above it. 99 sits apart: it isn't part of the course. -->
+      <svg class="stage-svg nb-art" viewBox="0 0 1920 1080" aria-hidden="true">
+        <rect class="nb-bar" x="120" y="488" width="182.7" height="18" rx="9"/>
+        <rect class="nb-bar" x="310.7" y="488" width="412" height="18" rx="9"/>
+        <rect class="nb-bar" x="730.7" y="488" width="272" height="18" rx="9"/>
+        <rect class="nb-bar" x="1010.7" y="488" width="412" height="18" rx="9"/>
+        <rect class="nb-bar" x="1430.7" y="488" width="369.3" height="18" rx="9"/>
+      </svg>
+      <ol class="nb-course">
+        <li class="nb-book at" style="left: 120px"><p class="nb-num">00</p><p class="nb-title">Start here</p><p class="nb-time">20 min</p></li>
+        <li class="nb-book at" style="left: 310.7px"><p class="nb-num">01</p><p class="nb-title">Iceberg with Spark</p><p class="nb-time">45 min</p></li>
+        <li class="nb-book at" style="left: 730.7px"><p class="nb-num">02</p><p class="nb-title">SQL with Trino</p><p class="nb-time">30 min</p></li>
+        <li class="nb-book at" style="left: 1010.7px"><p class="nb-num">03</p><p class="nb-title">Changing data and history</p><p class="nb-time">45 min</p></li>
+        <li class="nb-book at" style="left: 1430.7px"><p class="nb-num">04</p><p class="nb-title">ML on the same table</p><p class="nb-time">40 min</p></li>
+      </ol>
+      <p class="body nb-pause at">Stop after any notebook and carry on another day: your tables are kept.</p>
+      <div class="nb-reset at">
+        <p class="nb-num">99</p>
+        <div><p class="item-name">Reset my lab</p><p class="item-line">Optional: deletes your tables, so you can start the course again</p></div>
+      </div>
+      <aside class="notes">
+        <p>The course is six notebooks, and the numbers are a real sequence: each notebook builds on the one before, and its first cell tells you if you skipped one.</p>
+        <p>00 is a 20-minute tour and health check, 01 builds the table with Spark in about 45 minutes, 02 queries it with Trino in about 30, 03 changes it and reads its history in about 45, and 04 trains the model in about 40.</p>
+        <p>That’s about three hours in total, and you don’t have to do it in one go: your tables are kept between sessions. The README suggests three sessions: setting up plus 00 and 01, then 02 and 03, then 04.</p>
+        <p>Notebook 99 sits outside the course: it deletes your tables in about two minutes, so you can start again from 00.</p>
+        <p>One tip from the README: run one notebook at a time, and shut its kernel down before you open the next, because each notebook runs its own Spark.</p>
+      </aside>
+    </section>
+
+    <!-- 34. Start your lab ============================================================= -->
+    <section class="slide" data-id="start" data-title="Start your lab" data-layout="content">
+      <h1>Start your lab</h1>
+      <!-- Static. The start command, the three web pages with what each is for, then the first
+           notebook. -->
+      <pre class="code at st-cmd" style="left: 120px; top: 268px"><span class="code-tag">Terminal, in the lab folder</span>docker compose up -d --build</pre>
+      <p class="item-line st-hint at">Docker needs about 8 GB of memory.</p>
+      <ul class="st-pages at" style="left: 120px; top: 516px">
+        <li><p class="item-name">JupyterLab</p><p class="st-url">http://localhost:8888</p><p class="item-line">Notebooks with Python and Spark</p></li>
+        <li><p class="item-name">CloudBeaver</p><p class="st-url">http://localhost:8978</p><p class="item-line">SQL editor, connected to Trino</p></li>
+        <li><p class="item-name">Storage console</p><p class="st-url">http://localhost:9001/rustfs/console/</p><p class="item-line">The files in object storage</p></li>
+      </ul>
+      <p class="body bottom-line st-first at">Then open <span class="mono">notebooks/00_start_here.ipynb</span> in JupyterLab and follow it.</p>
+      <aside class="notes">
+        <p>To start, open a terminal in the lab folder and run docker compose up -d --build.</p>
+        <p>The first start downloads about 2.5 GB and builds the Jupyter image, which takes 5 to 10 minutes. Later starts need only docker compose up -d, take under a minute and work offline.</p>
+        <p>When docker compose ps shows all five services as healthy, open JupyterLab at localhost:8888, with no password, and open notebooks/00_start_here.ipynb.</p>
+        <p>CloudBeaver at localhost:8978 is the SQL editor you’ll first use in notebook 00, already connected to Trino. The storage console shows the files of your tables: log in as lab-admin with the key lab-password-123, and use the full address ending in /rustfs/console/, because the bare port answers 403.</p>
+        <p>On a Mac or on Windows, give Docker 8 GB of memory, or 6 GB at the least. The README’s “Start the lab” section has these steps, and its “Troubleshooting” section covers the usual problems: Docker not running, a port already in use, or too little memory.</p>
+      </aside>
+    </section>
+
+    <!-- 35. Questions ==================================================================== -->
+    <section class="slide" data-id="questions" data-title="Questions" data-layout="title">
+      <div class="title-water"></div>
+      <h1 class="qa-head">Questions?</h1>
+      <p class="title-sub">Then start with the README and notebook 00</p>
+      <!-- The title slide's iceberg again, now with its files in place from the start: a calm
+           bookend. Static; slides/35-questions.js only fills the mass with file glyphs. -->
+      <svg class="stage-svg qa-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="qa-art-label">
+        <title id="qa-art-label">The iceberg from the first slide: one table above the waterline and the files that make it work below it.</title>
+        <defs>
+          <clipPath id="qa-tip-clip">
+            <path d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640 Z"/>
+          </clipPath>
+        </defs>
+        <path class="title-mass" d="M1190,640 L1080,700 L1010,790 L1030,890 L1150,975 L1330,1025 L1520,1030 L1690,975 L1800,860 L1790,745 L1700,672 L1630,640 Z"/>
+        <g class="qa-files"></g>
+        <path class="title-tip" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640 Z"/>
+        <path class="title-tip-shade" d="M1404,318 L1452,402 L1510,446 L1572,548 L1630,640 L1452,640 L1428,470 Z"/>
+        <g class="title-tip-grid" clip-path="url(#qa-tip-clip)">
+          <rect class="title-tip-header" x="1180" y="400" width="460" height="34"/>
+          <line x1="1180" y1="434" x2="1640" y2="434"/>
+          <line x1="1180" y1="486" x2="1640" y2="486"/>
+          <line x1="1180" y1="538" x2="1640" y2="538"/>
+          <line x1="1180" y1="590" x2="1640" y2="590"/>
+          <line x1="1330" y1="300" x2="1330" y2="640"/>
+          <line x1="1480" y1="300" x2="1480" y2="640"/>
+        </g>
+        <path class="title-tip-edge" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640"/>
+      </svg>
+      <aside class="notes">
+        <p>That’s the talk: an open lakehouse is one table above the water and open files below it, and Iceberg is the bookkeeping that makes those files behave like a table.</p>
+        <p>Questions now, and afterwards the lab is yours: start with the README in the lab folder and notebook 00.</p>
+        <p>Each section of a notebook ends with a checkpoint that tells you whether it worked, and the solutions folder has the same notebooks with every answer filled in if you get stuck.</p>
+        <p>Keep this file too: the key O shows every slide, and each slide’s notes say which notebook practises its topic.</p>
       </aside>
     </section>
 
@@ -5885,6 +6114,345 @@ Deck.register('flow', {
         tl.addLabel(STEPS[i]);
       });
       return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 31, what runs in your lab: the README's "How the pieces fit" picture, drawn on the
+ * waterline (520). One part of the lab per step, top down, as slide 14 builds its tree:
+ *   jupyter   JupyterLab, with Spark inside it: Spark has no container of its own
+ *   trino     CloudBeaver, a SQL editor in the browser, sends SQL to Trino
+ *   catalog   the Iceberg REST catalog on the waterline; Spark and Trino both ask it where a
+ *             table is (pointers)
+ *   storage   RustFS object storage below the water, holding the metadata files and the Parquet
+ *             data files; both engines read and write those same files directly (arrows), and the
+ *             catalog points to the current metadata
+ *   laptop    all of it runs on your laptop, started with one command
+ * No buoy: nothing changes state on this slide. Everything is drawn from the geometry table G;
+ * the engine chips are HTML .chip elements, placed here from their measured size.
+ */
+(function () {
+  var STEPS = ['jupyter', 'trino', 'catalog', 'storage', 'laptop'];
+
+  var G = {
+    node: { y: 252, h: 140, pad: 28, nameDy: 60, subDy: 94 },    // service boxes above the water
+    jl: { x: 120, w: 440 },                                       // JupyterLab (Spark inside)
+    cb: { x: 1400, w: 400 },                                      // CloudBeaver
+    spark: 480, trino: 1240, chipCy: 352,                         // engine chip centres (low in the
+                                                                  // box, so Spark's lines leave it cleanly)
+    gap: 8,                                                       // between a chip and a line end
+    fork: 10,                                                     // a chip's two lines leave 2*fork apart
+    cat: { cx: 860, w: 240, h: 132, land: 44, text: [528, 560] }, // cylinder, centred on the waterline
+    askY: 420,                                                    // baseline of "where is the table?"
+    store: { x: 120, y: 690, w: 1680, h: 180, nameDy: 56, subDy: 90 },
+    file: { w: 44, h: 56, pitch: 60, y: 744, labelDy: 92 },
+    meta: { cx: 860, n: 3 },                                      // under the catalog
+    data: { cx: 1420, n: 8 },
+    rwY: 640                                                      // baseline of "reads and writes files"
+  };
+
+  Deck.register('lab-architecture', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var wl = parseFloat(getComputedStyle(el).getPropertyValue('--waterline-y')) || 520;
+      var topG = one('.la-top'), catG = one('.la-catalog'), storeG = one('.la-store'), linesG = one('.la-lines');
+      var N = G.node, C = G.cat, S = G.store, F = G.file;
+
+      function text(parent, cls, x, y, s) { return Kit.svg(parent, 'text', { 'class': 'd-label ' + cls, x: x, y: y }, s); }
+      // A service: a rounded box with its name and what it is for.
+      function service(parent, x, y, w, h, name, sub, nameDy, subDy) {
+        var g = Kit.svg(parent, 'g');
+        Kit.svg(g, 'rect', { 'class': 'node', x: x, y: y, width: w, height: h, rx: 14 });
+        text(g, 'is-big is-strong', x + N.pad, y + nameDy, name);
+        text(g, 'is-quiet', x + N.pad, y + subDy, sub);
+        return g;
+      }
+      // An arrow head (tip at 0,0 pointing right) placed at x, y and turned by deg.
+      function head(parent, x, y, deg) {
+        return Kit.svg(parent, 'path', { 'class': 'arrow-head', d: 'M-16,-9 L0,0 L-16,9 Z',
+          transform: 'translate(' + x + ' ' + y + ') rotate(' + deg + ')' });
+      }
+      // Place an engine chip centred on cx, chipCy; returns its box.
+      function chip(sel, cx) {
+        var c = one(sel), w = c.offsetWidth, h = c.offsetHeight;
+        c.style.left = (cx - w / 2) + 'px';
+        c.style.top = (G.chipCy - h / 2) + 'px';
+        return { el: c, cx: cx, l: cx - w / 2, r: cx + w / 2, b: G.chipCy + h / 2 };
+      }
+
+      // ---- Above the water: JupyterLab (Spark inside it), CloudBeaver and Trino.
+      var jl = service(topG, G.jl.x, N.y, G.jl.w, N.h, 'JupyterLab', 'Python notebooks', N.nameDy, N.subDy);
+      var cb = service(topG, G.cb.x, N.y, G.cb.w, N.h, 'CloudBeaver', 'SQL editor', N.nameDy, N.subDy);
+      var spark = chip('.la-spark', G.spark);
+      var trino = chip('.la-trino', G.trino);
+
+      // CloudBeaver sends SQL to Trino: an arrow from the box's left edge to the chip.
+      var sqlTip = trino.r + G.gap;
+      var sql = Kit.svg(topG, 'g');
+      var sqlLine = Kit.svg(sql, 'path', { 'class': 'arrow', d: 'M' + G.cb.x + ',' + G.chipCy + ' H' + (sqlTip + 12) });
+      var sqlHead = head(sql, sqlTip, G.chipCy, 180);
+      var sqlLabel = text(sql, 'is-quiet is-middle', (G.cb.x + sqlTip) / 2, G.chipCy - 16, 'SQL');
+
+      // ---- At the waterline: the Iceberg REST catalog, a cylinder centred on the line.
+      var catTop = wl - C.h / 2;
+      var cat = Kit.svg(catG, 'g');
+      Kit.use(cat, 'g-catalog', C.cx - C.w / 2, catTop, C.w, C.h, 'catalog');
+      text(cat, 'is-big is-strong is-middle', C.cx, C.text[0], 'Iceberg REST');
+      text(cat, 'is-big is-strong is-middle', C.cx, C.text[1], 'catalog');
+      // The cylinder symbol (120x96) has its top ellipse at cy 14, rx 58, ry 12, and its bottom
+      // arc reaches y 94; it stretches with the size, so scale those to find where lines meet it.
+      var sx = C.w / 120, sy = C.h / 96;
+      var rx = 58 * sx, ry = 12 * sy, ecy = catTop + 14 * sy, catBottom = catTop + 94 * sy;
+      var landY = ecy - ry * Math.sqrt(1 - Math.pow(C.land / rx, 2));
+
+      // Both engines ask the catalog where a table is.
+      var lineTop = spark.b + G.gap;
+      var askSpark = Kit.pointer(linesG, { x: G.spark + G.fork, y: lineTop }, { x: C.cx - C.land, y: landY });
+      var askTrino = Kit.pointer(linesG, { x: G.trino - G.fork, y: lineTop }, { x: C.cx + C.land, y: landY });
+      var askLabel = text(linesG, 'is-quiet is-middle', C.cx, G.askY, 'where is the table?');
+
+      // ---- Below the water: RustFS object storage with the metadata files and the data files.
+      var store = service(storeG, S.x, S.y, S.w, S.h, 'RustFS', 'object storage, S3 API', S.nameDy, S.subDy);
+      function row(spec, symbol, cls) {
+        var list = [];
+        for (var k = 0; k < spec.n; k++) {
+          var x = spec.cx + (k - (spec.n - 1) / 2) * F.pitch - F.w / 2;
+          list.push(Kit.use(storeG, symbol, x, F.y, F.w, F.h, cls));
+        }
+        return list;
+      }
+      var files = row(G.meta, 'g-meta', 'file is-meta').concat(row(G.data, 'g-file', 'file'));
+      var fileLabels = [
+        text(storeG, 'is-quiet is-middle', G.meta.cx, F.y + F.labelDy, 'metadata files'),
+        text(storeG, 'is-quiet is-middle', G.data.cx, F.y + F.labelDy, 'Parquet data files')
+      ];
+
+      // Both engines read and write those same files: a two-headed arrow under each chip, down to
+      // the storage box, past the catalog. Both arrows start just below the service boxes' bottom
+      // line, so Spark's upper head sits clear of the JupyterLab box's edge.
+      var rwTop = N.y + N.h + G.gap;
+      function rw(x, labelX, cls) {
+        var line = Kit.svg(linesG, 'path', { 'class': 'arrow', d: 'M' + x + ',' + (rwTop + 12) + ' V' + (S.y - 12) });
+        var heads = [head(linesG, x, rwTop, -90), head(linesG, x, S.y, 90)];
+        var label = text(linesG, 'is-quiet ' + cls, labelX, G.rwY, 'reads and writes files');
+        return { line: line, heads: heads, label: label };
+      }
+      var rwSpark = rw(G.spark - G.fork, G.spark - G.fork - 16, 'is-end');
+      var rwTrino = rw(G.trino + G.fork, G.trino + G.fork + 16, '');
+
+      // The catalog points to each table's current metadata file.
+      var metaTop = F.y;
+      var current = Kit.pointer(linesG, { x: C.cx, y: catBottom + G.gap }, { x: G.meta.cx, y: metaTop });
+      var currentLabel = text(linesG, 'is-quiet', C.cx + 16, (catBottom + metaTop) / 2 + 8, 'current metadata');
+
+      var tl = gsap.timeline({ paused: true });
+
+      // 1. JupyterLab: notebooks in Python, with Spark running inside it.
+      Kit.enter(tl, jl);
+      Kit.enter(tl, spark.el, {}, '-=0.25');
+      tl.addLabel('jupyter');
+
+      // 2. CloudBeaver: a SQL editor that sends SQL to Trino.
+      Kit.enter(tl, cb);
+      Kit.draw(tl, sqlLine, { duration: 0.4 }, '-=0.15');
+      Kit.fade(tl, [sqlHead, sqlLabel], { duration: 0.25 }, '-=0.1');
+      Kit.enter(tl, trino.el, {}, '-=0.15');
+      tl.addLabel('trino');
+
+      // 3. The catalog on the waterline; both engines ask it where a table is.
+      Kit.enter(tl, cat);
+      Kit.draw(tl, [askSpark.line, askTrino.line], { duration: 0.5 }, '-=0.1');
+      Kit.fade(tl, [askSpark.dot, askTrino.dot], { duration: 0.2 }, '-=0.1');
+      Kit.fade(tl, askLabel, {}, '-=0.2');
+      tl.addLabel('catalog');
+
+      // 4. Storage below the water; both engines read and write the same files, and the catalog
+      //    points to the current metadata.
+      Kit.enter(tl, store);
+      Kit.enter(tl, files, { y: 10, duration: 0.35, stagger: 0.05 }, '-=0.25');
+      Kit.fade(tl, fileLabels, { duration: 0.3 }, '-=0.2');
+      Kit.draw(tl, [rwSpark.line, rwTrino.line], { duration: 0.55 }, '-=0.1');
+      Kit.fade(tl, rwSpark.heads.concat(rwTrino.heads, [rwSpark.label, rwTrino.label]), { duration: 0.25 }, '-=0.15');
+      Kit.draw(tl, current.line, { duration: 0.35 }, '<');
+      Kit.fade(tl, [current.dot, currentLabel], { duration: 0.25 });
+      tl.addLabel('storage');
+
+      // 5. All of it on your laptop.
+      Kit.enter(tl, one('.la-laptop'));
+      tl.addLabel('laptop');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 32, from raw JSON to a model: the course as one path of eight stages, with the notebook
+ * for each stage bracketed under it. Step 0 shows the whole path, quiet: the map. Each step draws
+ * the path on to the stages it reaches (current), and the table's event count under it says what
+ * happened (a Kit.odometer: buoy while the number changes, abyss again once it has):
+ *   raw      raw JSON (01): 1,212 events from three raw JSON files
+ *   clean    clean (01): the count rolls to 1,200; 12 rejected (4 bots, 4 tests, 4 negative
+ *            quantities)
+ *   table    Iceberg table (01) and Trino (02): saved as one table, and Trino counts the same rows
+ *   merge    MERGE and new columns (03): the count rolls to 1,207 (8 corrections, 7 late events),
+ *            then 2 new columns
+ *   history  time travel (03): the first snapshot still reads 1,200
+ *   ml       ML (04): 300 sessions to learn from, AUC 0.845 (new numbers, not changed ones: no buoy)
+ * The numbers are the notebooks' checkpoints and the executed solutions (see the notes).
+ * Notes under the counter crossfade in one place; every show or hide is an explicit fromTo, so
+ * seeks restore each step exactly.
+ */
+(function () {
+  var STEPS = ['raw', 'clean', 'table', 'merge', 'history', 'ml'];
+
+  var G = {
+    y: 380, x0: 190, pitch: 220, r: 12,                          // the path and its stops
+    stages: ['raw JSON', 'clean', 'Iceberg table', 'Trino', 'MERGE', 'new columns', 'time travel', 'ML'],
+    labelY: 438,                                                  // stage names (baseline)
+    books: [{ n: '01', from: 0, to: 2 }, { n: '02', from: 3, to: 3 },
+      { n: '03', from: 4, to: 6 }, { n: '04', from: 7, to: 7 }],
+    book: { y: 470, tick: 10, pad: 60, labelY: 508 }              // notebook brackets under the names
+  };
+
+  Deck.register('journey', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      function one(s) { return el.querySelector(s); }
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var pathG = one('.jr-path'), booksG = one('.jr-books');
+      function sx(i) { return G.x0 + i * G.pitch; }
+      var last = G.stages.length - 1;
+
+      // ---- The map: a quiet line through quiet stops, the stage names, the notebook brackets.
+      Kit.svg(pathG, 'path', { 'class': 'jr-base', d: 'M' + sx(0) + ',' + G.y + ' H' + sx(last) });
+      var segs = [], lit = [];
+      G.stages.forEach(function (name, i) {
+        if (i > 0) segs.push(Kit.svg(pathG, 'path', { 'class': 'jr-seg', d: 'M' + sx(i - 1) + ',' + G.y + ' H' + sx(i) }));
+      });
+      G.stages.forEach(function (name, i) {
+        Kit.svg(pathG, 'circle', { 'class': 'jr-stop', cx: sx(i), cy: G.y, r: G.r });
+        lit.push(Kit.svg(pathG, 'circle', { 'class': 'jr-stop-lit', cx: sx(i), cy: G.y, r: G.r }));
+        Kit.svg(pathG, 'text', { 'class': 'd-label is-big is-middle', x: sx(i), y: G.labelY }, name);
+      });
+      G.books.forEach(function (b) {
+        var x1 = sx(b.from) - G.book.pad, x2 = sx(b.to) + G.book.pad, y = G.book.y, t = G.book.tick;
+        Kit.svg(booksG, 'path', { 'class': 'jr-book', d: 'M' + x1 + ',' + (y - t) + ' V' + y + ' H' + x2 + ' V' + (y - t) });
+        Kit.svg(booksG, 'text', { 'class': 'd-label is-quiet is-middle', x: (x1 + x2) / 2, y: G.book.labelY }, 'notebook ' + b.n);
+      });
+
+      // ---- The count, its notes and the model's numbers.
+      var counter = one('.jr-counter');
+      var num = Kit.odometer(one('.jr-num'), '1,212');
+      var notes = Array.prototype.slice.call(el.querySelectorAll('.jr-note'));
+      var stats = [one('.jr-stat-1'), one('.jr-stat-2')];
+
+      // Reach stop i: draw the path's segment into it, then light it.
+      function reach(tl, i, pos) {
+        if (i > 0) Kit.draw(tl, segs[i - 1], { duration: 0.35 }, pos);
+        Kit.fade(tl, lit[i], { duration: 0.2 }, i > 0 ? '-=0.05' : pos);
+      }
+      // Swap the note under the counter: k-1 out, k in (1-based, as in the markup).
+      function note(tl, k, pos) {
+        tl.fromTo(notes[k - 2], { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.25, ease: 'power1.inOut', immediateRender: false }, pos);
+        Kit.fade(tl, notes[k - 1], { duration: 0.35 }, '<0.15');
+      }
+      function tint(tl, from, to, pos) {
+        tl.fromTo(num, { color: token(from) }, { color: token(to), duration: 0.2, ease: 'power1.inOut', immediateRender: false }, pos);
+      }
+
+      // Hidden at step 0, because each first fromTo renders its start state at once: the lit stops
+      // and path segments, the counter, the notes and the model's numbers.
+      var tl = gsap.timeline({ paused: true });
+
+      // 1. Raw JSON: 1,212 events.
+      reach(tl, 0, 0);
+      Kit.enter(tl, counter, {}, '<0.1');
+      Kit.fade(tl, notes[0], { duration: 0.35 }, '-=0.2');
+      tl.addLabel('raw');
+
+      // 2. Clean: 12 events rejected, 1,200 left.
+      reach(tl, 1);
+      tint(tl, '--abyss', '--buoy', '-=0.1');
+      Kit.roll(tl, num, '1,200', {}, '<');
+      note(tl, 2, '<');
+      tl.addLabel('clean');
+
+      // 3. One Iceberg table; Trino reads the same rows.
+      tint(tl, '--buoy', '--abyss');
+      reach(tl, 2, '<');
+      reach(tl, 3);
+      note(tl, 3, '-=0.3');
+      tl.addLabel('table');
+
+      // 4. MERGE: 8 corrections and 7 late events make 1,207; then two new columns.
+      reach(tl, 4);
+      tint(tl, '--abyss', '--buoy', '-=0.1');
+      Kit.roll(tl, num, '1,207', {}, '<');
+      reach(tl, 5, '-=0.2');
+      note(tl, 4, '<');
+      tl.addLabel('merge');
+
+      // 5. Time travel: the first snapshot still reads 1,200.
+      tint(tl, '--buoy', '--abyss');
+      reach(tl, 6, '<');
+      note(tl, 5, '-=0.2');
+      tl.addLabel('history');
+
+      // 6. ML: 300 sessions to learn from, AUC 0.845.
+      reach(tl, 7);
+      Kit.enter(tl, stats, { stagger: 0.12 }, '-=0.1');
+      note(tl, 6, '<');
+      tl.addLabel('ml');
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 35, questions: the title slide's iceberg again, as a calm bookend. The files under the
+ * water are already in place (the talk has shown what is down there), so the slide has no steps
+ * and no loop: this module only fills the mass with file glyphs, exactly as slide 1 does (same
+ * outline, glyph size and brick pattern; keep the two in step if one changes).
+ */
+(function () {
+  var STEPS = [];
+
+  // The underwater mass (same points as .title-mass in index.html, slides 1 and 35).
+  var MASS = [[1190, 640], [1080, 700], [1010, 790], [1030, 890], [1150, 975], [1330, 1025],
+    [1520, 1030], [1690, 975], [1800, 860], [1790, 745], [1700, 672], [1630, 640]];
+
+  function inside(x, y) {
+    var hit = false;
+    for (var i = 0, j = MASS.length - 1; i < MASS.length; j = i++) {
+      var xi = MASS[i][0], yi = MASS[i][1], xj = MASS[j][0], yj = MASS[j][1];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  }
+
+  Deck.register('questions', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      var group = el.querySelector('.qa-files');
+      var W = 30, H = 38, DX = 46, DY = 56, PAD = 10;
+      for (var y = 658, n = 0; y + H + PAD < 1030; y += DY, n++) {
+        for (var x = 1004 + (n % 2) * DX / 2; x + W < 1800; x += DX) {     // brick pattern
+          if (inside(x - PAD, y - PAD) && inside(x + W + PAD, y - PAD) &&
+              inside(x - PAD, y + H + PAD) && inside(x + W + PAD, y + H + PAD)) {
+            Kit.use(group, 'g-file', x, y, W, H, 'file on-dark');
+          }
+        }
+      }
+      return gsap.timeline({ paused: true });
     }
   });
 })();

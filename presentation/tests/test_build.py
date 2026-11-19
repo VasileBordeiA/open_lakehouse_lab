@@ -110,11 +110,16 @@ class RealDeckTests(unittest.TestCase):
     """Builds the real src/ + vendor/ and checks the shipped page is offline-safe."""
 
     # GSAP's license header, plus XML namespace identifiers inside gsap.min.js (not requests).
+    # Slide 34 shows the learner's three local lab pages as plain text (not links; the deck never
+    # loads them).
     ALLOWED_URLS = {
         "https://gsap.com",
         "https://gsap.com/standard-license",
         "http://www.w3.org/1999/xhtml",
         "http://www.w3.org/2000/svg",
+        "http://localhost:8888",
+        "http://localhost:8978",
+        "http://localhost:9001/rustfs/console/",
     }
 
     def test_real_build_is_offline_and_small(self):

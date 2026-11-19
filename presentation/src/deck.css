@@ -916,3 +916,68 @@ kbd {
    the solid metadata box), with engines on the table. */
 .sm-meta { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
 .sm-chip { transform: translateX(-50%); }
+
+/* 30. Part 4 divider: uses the divider layout as is (section 4.1). */
+
+/* 31. What runs in your lab: the README's picture on the waterline. Services are .node boxes,
+   engines are chips (placed by slides/31-lab-architecture.js, so no CSS transform), the catalog
+   is the cylinder on the waterline; .pointer for lookups, .arrow for reading and writing files. */
+.la-chip { white-space: nowrap; }
+
+/* 32. From raw JSON to a model: a path of eight stages (quiet at first, drawn in current as it is
+   reached), notebook brackets under it, the table's row count (a Kit.odometer, buoy while it
+   changes) with one note per step, and the model's two numbers. */
+.jr-base { fill: none; stroke: var(--abyss-12); stroke-width: 4; stroke-linecap: round; }
+.jr-seg { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; }
+.jr-stop { fill: var(--ice); stroke: var(--abyss-40); stroke-width: 2.5; }
+.jr-stop-lit { fill: var(--current); }
+.jr-book { fill: none; stroke: var(--abyss-40); stroke-width: 2; stroke-linejoin: round; }
+.jr-counter { display: flex; align-items: baseline; gap: 20px; margin: 0; }
+.jr-num { font: 600 128px var(--font-head); letter-spacing: -0.01em; color: var(--abyss); }
+.jr-unit { font-size: var(--fs-sub); color: var(--text-2); }
+.jr-note { left: var(--margin); top: 800px; white-space: nowrap; }
+.jr-stats { position: absolute; right: var(--margin); top: 646px; display: flex; gap: 80px; }   /* right-aligned; numbers on the counter's baseline */
+.jr-stat-num { font: 600 96px/1.15 var(--font-head); letter-spacing: -0.01em; color: var(--abyss); }
+
+/* 33. Six notebooks: a timeline whose bars are as long as each notebook takes (9.33px a minute),
+   number and title above each bar, minutes below it; 99 apart, under a rule. */
+.nb-bar { fill: var(--current); }
+.nb-course { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }   /* stage-sized: the books are placed in stage px */
+.nb-book { top: 340px; height: 218px; }
+.nb-num { font: 600 56px/1 var(--font-head); color: var(--current); }
+.nb-title { margin-top: 14px; font: 500 var(--fs-line)/1.3 var(--font-body); color: var(--abyss); white-space: nowrap; }
+.nb-time { position: absolute; left: 0; top: 184px; font-size: var(--fs-label); line-height: 1.3; color: var(--text-2); white-space: nowrap; }
+.nb-pause { left: var(--margin); top: 660px; }
+.nb-reset {
+  left: var(--margin);
+  top: 780px;
+  width: 1680px;
+  display: flex;
+  align-items: flex-start;
+  gap: 40px;
+  padding-top: 36px;
+  border-top: 2px solid var(--abyss-12);
+}
+.nb-reset .nb-num { color: var(--text-2); }
+
+/* 34. Start your lab: the start command (larger than other code panels: it is the one line to
+   copy), the three web pages as rows (name, address in current, what it is for), the first
+   notebook. */
+.st-cmd { font-size: 40px; line-height: 1.4; }
+.st-hint { left: 948px; top: 340px; }
+.st-pages { width: 1680px; }
+.st-pages li {
+  display: grid;
+  grid-template-columns: 400px 660px 620px;
+  align-items: center;
+  height: 104px;
+  box-sizing: border-box;
+  border-top: 2px solid var(--abyss-12);
+}
+.st-pages li:last-child { border-bottom: 2px solid var(--abyss-12); }
+.st-pages .item-line { margin-top: 0; }
+.st-url { font: 400 var(--fs-line)/1.3 var(--font-mono); color: var(--current); white-space: nowrap; }   /* Plex Mono ships in 400 only */
+
+/* 35. Questions: the title slide's iceberg as a bookend (it reuses slide 1's classes); the
+   headline sits lower, since it is one line. */
+.slide[data-layout="title"] h1.qa-head { top: 330px; }

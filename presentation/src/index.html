@@ -1149,6 +1149,170 @@
       </aside>
     </section>
 
+    <!-- 30. Part 4 divider ============================================================ -->
+    <section class="slide" data-id="part-4" data-title="Part 4: Your lab" data-layout="divider">
+      <div class="waterline divider-water"><p class="divider-sub">On your laptop</p></div>
+      <p class="divider-part">Part 4</p>
+      <h1>Your lab</h1>
+      <aside class="notes">
+        <p>Part 4 is short and practical: the lab you’ll work through on your own after this talk.</p>
+        <p>Everything we just looked at runs on your laptop, in a handful of containers. We’ll see what runs, the path your data takes through the notebooks, how long each notebook takes, and how to start.</p>
+        <p>You don’t need to take notes: the README in the lab folder has all of it, and notebook 00 starts with a tour of the services.</p>
+      </aside>
+    </section>
+
+    <!-- 31. What runs in your lab (the lab's architecture on the waterline) ============= -->
+    <section class="slide" data-id="lab-architecture" data-title="What runs in your lab" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>What runs in your lab</h1>
+      <!-- The README's "How the pieces fit" picture on the waterline. Above: JupyterLab (Spark runs
+           inside it) and CloudBeaver, which sends SQL to Trino. At the waterline: the Iceberg REST
+           catalog. Below: RustFS object storage with the data and metadata files. Both engines
+           look up the same catalog and read and write the same files. Drawn by
+           slides/31-lab-architecture.js; the engine chips are placed by it. -->
+      <svg class="stage-svg la-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="la-label">
+        <title id="la-label">The lab's services. Above the water: JupyterLab, where Python notebooks run Spark, and CloudBeaver, a SQL editor that sends SQL to Trino. At the waterline: the Iceberg REST catalog; Spark and Trino both ask it where a table is. Below the water: RustFS object storage, with the S3 API, holding the Iceberg metadata files and the Parquet data files; the catalog points to the current metadata, and Spark and Trino both read and write the same files there. All of it runs on your laptop, started with one command.</title>
+        <g class="la-top"></g>
+        <g class="la-catalog"></g>
+        <g class="la-store"></g>
+        <g class="la-lines"></g>
+      </svg>
+      <span class="chip la-chip la-spark at">Spark</span>
+      <span class="chip la-chip la-trino at">Trino</span>
+      <p class="body bottom-line la-laptop at">All of it runs on your laptop, started with one command.</p>
+      <aside class="notes">
+        <p>Here is your lab, drawn on the same waterline. Above the water are the two engines and the web pages you use them from: JupyterLab, where your notebooks run Python and Spark, and CloudBeaver, a SQL editor in your browser that sends your queries to Trino.</p>
+        <p>Spark has no container of its own and runs inside the JupyterLab container, while Trino is a server of its own.</p>
+        <p>At the waterline sits the Iceberg REST catalog, the directory of tables: it knows which tables exist and where each one’s current metadata file is. Below the water is RustFS, an S3-compatible object store, keeping every file in one bucket called warehouse: the Parquet data files and Iceberg’s metadata files.</p>
+        <p>Spark and Trino never talk to each other: each one asks the catalog where a table is, then reads or writes the files in storage directly, which is why a table Spark writes can be queried by Trino a second later, with no copy.</p>
+        <p>All five services run in Docker on your laptop and start with one command. Notebook 00 tours them, and the README’s section “How the pieces fit” has the same picture with every port.</p>
+      </aside>
+    </section>
+
+    <!-- 32. From raw JSON to a model (the journey) ===================================== -->
+    <section class="slide" data-id="journey" data-title="From raw JSON to a model" data-layout="content">
+      <h1>From raw JSON to a model</h1>
+      <!-- The course as one path: eight stages, with the notebook for each stage under them. The path
+           lights up stage by stage; the table's row count is a Kit.odometer that rolls 1,212, 1,200,
+           1,207 (buoy while it changes) and a note under it says what happened. The model's two
+           numbers arrive last. Drawn by slides/32-journey.js. -->
+      <svg class="stage-svg jr-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="jr-label">
+        <title id="jr-label">The lab as one path through eight stages: raw JSON, clean, Iceberg table and Trino, then MERGE, new columns and time travel, then ML. Notebook 01 covers raw JSON, clean and Iceberg table; notebook 02 covers Trino; notebook 03 covers MERGE, new columns and time travel; notebook 04 covers ML. The table goes from 1,212 raw events to 1,200 clean events, with 12 rejected, and to 1,207 after the MERGE. The model learns from 300 sessions and reaches an AUC of 0.845.</title>
+        <g class="jr-path"></g>
+        <g class="jr-books"></g>
+      </svg>
+      <p class="jr-counter at" style="left: 120px; top: 616px"><span class="jr-num">1,212</span> <span class="jr-unit">events</span></p>
+      <p class="body jr-note jr-note-1 at">Events from three raw JSON files</p>
+      <p class="body jr-note jr-note-2 at">12 rejected: 4 bots, 4 tests, 4 negative quantities</p>
+      <p class="body jr-note jr-note-3 at">Saved as one Iceberg table; Trino counts the same rows</p>
+      <p class="body jr-note jr-note-4 at">8 corrections and 7 late events, then 2 new columns</p>
+      <p class="body jr-note jr-note-5 at">The first snapshot still reads 1,200</p>
+      <p class="body jr-note jr-note-6 at">The model reads the same table: no export, no copy</p>
+      <div class="jr-stats">
+        <div class="jr-stat jr-stat-1"><p class="jr-stat-num">300</p><p class="item-line">sessions to learn from</p></div>
+        <div class="jr-stat jr-stat-2"><p class="jr-stat-num">0.845</p><p class="item-line">AUC, where 0.5 is guessing</p></div>
+      </div>
+      <aside class="notes">
+        <p>This is the path your data takes through the course, with the notebook for each stage underneath.</p>
+        <p>In notebook 01, Spark reads 1,212 raw events from three JSON files and cleans them down to 1,200: it rejects 4 bot events, 4 test events and 4 events with a negative quantity. You save the clean events as an Iceberg table with one partition per day, and in notebook 02 Trino counts the same 1,200 rows from CloudBeaver, with no copy.</p>
+        <p>Notebook 03 applies 8 corrections and 7 late events in one MERGE, which gives 1,207 rows, then adds two columns, promo_code and experiment_id, and updates rows. Time travel still reads the first snapshot with its 1,200 rows.</p>
+        <p>In notebook 04 you turn the same table into 300 shop sessions with a label, train a logistic regression model on 239 of them and test it on the other 61. In the lab’s test runs its AUC is 0.845, where 0.5 would be guessing.</p>
+        <p>Every one of these numbers is a checkpoint in the notebooks, so you always know you’re on track.</p>
+      </aside>
+    </section>
+
+    <!-- 33. Six notebooks ============================================================== -->
+    <section class="slide" data-id="notebooks" data-title="Six notebooks" data-layout="content">
+      <h1>Six notebooks, about three hours</h1>
+      <!-- Static. The course as a timeline: each notebook's bar is as long as its time (20, 45, 30,
+           45 and 40 minutes, 180 in all, across the 1680px between the margins); its number and
+           title from the notebook sit above it. 99 sits apart: it isn't part of the course. -->
+      <svg class="stage-svg nb-art" viewBox="0 0 1920 1080" aria-hidden="true">
+        <rect class="nb-bar" x="120" y="488" width="182.7" height="18" rx="9"/>
+        <rect class="nb-bar" x="310.7" y="488" width="412" height="18" rx="9"/>
+        <rect class="nb-bar" x="730.7" y="488" width="272" height="18" rx="9"/>
+        <rect class="nb-bar" x="1010.7" y="488" width="412" height="18" rx="9"/>
+        <rect class="nb-bar" x="1430.7" y="488" width="369.3" height="18" rx="9"/>
+      </svg>
+      <ol class="nb-course">
+        <li class="nb-book at" style="left: 120px"><p class="nb-num">00</p><p class="nb-title">Start here</p><p class="nb-time">20 min</p></li>
+        <li class="nb-book at" style="left: 310.7px"><p class="nb-num">01</p><p class="nb-title">Iceberg with Spark</p><p class="nb-time">45 min</p></li>
+        <li class="nb-book at" style="left: 730.7px"><p class="nb-num">02</p><p class="nb-title">SQL with Trino</p><p class="nb-time">30 min</p></li>
+        <li class="nb-book at" style="left: 1010.7px"><p class="nb-num">03</p><p class="nb-title">Changing data and history</p><p class="nb-time">45 min</p></li>
+        <li class="nb-book at" style="left: 1430.7px"><p class="nb-num">04</p><p class="nb-title">ML on the same table</p><p class="nb-time">40 min</p></li>
+      </ol>
+      <p class="body nb-pause at">Stop after any notebook and carry on another day: your tables are kept.</p>
+      <div class="nb-reset at">
+        <p class="nb-num">99</p>
+        <div><p class="item-name">Reset my lab</p><p class="item-line">Optional: deletes your tables, so you can start the course again</p></div>
+      </div>
+      <aside class="notes">
+        <p>The course is six notebooks, and the numbers are a real sequence: each notebook builds on the one before, and its first cell tells you if you skipped one.</p>
+        <p>00 is a 20-minute tour and health check, 01 builds the table with Spark in about 45 minutes, 02 queries it with Trino in about 30, 03 changes it and reads its history in about 45, and 04 trains the model in about 40.</p>
+        <p>That’s about three hours in total, and you don’t have to do it in one go: your tables are kept between sessions. The README suggests three sessions: setting up plus 00 and 01, then 02 and 03, then 04.</p>
+        <p>Notebook 99 sits outside the course: it deletes your tables in about two minutes, so you can start again from 00.</p>
+        <p>One tip from the README: run one notebook at a time, and shut its kernel down before you open the next, because each notebook runs its own Spark.</p>
+      </aside>
+    </section>
+
+    <!-- 34. Start your lab ============================================================= -->
+    <section class="slide" data-id="start" data-title="Start your lab" data-layout="content">
+      <h1>Start your lab</h1>
+      <!-- Static. The start command, the three web pages with what each is for, then the first
+           notebook. -->
+      <pre class="code at st-cmd" style="left: 120px; top: 268px"><span class="code-tag">Terminal, in the lab folder</span>docker compose up -d --build</pre>
+      <p class="item-line st-hint at">Docker needs about 8 GB of memory.</p>
+      <ul class="st-pages at" style="left: 120px; top: 516px">
+        <li><p class="item-name">JupyterLab</p><p class="st-url">http://localhost:8888</p><p class="item-line">Notebooks with Python and Spark</p></li>
+        <li><p class="item-name">CloudBeaver</p><p class="st-url">http://localhost:8978</p><p class="item-line">SQL editor, connected to Trino</p></li>
+        <li><p class="item-name">Storage console</p><p class="st-url">http://localhost:9001/rustfs/console/</p><p class="item-line">The files in object storage</p></li>
+      </ul>
+      <p class="body bottom-line st-first at">Then open <span class="mono">notebooks/00_start_here.ipynb</span> in JupyterLab and follow it.</p>
+      <aside class="notes">
+        <p>To start, open a terminal in the lab folder and run docker compose up -d --build.</p>
+        <p>The first start downloads about 2.5 GB and builds the Jupyter image, which takes 5 to 10 minutes. Later starts need only docker compose up -d, take under a minute and work offline.</p>
+        <p>When docker compose ps shows all five services as healthy, open JupyterLab at localhost:8888, with no password, and open notebooks/00_start_here.ipynb.</p>
+        <p>CloudBeaver at localhost:8978 is the SQL editor you’ll first use in notebook 00, already connected to Trino. The storage console shows the files of your tables: log in as lab-admin with the key lab-password-123, and use the full address ending in /rustfs/console/, because the bare port answers 403.</p>
+        <p>On a Mac or on Windows, give Docker 8 GB of memory, or 6 GB at the least. The README’s “Start the lab” section has these steps, and its “Troubleshooting” section covers the usual problems: Docker not running, a port already in use, or too little memory.</p>
+      </aside>
+    </section>
+
+    <!-- 35. Questions ==================================================================== -->
+    <section class="slide" data-id="questions" data-title="Questions" data-layout="title">
+      <div class="title-water"></div>
+      <h1 class="qa-head">Questions?</h1>
+      <p class="title-sub">Then start with the README and notebook 00</p>
+      <!-- The title slide's iceberg again, now with its files in place from the start: a calm
+           bookend. Static; slides/35-questions.js only fills the mass with file glyphs. -->
+      <svg class="stage-svg qa-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="qa-art-label">
+        <title id="qa-art-label">The iceberg from the first slide: one table above the waterline and the files that make it work below it.</title>
+        <defs>
+          <clipPath id="qa-tip-clip">
+            <path d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640 Z"/>
+          </clipPath>
+        </defs>
+        <path class="title-mass" d="M1190,640 L1080,700 L1010,790 L1030,890 L1150,975 L1330,1025 L1520,1030 L1690,975 L1800,860 L1790,745 L1700,672 L1630,640 Z"/>
+        <g class="qa-files"></g>
+        <path class="title-tip" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640 Z"/>
+        <path class="title-tip-shade" d="M1404,318 L1452,402 L1510,446 L1572,548 L1630,640 L1452,640 L1428,470 Z"/>
+        <g class="title-tip-grid" clip-path="url(#qa-tip-clip)">
+          <rect class="title-tip-header" x="1180" y="400" width="460" height="34"/>
+          <line x1="1180" y1="434" x2="1640" y2="434"/>
+          <line x1="1180" y1="486" x2="1640" y2="486"/>
+          <line x1="1180" y1="538" x2="1640" y2="538"/>
+          <line x1="1180" y1="590" x2="1640" y2="590"/>
+          <line x1="1330" y1="300" x2="1330" y2="640"/>
+          <line x1="1480" y1="300" x2="1480" y2="640"/>
+        </g>
+        <path class="title-tip-edge" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640"/>
+      </svg>
+      <aside class="notes">
+        <p>That’s the talk: an open lakehouse is one table above the water and open files below it, and Iceberg is the bookkeeping that makes those files behave like a table.</p>
+        <p>Questions now, and afterwards the lab is yours: start with the README in the lab folder and notebook 00.</p>
+        <p>Each section of a notebook ends with a checkpoint that tells you whether it worked, and the solutions folder has the same notebooks with every answer filled in if you get stuck.</p>
+        <p>Keep this file too: the key O shows every slide, and each slide’s notes say which notebook practises its topic.</p>
+      </aside>
+    </section>
+
   </main>
 </div>
 <script src="../vendor/gsap.min.js"></script>
@@ -1176,5 +1340,8 @@
 <script src="slides/26-migration.js"></script>
 <script src="slides/27-maintenance.js"></script>
 <script src="slides/28-gained.js"></script>
+<script src="slides/31-lab-architecture.js"></script>
+<script src="slides/32-journey.js"></script>
+<script src="slides/35-questions.js"></script>
 </body>
 </html>
