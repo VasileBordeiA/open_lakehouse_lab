@@ -9,10 +9,53 @@
 /*
  * Lakehouse kickoff deck styles.
  *   1. Fonts (vendored IBM Plex, inlined as data URIs by build.py)
- *   2. Tokens
+ *   2. Tokens: palette, abyss-derived neutrals, type scale, grid
  *   3. Engine layout (Task 2): page, stage scaling, slides and crossfade, divider waterline rise,
  *      overlays (overview, help, toast), presenter view, reduced motion, print. Keep these rules.
- *   4. Slide basics and temporary placeholder slides (Task 3 replaces section 4).
+ *   4. Visual system (Task 3): layouts, type, components and the shared diagram vocabulary
+ *   5. Per-slide styles, in deck order (each later task appends its own block)
+ *
+ * VISUAL SYSTEM CHEAT SHEET (section 4; reuse these before adding anything new)
+ *   Concept: the waterline. Above it: people, engines, SQL, "the table". Below it: files and
+ *   metadata. Buoy (amber) only ever marks change: a new or rewritten file, a new snapshot, a
+ *   conflict, the current pointer, a changed number. Use weight or size for emphasis instead.
+ *
+ *   Layouts (section[data-layout]):
+ *     title      hero slide; h1 at display size (--fs-display)
+ *     content    h1 top-left on the 120px margin; diagram or body below (from --content-top)
+ *     divider    abyss slide: .divider-part ("Part 2") + h1 + optional .divider-sub, and
+ *                <div class="waterline divider-water"> which rises when entered forward
+ *     waterline  content layout plus a full-width waterline at --waterline-y (default 540px;
+ *                override per slide: style="--waterline-y: 600px"); below it the water tint
+ *
+ *   Positioning: slides are a 1920x1080 canvas. Put diagrams in <svg class="stage-svg"
+ *   viewBox="0 0 1920 1080"> so SVG units equal stage pixels and line up with HTML placed
+ *   with .at + inline left/top. Keep everything inside the stage (Deck.audit checks it).
+ *
+ *   Text:  .lede (36px subhead), .body (32px), .quiet (secondary colour), .mono,
+ *          .source (24px attribution, bottom-left), .label (26px HTML diagram label)
+ *   HTML components:
+ *          .chip              engine chip: pill with an engine name (no logos)
+ *          .chip.is-solid     filled chip (slide 8: "in your lab"); .chip.is-quiet: dimmer
+ *          .code              code panel (abyss, ice text); .code.is-light on ice; add a
+ *                             .code-tag ("Spark SQL", "Trino") inside every panel
+ *   SVG vocabulary (classes on SVG elements; symbols live in the hidden #deck-sprite in index.html):
+ *          <use href="#g-file" class="file">            data file: filled page with a folded corner
+ *          <use href="#g-meta" class="file is-meta">    metadata file: outline with text lines
+ *              modifiers: .is-new (buoy: new or rewritten file), .on-dark (on abyss water)
+ *          <use href="#g-catalog" class="catalog">      catalog: a cylinder
+ *          .node              rounded box (rect rx 14): stroke current, ice fill
+ *          .snap > rect + text  snapshot node S1, S2...; .snap.is-current adds the buoy ring
+ *                             (<rect class="snap-ring"> 8px outside the node)
+ *          .pointer + .pointer-dot   reference line with a dot head; .is-change turns it buoy
+ *          .arrow + .arrow-head      data-flow line and its head; the head is a path drawn with
+ *                             its tip at 0,0 pointing right (d="M-16,-9 L0,0 L-16,9 Z"); place
+ *                             it with transform="translate(x y) rotate(deg)"
+ *          .waterline-line + .water  a local waterline inside a diagram; fill the water rect
+ *                             with fill="url(#g-water)" (or #g-water-fade to fade out)
+ *          .d-label           24px diagram text; .is-quiet, .is-strong, .on-dark, .mono, .is-end
+ *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
+ *   Motion helpers: src/kit.js (window.Kit: draw, enter, fade, use, box).
  */
 
 /* 1. Fonts ------------------------------------------------------------------------------------ */
@@ -29,14 +72,42 @@
 
 /* 2. Tokens ----------------------------------------------------------------------------------- */
 :root {
+  /* Palette: five tokens, no other hues. Buoy only marks change. */
   --ice: #EEF5F6;
   --abyss: #0A2A33;
   --glacier: #7FC8CC;
   --current: #1F7A86;
   --buoy: #E9A23B;
+
+  /* Neutrals and washes, all derived from the palette. */
+  --text-2: rgba(10, 42, 51, 0.74);    /* secondary text on ice and on the water tint (AA) */
+  --abyss-40: rgba(10, 42, 51, 0.40);  /* quiet strokes, leader lines, unticked marks */
+  --abyss-12: rgba(10, 42, 51, 0.12);  /* hairline rules */
+  --abyss-06: rgba(10, 42, 51, 0.06);  /* faint fills */
+  --ice-74: rgba(238, 245, 246, 0.74); /* secondary text on abyss */
+  --glacier-35: #C7E5E7;               /* glacier 35% into ice: data-file fill, table headers */
+  --buoy-wash: #ECD8B5;                /* buoy 35% into ice: fill of a new or rewritten file */
+  --water-tint: linear-gradient(180deg, rgba(31, 122, 134, 0.12), rgba(10, 42, 51, 0.14));
+
   --font-body: 'IBM Plex Sans', system-ui, sans-serif;
   --font-head: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* Type scale on the 1920x1080 stage. Diagram labels never go below --fs-small. */
+  --fs-display: 128px;  /* title slide headline only */
+  --fs-divider: 104px;  /* divider headline */
+  --fs-h1: 80px;        /* slide headline */
+  --fs-sub: 36px;       /* subhead, lede */
+  --fs-body: 32px;      /* body text */
+  --fs-label: 26px;     /* HTML labels, captions */
+  --fs-small: 24px;     /* SVG labels, chips, attributions */
+  --fs-code: 26px;      /* code panels */
+
+  /* Grid. */
+  --margin: 120px;      /* left and right margin */
+  --head-top: 100px;    /* top of the headline box */
+  --content-top: 290px; /* where body text and diagrams usually start */
+  --waterline-y: 540px; /* default waterline for data-layout="waterline" (centre of the 2px line) */
 
   /* Motion. power2.out and power1.inOut as CSS curves. */
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
@@ -320,47 +391,316 @@ kbd {
   }
 }
 
-/* 4. Slide basics and temporary placeholders (Task 3 replaces this section) -------------------- */
+/* 4. Visual system (Task 3) ------------------------------------------------------------------- */
+
+/* 4.1 Layouts. Slides are a fixed 1920x1080 canvas: elements are placed absolutely in stage
+   pixels. Style slides with .slide-based selectors, never #stage (thumbnails are clones). */
+.slide p, .slide ul, .slide ol, .slide figure, .slide blockquote { margin: 0; padding: 0; }
+.slide ul, .slide ol { list-style: none; }
 
 .slide h1 {
   position: absolute;
-  left: 120px;
-  top: 96px;
+  left: var(--margin);
+  top: var(--head-top);
   max-width: 1680px;
   margin: 0;
-  font: 600 84px/1.05 var(--font-head);
+  font: 600 var(--fs-h1)/1.05 var(--font-head);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
-.slide[data-layout="divider"] { background: var(--abyss); color: var(--ice); }
 
-.ph-sub { position: absolute; left: 120px; top: 220px; margin: 0; font-size: 36px; }
-.ph-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 600px;
-  height: 4px;
-  background: var(--current);
+/* title: the hero headline at display size. */
+.slide[data-layout="title"] h1 {
+  top: 196px;
+  max-width: 900px;
+  font-size: var(--fs-display);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
 }
-.ph-water {
+
+/* divider: abyss slide, part number + title above the water, which rises on forward entry
+   (engine hook: .waterline.is-rising; --waterline-rise-from defaults to the element's height). */
+.slide[data-layout="divider"] { background: var(--abyss); color: var(--ice); }
+.slide[data-layout="divider"] h1 {
+  top: 392px;
+  max-width: 1500px;
+  font-size: var(--fs-divider);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ice);
+}
+.divider-part {
+  position: absolute;
+  left: var(--margin);
+  top: 320px;
+  font: 600 44px/1 var(--font-head);
+  color: var(--glacier);
+}
+.divider-water {
   position: absolute;
   left: 0;
   right: 0;
+  top: 619px;
   bottom: 0;
-  height: 46%;
+  border-top: 2px solid var(--glacier);
+  background: linear-gradient(180deg, rgba(127, 200, 204, 0.16), rgba(127, 200, 204, 0) 75%);
+}
+.divider-sub {
+  position: absolute;
+  left: var(--margin);
+  top: 690px;
+  max-width: 1100px;
+  font-size: var(--fs-sub);
+  line-height: 1.3;
+  color: var(--ice-74);
+}
+
+/* waterline: a full-width 2px current line centred on --waterline-y, water tint below it.
+   Put users, engines and SQL above it; files and metadata below it. */
+.slide[data-layout="waterline"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--waterline-y) - 1px);
+  bottom: 0;
+  border-top: 2px solid var(--current);
+  background: var(--water-tint);
+}
+
+/* 4.2 Text. */
+.at { position: absolute; }                         /* place with inline left/top in stage px */
+.lede { font-size: var(--fs-sub); line-height: 1.3; color: var(--text-2); }
+.body { font-size: var(--fs-body); line-height: 1.35; }
+.label { font-size: var(--fs-label); line-height: 1.3; }
+.quiet { color: var(--text-2); }
+.mono { font-family: var(--font-mono); }
+.source {
+  position: absolute;
+  left: var(--margin);
+  bottom: 64px;
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  color: var(--text-2);
+}
+
+/* 4.3 HTML components. */
+.chip {                                             /* engine chip: a pill with a name, no logo */
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 6px 20px 7px;
+  border: 2px solid var(--current);
+  border-radius: 999px;
+  background: var(--ice);
+  color: var(--abyss);
+  font: 500 var(--fs-small)/1.25 var(--font-body);
+  white-space: nowrap;
+}
+.chip.is-solid { background: var(--current); color: var(--ice); }
+.chip.is-quiet { border-color: var(--abyss-40); color: var(--text-2); }
+
+.code {                                             /* code panel; label it with a .code-tag */
+  position: relative;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 64px 36px 30px;
+  border-radius: 14px;
+  background: var(--abyss);
+  color: var(--ice);
+  font: 400 var(--fs-code)/1.45 var(--font-mono);
+  white-space: pre;
+}
+.code.is-light { background: var(--abyss-06); color: var(--abyss); }
+.code-tag {
+  position: absolute;
+  left: 36px;
+  top: 18px;
+  font: 500 var(--fs-small)/1.2 var(--font-body);
+  color: var(--glacier);
+}
+.code.is-light .code-tag { color: var(--current); }
+
+/* 4.4 SVG diagram vocabulary. */
+.stage-svg {                                        /* full-stage diagram: SVG units = stage px */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: visible;
+  pointer-events: none;
+}
+.deck-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.d-label { font: 400 var(--fs-small) var(--font-body); fill: var(--abyss); }
+.d-label.is-quiet { fill: var(--text-2); }
+.d-label.is-strong { font-weight: 600; }
+.d-label.is-big { font-size: var(--fs-label); }
+.d-label.on-dark { fill: var(--ice); }
+.d-label.mono { font-family: var(--font-mono); }
+.d-label.is-end { text-anchor: end; }
+.d-label.is-middle { text-anchor: middle; }
+.d-rule { stroke: var(--abyss-12); stroke-width: 2; }
+.d-quiet-stroke { stroke: var(--abyss-40); }
+
+/* Files. The symbols read custom properties that the <use class="file"> element sets. */
+.file { --file-fill: var(--glacier-35); --file-stroke: var(--current); --file-ink: var(--current); }
+.file.is-meta { --file-fill: var(--ice); }
+.file.is-new { --file-fill: var(--buoy-wash); --file-stroke: var(--buoy); --file-ink: var(--buoy); }
+.file.on-dark { --file-fill: rgba(127, 200, 204, 0.16); --file-stroke: var(--glacier); --file-ink: var(--glacier); }
+.g-page, .g-fold, .g-ink {
+  stroke: var(--file-stroke, var(--current));
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.g-page { fill: var(--file-fill, var(--glacier-35)); }
+.g-fold { fill: none; }
+.g-ink { fill: none; stroke: var(--file-ink, var(--current)); }
+
+/* Catalog cylinder. */
+.catalog { --cyl-fill: var(--ice); --cyl-top: var(--glacier-35); --cyl-stroke: var(--current); }
+.g-cyl-body, .g-cyl-top {
+  stroke: var(--cyl-stroke, var(--current));
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+.g-cyl-body { fill: var(--cyl-fill, var(--ice)); }
+.g-cyl-top { fill: var(--cyl-top, var(--glacier-35)); }
+
+/* Boxes, snapshots, pointers, arrows, local waterlines. */
+.node { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }      /* set rx="14" */
+.snap rect.snap-box { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
+.snap text { font: 600 var(--fs-small) var(--font-body); fill: var(--abyss); text-anchor: middle; }
+.snap-ring { fill: none; stroke: var(--buoy); stroke-width: 3; opacity: 0; }
+.snap.is-current .snap-ring { opacity: 1; }
+.pointer { fill: none; stroke: var(--current); stroke-width: 2.5; stroke-linecap: round; }
+.pointer-dot { fill: var(--current); }                                    /* r="6" */
+.pointer.is-change { stroke: var(--buoy); }
+.pointer-dot.is-change { fill: var(--buoy); }
+.arrow { fill: none; stroke: var(--current); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.arrow-head { fill: var(--current); }
+.arrow.is-quiet { stroke: var(--abyss-40); }
+.arrow-head.is-quiet { fill: var(--abyss-40); }
+.waterline-line { stroke: var(--current); stroke-width: 2; }
+
+/* 5. Per-slide styles, in deck order ---------------------------------------------------------- */
+
+/* 1. Title: the iceberg crossing the waterline. */
+.title-water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 639px;
+  bottom: 0;
+  border-top: 2px solid var(--glacier);
+  background: linear-gradient(180deg, var(--current) 0%, var(--abyss) 46%);
+}
+.title-sub {
+  position: absolute;
+  left: var(--margin);
+  top: 474px;
+  font-size: var(--fs-sub);
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.title-mass { fill: rgba(127, 200, 204, 0.08); stroke: rgba(127, 200, 204, 0.5); stroke-width: 2; stroke-linejoin: round; }
+.title-tip { fill: var(--glacier-35); }
+.title-tip-shade { fill: var(--glacier); }
+.title-tip-header { fill: rgba(31, 122, 134, 0.22); }
+.title-tip-grid line { stroke: rgba(31, 122, 134, 0.45); stroke-width: 2; }
+.title-tip-edge { fill: none; stroke: var(--current); stroke-width: 3; stroke-linejoin: round; }
+.title-glint { opacity: 0; }
+.title-callout line { stroke-width: 2; }
+.title-callout text { font: 500 32px var(--font-body); }
+.title-callout-table line { stroke: var(--abyss); }
+.title-callout-table circle, .title-callout-table text { fill: var(--abyss); }
+.title-callout-files line { stroke: var(--glacier); }
+.title-callout-files circle { fill: var(--glacier); }
+.title-callout-files text { fill: var(--ice); text-anchor: end; }
+
+/* 2. Where we're going: the talk as a dive. */
+.route-above { left: var(--margin); top: 552px; }
+.route-below { left: var(--margin); top: 616px; }
+.route-path { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.route-node circle { fill: var(--ice); stroke: var(--current); stroke-width: 3; }
+.route-node text { font: 600 26px var(--font-body); fill: var(--current); text-anchor: middle; }
+.route-title { font: 600 34px/1.2 var(--font-body); }
+.route-line { margin-top: 4px; font-size: var(--fs-label); line-height: 1.35; color: var(--text-2); white-space: nowrap; }
+
+/* 3. Warehouse + lake = lakehouse. */
+.lh-box { fill: var(--ice); stroke: var(--current); stroke-width: 3; }
+.lh-table-body { fill: var(--ice); }
+.lh-table-head { fill: var(--glacier-35); }
+.lh-table-frame { fill: none; stroke: var(--current); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.lh-table-rule { stroke: rgba(31, 122, 134, 0.55); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.lh-op { fill: none; stroke: var(--abyss-40); stroke-width: 5; stroke-linecap: round; }
+.lh-col { top: 702px; width: 440px; }
+.lh-name { font: 600 36px/1.2 var(--font-body); }
+.lh-fact { margin-top: 8px; font-size: var(--fs-body); line-height: 1.35; color: var(--text-2); }
+
+/* 4. A working definition. The opening quote mark hangs in the margin; a short rule separates
+   the quote from its source. */
+.quote { left: var(--margin); top: 420px; width: 1560px; }
+.quote blockquote p { font: 400 60px/1.25 var(--font-body); letter-spacing: -0.005em; text-indent: -0.42em; text-wrap: balance; }
+.quote figcaption { margin-top: 64px; font-size: var(--fs-label); line-height: 1.3; color: var(--text-2); }
+.quote figcaption::before {
+  content: '';
+  display: block;
+  width: 72px;
+  height: 3px;
+  margin-bottom: 24px;
   background: var(--current);
 }
-.ph-part { position: absolute; left: 120px; top: 300px; margin: 0; color: var(--glacier); font: 600 48px/1 var(--font-head); }
-.slide[data-layout="divider"] h1 { top: 370px; }
-.ph-cards { position: absolute; left: 120px; right: 120px; top: 360px; display: flex; gap: 48px; }
-.ph-card {
-  flex: 1;
-  min-height: 300px;
-  padding: 36px;
+
+/* 5. What makes it open. */
+.open-row { left: var(--margin); width: 680px; }
+.open-name { font: 600 36px/1.2 var(--font-body); }
+.open-line { margin-top: 6px; font-size: var(--fs-body); line-height: 1.35; color: var(--text-2); }
+.open-chip { transform: translateX(-50%); }
+
+/* 6. The lakehouse checklist. Final state: every box ticked. */
+.checklist { left: var(--margin); top: 280px; width: 1680px; }
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 100px;
   box-sizing: border-box;
-  background: #fff;
-  border-top: 8px solid var(--current);
+  border-top: 2px solid var(--abyss-12);
+  font-size: 34px;
+  line-height: 1.3;
 }
-.ph-card p { margin: 0; }
+.checklist li:last-child { border-bottom: 2px solid var(--abyss-12); }
+.check { flex: none; width: 56px; height: 56px; overflow: visible; }
+.check-box { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
+.check-mark { fill: none; stroke: var(--current); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 7. One copy, many workloads. */
+.workload { top: 270px; width: 320px; text-align: center; }
+.workload-name { margin-bottom: 14px; font: 600 30px/1.2 var(--font-body); white-space: nowrap; }
+.oc-copy { left: var(--margin); top: 808px; }
+.oc-copy-name { font: 600 34px/1.2 var(--font-body); }
+.oc-copy-line { margin-top: 4px; font-size: var(--fs-label); line-height: 1.35; color: var(--text-2); }
+
+/* 8. Ingest, process, consume. */
+.flow-stage { top: 284px; font: 600 30px/1.2 var(--font-body); }
+.flow-what { margin-top: 8px; font-size: var(--fs-small); line-height: 1.3; color: var(--text-2); }
+.flow-table-head { fill: var(--glacier-35); }
+.flow-table-frame { fill: none; stroke: var(--current); stroke-width: 2.5; }
+.flow-table-rule { stroke: rgba(31, 122, 134, 0.55); stroke-width: 1.5; }
+.flow-legend {
+  left: var(--margin);
+  top: 962px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.flow-swatch { width: 48px; height: 26px; border-radius: 999px; background: var(--current); }
 </style>
 </head>
 <body>
@@ -369,37 +709,390 @@ kbd {
   load: overview (O), key help (?), jump prompt, screen-reader live region and, with #presenter, the
   presenter view. Slides are direct children of #stage, in deck order:
     section.slide[data-id][data-title][data-layout] ... aside.notes
-  How to write a slide module: see the comment at the top of engine.js.
+  How to write a slide module: see the comment at the top of engine.js. The visual system (layouts,
+  components, diagram classes) is listed at the top of deck.css; motion helpers are in kit.js.
 -->
+
+<!-- Shared diagram symbols and gradients (see "SVG vocabulary" in deck.css). Use them from any
+     slide with <use href="#g-file" class="file" ...> or fill="url(#g-water)". They live here,
+     outside the stage, so thumbnails, the presenter view and print resolve the same ids. -->
+<svg id="deck-sprite" class="deck-sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="g-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1F7A86" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#0A2A33" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="g-water-fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1F7A86" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#1F7A86" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Data file: a filled page with a folded corner (60x76, corner radius 4). -->
+  <symbol id="g-file" viewBox="0 0 60 76">
+    <path class="g-page" d="M5.5,1.5 H42 L58.5,18 V70.5 Q58.5,74.5 54.5,74.5 H5.5 Q1.5,74.5 1.5,70.5 V5.5 Q1.5,1.5 5.5,1.5 Z"/>
+    <path class="g-fold" d="M42,1.5 V14 Q42,18 46,18 H58.5"/>
+  </symbol>
+  <!-- Metadata file: the same page as an outline, with three lines of "text". -->
+  <symbol id="g-meta" viewBox="0 0 60 76">
+    <path class="g-page" d="M5.5,1.5 H42 L58.5,18 V70.5 Q58.5,74.5 54.5,74.5 H5.5 Q1.5,74.5 1.5,70.5 V5.5 Q1.5,1.5 5.5,1.5 Z"/>
+    <path class="g-fold" d="M42,1.5 V14 Q42,18 46,18 H58.5"/>
+    <path class="g-ink" d="M12,34 H48 M12,46 H48 M12,58 H36"/>
+  </symbol>
+  <!-- Catalog: a cylinder (120x96). -->
+  <symbol id="g-catalog" viewBox="0 0 120 96">
+    <path class="g-cyl-body" d="M2,14 V82 A58,12 0 0 0 118,82 V14"/>
+    <ellipse class="g-cyl-top" cx="60" cy="14" rx="58" ry="12"/>
+  </symbol>
+</svg>
+
 <div class="deck-viewport">
   <main id="stage" class="stage" aria-label="Slides">
 
-    <!-- Temporary placeholder slides (Task 2). Task 3 replaces them with the real slides. -->
-    <section class="slide" data-id="placeholder-title" data-title="Build an open lakehouse" data-layout="title">
+    <!-- 1. Title ===================================================================== -->
+    <section class="slide" data-id="title" data-title="Build an open lakehouse" data-layout="title">
+      <div class="title-water"></div>
       <h1>Build an open lakehouse</h1>
-      <p class="ph-sub">Kickoff for the hands-on lab (placeholder)</p>
-      <div class="ph-line"></div>
+      <p class="title-sub">Kickoff for the hands-on lab</p>
+      <svg class="stage-svg title-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="title-art-label">
+        <title id="title-art-label">An iceberg crossing the waterline. Its small tip above the water is one table; the much larger mass below the water is made of files.</title>
+        <defs>
+          <linearGradient id="title-glint-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#EEF5F6" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#EEF5F6" stop-opacity="0.9"/>
+            <stop offset="1" stop-color="#EEF5F6" stop-opacity="0"/>
+          </linearGradient>
+          <clipPath id="title-tip-clip">
+            <path d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640 Z"/>
+          </clipPath>
+        </defs>
+        <!-- Under the water: the hidden mass, filled with file glyphs by slides/01-title.js. -->
+        <path class="title-mass" d="M1190,640 L1080,700 L1010,790 L1030,890 L1150,975 L1330,1025 L1520,1030 L1690,975 L1800,860 L1790,745 L1700,672 L1630,640 Z"/>
+        <g class="title-files"></g>
+        <!-- Shimmer along the surface (title loop only); it passes behind the tip. -->
+        <rect class="title-glint" data-audit="ignore" x="0" y="636" width="420" height="7" fill="url(#title-glint-grad)"/>
+        <!-- Above the water: the tip, drawn as a table. -->
+        <path class="title-tip" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640 Z"/>
+        <path class="title-tip-shade" d="M1404,318 L1452,402 L1510,446 L1572,548 L1630,640 L1452,640 L1428,470 Z"/>
+        <g class="title-tip-grid" clip-path="url(#title-tip-clip)">
+          <rect class="title-tip-header" x="1180" y="400" width="460" height="34"/>
+          <line x1="1180" y1="434" x2="1640" y2="434"/>
+          <line x1="1180" y1="486" x2="1640" y2="486"/>
+          <line x1="1180" y1="538" x2="1640" y2="538"/>
+          <line x1="1180" y1="590" x2="1640" y2="590"/>
+          <line x1="1330" y1="300" x2="1330" y2="640"/>
+          <line x1="1480" y1="300" x2="1480" y2="640"/>
+        </g>
+        <path class="title-tip-edge" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640"/>
+        <!-- Callouts. -->
+        <g class="title-callout title-callout-table">
+          <line x1="1466" y1="420" x2="1664" y2="420"/>
+          <circle cx="1466" cy="420" r="6"/>
+          <text x="1680" y="430">one table</text>
+        </g>
+        <g class="title-callout title-callout-files">
+          <line x1="1016" y1="817" x2="904" y2="817"/>
+          <circle cx="1016" cy="817" r="6"/>
+          <text x="888" y="827">files</text>
+        </g>
+      </svg>
       <aside class="notes">
-        <p>Placeholder title slide used to check the engine. The line under the subtitle shimmers until the first key press.</p>
-        <p>Task 3 replaces this slide with the real title slide.</p>
+        <p>Welcome. In the next forty minutes or so we look at how an open lakehouse works, and then you build one yourself in the lab.</p>
+        <p>The picture is the idea for the whole talk: an iceberg shows a small tip and hides most of its mass under the water. An Iceberg table works the same way. People and engines see one table and plain SQL, while underneath sit the metadata files and data files that make it work.</p>
+        <p>Press once to show the files under the water: that hidden part is what we open up today.</p>
       </aside>
     </section>
 
-    <section class="slide" data-id="placeholder-divider" data-title="Part 1: the lakehouse" data-layout="divider">
-      <div class="ph-water waterline"></div>
-      <p class="ph-part">Part 1</p>
-      <h1>The lakehouse</h1>
-      <aside class="notes">Placeholder divider. Entering it plays the waterline rise. Task 3 replaces it.</aside>
+    <!-- 2. Where we're going ======================================================== -->
+    <section class="slide" data-id="route" data-title="Where we're going" data-layout="waterline" style="--waterline-y: 600px">
+      <h1>Where we’re going</h1>
+      <p class="label quiet at route-above">tables and SQL</p>
+      <p class="label quiet at route-below">files and metadata</p>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="route-label">
+        <title id="route-label">The talk as a dive: parts 1 and 2 stay near the surface, part 3 goes deep below the waterline and is the longest, part 4 comes back up to the surface.</title>
+        <path class="route-path" d="M120,400 H470 C520,400 526,500 576,500 H900 C960,500 966,820 1026,820 H1460 C1520,820 1526,400 1586,400 H1800"/>
+        <g class="route-node"><circle cx="146" cy="400" r="26"/><text x="146" y="409">1</text></g>
+        <g class="route-node"><circle cx="602" cy="500" r="26"/><text x="602" y="509">2</text></g>
+        <g class="route-node"><circle cx="1052" cy="820" r="26"/><text x="1052" y="829">3</text></g>
+        <g class="route-node"><circle cx="1612" cy="400" r="26"/><text x="1612" y="409">4</text></g>
+      </svg>
+      <div class="route-part at" style="left: 120px; top: 278px">
+        <p class="route-title">The lakehouse</p>
+        <p class="route-line">What it is and why open matters</p>
+      </div>
+      <div class="route-part at" style="left: 576px; top: 378px">
+        <p class="route-title">Why a new table format</p>
+        <p class="route-line">Where folders of files fall short</p>
+      </div>
+      <div class="route-part at" style="left: 1026px; top: 862px">
+        <p class="route-title">How Iceberg works</p>
+        <p class="route-line">The files and metadata under every table</p>
+      </div>
+      <div class="route-part at" style="left: 1586px; top: 278px">
+        <p class="route-title">Your lab</p>
+        <p class="route-line">On your laptop</p>
+      </div>
+      <aside class="notes">
+        <p>Here’s the route for today, drawn as a dive. We start at the surface with what a lakehouse is and what makes it open, then look at why storing tables as plain folders of files ran into trouble.</p>
+        <p>Part 3 is the deep dive and the longest part: how Iceberg keeps track of files, snapshots and changes under the water.</p>
+        <p>Part 4 brings us back up to your lab: what runs in it, the six notebooks and how to start.</p>
+        <p>One convention for the whole talk: things above the waterline are what people see, tables and SQL, and things below it are the files and metadata.</p>
+      </aside>
     </section>
 
-    <section class="slide" data-id="placeholder-steps" data-title="Placeholder with two steps" data-layout="content">
-      <h1>Placeholder with two steps</h1>
-      <div class="ph-cards">
-        <div class="ph-card"><p>Shown first</p></div>
-        <div class="ph-card"><p>Step 1 reveals this card</p></div>
-        <div class="ph-card"><p>Step 2 reveals this card</p></div>
+    <!-- 3. Warehouse + lake = lakehouse ============================================= -->
+    <section class="slide" data-id="lakehouse" data-title="Warehouse plus lake makes a lakehouse" data-layout="content">
+      <h1>Warehouse + lake = lakehouse</h1>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="lh-label">
+        <title id="lh-label">A warehouse is a closed box holding a table. A lake is water full of loose files and no table. A lakehouse puts the warehouse's table on top of the lake's files, which line up under the waterline.</title>
+        <defs>
+          <!-- One table drawing (220x104: a header and three rows), used at two sizes. -->
+          <g id="lh-table-shape">
+            <rect class="lh-table-body" x="0" y="0" width="220" height="104"/>
+            <rect class="lh-table-head" x="0" y="0" width="220" height="26"/>
+            <line class="lh-table-rule" x1="0" y1="26" x2="220" y2="26"/>
+            <line class="lh-table-rule" x1="0" y1="52" x2="220" y2="52"/>
+            <line class="lh-table-rule" x1="0" y1="78" x2="220" y2="78"/>
+            <line class="lh-table-rule" x1="73.3" y1="0" x2="73.3" y2="104"/>
+            <line class="lh-table-rule" x1="146.7" y1="0" x2="146.7" y2="104"/>
+            <rect class="lh-table-frame" x="0" y="0" width="220" height="104" rx="2"/>
+          </g>
+        </defs>
+
+        <g transform="translate(0 60)">
+        <!-- Warehouse: a closed box with a table inside. -->
+        <g class="lh-warehouse">
+          <rect class="lh-box" x="120" y="330" width="360" height="270" rx="14"/>
+          <use href="#lh-table-shape" transform="translate(148 358) scale(1.3818 2.0577)"/>
+        </g>
+        <g class="lh-plus"><path class="lh-op" d="M586,465 H634 M610,441 V489"/></g>
+
+        <!-- Lake: water full of loose files, nothing above it. -->
+        <g class="lh-lake-water">
+          <rect x="740" y="446" width="360" height="154" fill="url(#g-water)"/>
+          <line class="waterline-line" x1="740" y1="446" x2="1100" y2="446"/>
+        </g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="756" y="466" width="44" height="56" transform="rotate(-12 778 494)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="846" y="456" width="44" height="56" transform="rotate(7 868 484)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="938" y="470" width="44" height="56" transform="rotate(-4 960 498)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="1030" y="458" width="44" height="56" transform="rotate(12 1052 486)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="790" y="530" width="44" height="56" transform="rotate(8 812 558)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="884" y="536" width="44" height="56" transform="rotate(-10 906 564)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="972" y="528" width="44" height="56" transform="rotate(5 994 556)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="1044" y="536" width="44" height="56" transform="rotate(-6 1066 564)"/></g>
+        <g class="lh-equals"><path class="lh-op" d="M1206,454 H1254 M1206,476 H1254"/></g>
+
+        <!-- Lakehouse: the table above the waterline, the same kind of files in order below it. -->
+        <g class="lh-house-water">
+          <rect x="1360" y="446" width="360" height="154" fill="url(#g-water)"/>
+          <line class="waterline-line" x1="1360" y1="446" x2="1720" y2="446"/>
+        </g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1395" y="462" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1477" y="462" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1559" y="462" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1641" y="462" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1395" y="532" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1477" y="532" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1559" y="532" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1641" y="532" width="44" height="56"/></g>
+        <g class="lh-house-table" transform="translate(1430 342) scale(1 1)"><use href="#lh-table-shape"/></g>
+        </g>
+      </svg>
+      <div class="lh-col lh-col-1 at" style="left: 120px">
+        <p class="lh-name">Data warehouse</p>
+        <p class="lh-fact">Fast SQL on tidy tables</p>
       </div>
-      <aside class="notes">Placeholder content slide with two steps. Press the right arrow to reveal each card. Task 3 replaces it.</aside>
+      <div class="lh-col lh-col-2 at" style="left: 740px">
+        <p class="lh-name">Data lake</p>
+        <p class="lh-fact">Cheap files, few rules</p>
+      </div>
+      <div class="lh-col lh-col-3 at" style="left: 1360px">
+        <p class="lh-name">Lakehouse</p>
+        <p class="lh-fact">Tables on open files</p>
+      </div>
+      <aside class="notes">
+        <p>Each press adds one column. A data warehouse gives you reliable tables and fast SQL, but data is copied in through ETL and kept inside one product, in that product’s own format.</p>
+        <p>A data lake keeps any file in cheap object storage, and many tools can read it. But a folder of files has no transactions, no dependable schema and no easy way to change one row.</p>
+        <p>A lakehouse keeps the lake’s open files and puts a table layer on top, so the files behave like warehouse tables. That layer is called a table format, and in this talk it is Apache Iceberg.</p>
+        <p>Notebook 00 tells the same story in writing if you want to reread it.</p>
+      </aside>
+    </section>
+
+    <!-- 4. A working definition ===================================================== -->
+    <section class="slide" data-id="definition" data-title="A working definition" data-layout="content">
+      <h1>A working definition</h1>
+      <figure class="quote at">
+        <blockquote>
+          <p>“A data lakehouse integrates and unifies the capabilities of a data warehouse and data lake, aiming to support AI, BI, ML and data engineering on a single platform.”</p>
+        </blockquote>
+        <figcaption>Gartner, “Exploring Lakehouse architecture &amp; use cases”, Jan 2022</figcaption>
+      </figure>
+      <aside class="notes">
+        <p>Here is a short definition from an analyst report, so that we all mean the same thing by the word.</p>
+        <p>The key phrase is a single platform: the warehouse’s tables and the lake’s files become one system instead of two copies kept in sync.</p>
+        <p>The workloads it lists are the roles you play in the lab: data engineer in notebook 01, analyst in notebook 02 and data scientist in notebook 04.</p>
+        <p>Read single platform as one copy of the data, not as one product.</p>
+      </aside>
+    </section>
+
+    <!-- 5. What makes it open ======================================================= -->
+    <section class="slide" data-id="open" data-title="What makes it open" data-layout="waterline" style="--waterline-y: 560px">
+      <h1>What makes it open</h1>
+      <!-- Each idea sits beside its layer and the slide builds from the bottom up:
+           the format under the water, engines on the table, the wider community above them. -->
+      <div class="open-row open-row-3 at" style="top: 252px">
+        <p class="open-name">Diverse community</p>
+        <p class="open-line">Many companies build and support it</p>
+      </div>
+      <div class="open-row open-row-2 at" style="top: 400px">
+        <p class="open-name">Open engines</p>
+        <p class="open-line">Pick the right engine for each job</p>
+      </div>
+      <div class="open-row open-row-1 at" style="top: 640px">
+        <p class="open-name">Open table format</p>
+        <p class="open-line">A public spec over plain Parquet files</p>
+      </div>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="open-label">
+        <title id="open-label">Below the waterline, Iceberg metadata and Parquet data files. Above it, engines connect to the same table: Spark and Trino first, then Flink, Hive, DuckDB and Python.</title>
+        <text class="d-label is-quiet is-end" x="1800" y="596">one table</text>
+        <g class="open-format">
+          <use href="#g-meta" class="file is-meta" x="940" y="604" width="48" height="61"/>
+          <text class="d-label" x="1006" y="642">Iceberg metadata</text>
+          <use href="#g-file" class="file" x="940" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1012" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1084" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1156" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1228" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1300" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1372" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1444" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1516" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1588" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1660" y="704" width="48" height="61"/>
+          <text class="d-label" x="940" y="808">Parquet data files</text>
+        </g>
+        <g class="open-link open-link-lab">
+          <line class="pointer" x1="1275" y1="470" x2="1275" y2="554"/><circle class="pointer-dot" cx="1275" cy="554" r="6"/>
+          <line class="pointer" x1="1425" y1="470" x2="1425" y2="554"/><circle class="pointer-dot" cx="1425" cy="554" r="6"/>
+        </g>
+        <g class="open-link open-link-more">
+          <line class="pointer" x1="975" y1="322" x2="975" y2="554"/><circle class="pointer-dot" cx="975" cy="554" r="6"/>
+          <line class="pointer" x1="1125" y1="322" x2="1125" y2="554"/><circle class="pointer-dot" cx="1125" cy="554" r="6"/>
+          <line class="pointer" x1="1575" y1="322" x2="1575" y2="554"/><circle class="pointer-dot" cx="1575" cy="554" r="6"/>
+          <line class="pointer" x1="1725" y1="322" x2="1725" y2="554"/><circle class="pointer-dot" cx="1725" cy="554" r="6"/>
+        </g>
+      </svg>
+      <span class="chip open-chip open-chip-lab at" style="left: 1275px; top: 422px">Spark</span>
+      <span class="chip open-chip open-chip-lab at" style="left: 1425px; top: 422px">Trino</span>
+      <span class="chip open-chip open-chip-more at" style="left: 975px; top: 274px">Flink</span>
+      <span class="chip open-chip open-chip-more at" style="left: 1125px; top: 274px">Hive</span>
+      <span class="chip open-chip open-chip-more at" style="left: 1575px; top: 274px">DuckDB</span>
+      <span class="chip open-chip open-chip-more at" style="left: 1725px; top: 274px">Python</span>
+      <aside class="notes">
+        <p>Open has three parts, and the slide builds from the bottom up, one per press. First, the table format is a public specification, and the data stays in plain Parquet files that you own, so no single product holds your data.</p>
+        <p>Second, any engine that implements the spec can read and write the same tables, so you pick the engine for the job. In the lab that is Spark for data engineering and Trino for SQL.</p>
+        <p>Third, Iceberg is an Apache Software Foundation project with contributors from many companies, which is why so many engines support it.</p>
+        <p>You’ll see two engines share one table in notebook 02.</p>
+      </aside>
+    </section>
+
+    <!-- 6. The lakehouse checklist ================================================== -->
+    <section class="slide" data-id="checklist" data-title="The lakehouse checklist" data-layout="content">
+      <h1>The lakehouse checklist</h1>
+      <ul class="checklist at">
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Open file and table formats</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>ACID transactions, versions and snapshots, at scale</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Many kinds of work on one open ecosystem</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Governance, security and data quality</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Fast SQL</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Direct access for Python and other non-SQL tools</span></li>
+      </ul>
+      <p class="source">After Armbrust et al., “Lakehouse”, CIDR 2021</p>
+      <aside class="notes">
+        <p>This checklist follows the research paper that named the lakehouse idea, by Armbrust and colleagues at CIDR 2021. Each press ticks one item.</p>
+        <p>Open formats, and transactions with versions and snapshots, are what Iceberg itself provides: you create a table in notebook 01 and use its snapshots in notebook 03.</p>
+        <p>Many kinds of work and fast SQL come from the engines on top: Spark and Trino in notebook 02, and machine learning in notebook 04.</p>
+        <p>Governance and security come from the catalog and the platform around it, and they are mostly not in the lab; data quality you meet when you clean the raw events in notebook 01.</p>
+        <p>Direct access means Python code reads the table straight away, like the DataFrames in every notebook.</p>
+      </aside>
+    </section>
+
+    <!-- 7. One copy, many workloads ================================================= -->
+    <section class="slide" data-id="one-copy" data-title="One copy, many workloads" data-layout="waterline" style="--waterline-y: 560px">
+      <h1>One copy, many workloads</h1>
+      <div class="workload workload-1 at" style="left: 120px"><p class="workload-name">Streaming ingest</p><span class="chip">Flink</span></div>
+      <div class="workload workload-2 at" style="left: 460px"><p class="workload-name">Batch engineering</p><span class="chip">Spark</span></div>
+      <div class="workload workload-3 at" style="left: 800px"><p class="workload-name">SQL and BI</p><span class="chip">Trino</span></div>
+      <div class="workload workload-4 at" style="left: 1140px"><p class="workload-name">ML and data science</p><span class="chip">Python</span></div>
+      <div class="workload workload-5 at" style="left: 1480px"><p class="workload-name">Table maintenance</p><span class="chip">Spark</span></div>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="oc-label">
+        <title id="oc-label">Five kinds of work share one Iceberg table below the waterline. Streaming and batch jobs write new files, SQL and machine learning read the same files, and table maintenance rewrites small files into one larger file.</title>
+        <!-- Links from each workload to the table surface; heads show which way the data goes. -->
+        <g class="oc-link oc-link-1"><path class="arrow" d="M280,392 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(280 556) rotate(90)"/><text class="d-label is-quiet" x="296" y="482">writes</text></g>
+        <g class="oc-link oc-link-2"><path class="arrow" d="M620,392 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(620 556) rotate(90)"/><text class="d-label is-quiet" x="636" y="482">writes</text></g>
+        <g class="oc-link oc-link-3"><path class="arrow" d="M960,556 V408"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(960 392) rotate(-90)"/><text class="d-label is-quiet" x="976" y="482">reads</text></g>
+        <g class="oc-link oc-link-4"><path class="arrow" d="M1300,556 V408"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1300 392) rotate(-90)"/><text class="d-label is-quiet" x="1316" y="482">reads</text></g>
+        <g class="oc-link oc-link-5"><path class="arrow" d="M1640,408 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1640 392) rotate(-90)"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1640 556) rotate(90)"/><text class="d-label is-quiet" x="1656" y="482">rewrites</text></g>
+        <!-- One copy of the data: the file rows are added by slides/07-one-copy.js. -->
+        <g class="oc-files"></g>
+      </svg>
+      <div class="oc-copy at">
+        <p class="oc-copy-name">One Iceberg table</p>
+        <p class="oc-copy-line">One copy of the data, in open files</p>
+      </div>
+      <aside class="notes">
+        <p>This is the payoff of an open table: one copy of the data serves every kind of work.</p>
+        <p>First the table itself, Parquet files plus Iceberg metadata in object storage. Then streaming and batch jobs write new files, shown in amber: in this deck amber always marks something that just changed.</p>
+        <p>SQL engines and notebooks read those same files, with no export or second copy in between.</p>
+        <p>Even housekeeping runs on the same table: maintenance jobs rewrite many small files into one larger file while readers keep working.</p>
+        <p>In the lab, Spark writes the table in notebook 01, Trino reads it in notebook 02, and the model in notebook 04 trains on it.</p>
+      </aside>
+    </section>
+
+    <!-- 8. Ingest, process, consume ================================================= -->
+    <section class="slide" data-id="flow" data-title="Ingest, process, consume" data-layout="content">
+      <h1>Ingest, process, consume</h1>
+      <p class="flow-stage at" style="left: 120px">Ingest</p>
+      <p class="flow-stage at" style="left: 590px">Process</p>
+      <p class="flow-stage at" style="left: 1030px">Store</p>
+      <p class="flow-stage at" style="left: 1480px">Consume</p>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="flow-label">
+        <title id="flow-label">Kafka and NiFi bring data in; Flink and Spark process it into Iceberg tables in object storage; Trino, notebooks and BI tools read those tables. Spark, Iceberg, Trino and notebooks are the parts you run in the lab.</title>
+        <!-- Arrow paths and heads are laid out by slides/08-flow.js from the chip positions. -->
+        <g class="flow-arrows flow-arrows-in"></g>
+        <g class="flow-arrows flow-arrows-store"></g>
+        <g class="flow-arrows flow-arrows-out"></g>
+        <!-- The store: a table above a short waterline, files below it. -->
+        <g class="flow-store-art">
+          <rect class="flow-table-head" x="1060" y="436" width="180" height="24"/>
+          <rect class="flow-table-frame" x="1060" y="436" width="180" height="96" rx="2"/>
+          <line class="flow-table-rule" x1="1060" y1="460" x2="1240" y2="460"/>
+          <line class="flow-table-rule" x1="1060" y1="484" x2="1240" y2="484"/>
+          <line class="flow-table-rule" x1="1060" y1="508" x2="1240" y2="508"/>
+          <line class="flow-table-rule" x1="1120" y1="436" x2="1120" y2="532"/>
+          <line class="flow-table-rule" x1="1180" y1="436" x2="1180" y2="532"/>
+          <rect x="1030" y="532" width="240" height="104" fill="url(#g-water-fade)"/>
+          <line class="waterline-line" x1="1030" y1="532" x2="1270" y2="532"/>
+          <use href="#g-file" class="file" x="1064" y="552" width="36" height="46"/>
+          <use href="#g-file" class="file" x="1114" y="552" width="36" height="46"/>
+          <use href="#g-file" class="file" x="1164" y="552" width="36" height="46"/>
+          <use href="#g-file" class="file" x="1214" y="552" width="36" height="46"/>
+        </g>
+      </svg>
+      <div class="flow-item flow-in at" style="left: 120px; top: 420px"><span class="chip">Kafka</span><p class="flow-what">event streams</p></div>
+      <div class="flow-item flow-in at" style="left: 120px; top: 620px"><span class="chip">NiFi</span><p class="flow-what">files and APIs</p></div>
+      <div class="flow-item flow-proc at" style="left: 590px; top: 420px"><span class="chip">Flink</span><p class="flow-what">streams</p></div>
+      <div class="flow-item flow-proc at" style="left: 590px; top: 620px"><span class="chip flow-lab">Spark</span><p class="flow-what">batches</p></div>
+      <div class="flow-item flow-store at" style="left: 1030px; top: 660px"><span class="chip flow-lab">Iceberg tables</span><p class="flow-what">in object storage</p></div>
+      <div class="flow-item flow-out at" style="left: 1480px; top: 380px"><span class="chip flow-lab">Trino</span><p class="flow-what">SQL</p></div>
+      <div class="flow-item flow-out at" style="left: 1480px; top: 550px"><span class="chip flow-lab">Notebooks</span><p class="flow-what">Python and ML</p></div>
+      <div class="flow-item flow-out at" style="left: 1480px; top: 720px"><span class="chip">BI tools</span><p class="flow-what">dashboards</p></div>
+      <p class="flow-legend at"><span class="flow-swatch"></span>What you run in the lab</p>
+      <aside class="notes">
+        <p>Here is a typical open-source pipeline from left to right, one stage per press.</p>
+        <p>Data arrives as events or files, through tools like Kafka and NiFi. Processing engines clean and join it, Flink for streams and Spark for batches, and land the result in Iceberg tables.</p>
+        <p>Consumers then read those same tables: Trino for SQL, notebooks for Python and machine learning, and BI tools for dashboards.</p>
+        <p>The last press fills in what you run in the lab: Spark, Iceberg, Trino and notebooks. In the lab a folder of raw JSON files stands in for the streaming tools, so there is nothing to set up for ingestion.</p>
+      </aside>
     </section>
 
   </main>
@@ -1767,36 +2460,449 @@ kbd {
 </script>
 <script>
 /*
- * Temporary placeholder slide modules (Task 2), kept as a small working example of the API.
- * Task 3 deletes this file and its script tag in index.html together with the placeholder slides.
+ * Kit: small helpers shared by the slide modules. Load after engine.js and before slides/*.js.
+ * Every helper adds tweens to a slide's paused timeline, so seeks (back, jumps, print) stay exact.
+ *
+ *   Kit.enter(tl, targets, vars?, pos?)  fade in and rise 16px (power2.out, 0.5 s); pass
+ *                                        { y: -24 } to drop in from above, or a stagger
+ *   Kit.fade(tl, targets, vars?, pos?)   fade in without movement (power2.out, 0.4 s)
+ *   Kit.draw(tl, targets, vars?, pos?)   draw strokes from their start point to their end
+ *                                        (power1.inOut, 0.6 s); path direction = draw direction
+ *   Kit.use(parent, symbolId, x, y, w, h, className)
+ *                                        append <use href="#symbolId"> (file glyphs etc.)
+ *   Kit.box(el)                          an HTML element's box in stage pixels:
+ *                                        { x, y, w, h, r (right), b (bottom), cx, cy }
+ *   Kit.length(el)                       stroke length of a path, line, polyline, rect or circle
+ *
+ * vars are merged over the defaults and passed to GSAP; pos is a timeline position ('<', '-=0.2').
  */
-Deck.register('placeholder-title', {
-  steps: [],
+(function () {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function assign(base, extra) {
+    var out = {};
+    Object.keys(base).forEach(function (k) { out[k] = base[k]; });
+    if (extra) Object.keys(extra).forEach(function (k) { out[k] = extra[k]; });
+    return out;
+  }
+
+  function length(el) {
+    if (typeof el.getTotalLength === 'function') {
+      try { return el.getTotalLength(); } catch (e) { /* not rendered yet */ }
+    }
+    if (el.tagName.toLowerCase() === 'line') {
+      var dx = el.x2.baseVal.value - el.x1.baseVal.value;
+      var dy = el.y2.baseVal.value - el.y1.baseVal.value;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+    return 0;
+  }
+
+  // A from-state that keeps an explicit start y (for example { y: -24 }) out of the to-state.
+  function split(defaults, vars) {
+    var v = assign(defaults, vars);
+    var from = { autoAlpha: 0 };
+    if (v.y !== undefined) { from.y = v.y; }
+    delete v.y;
+    v.autoAlpha = 1;
+    if (from.y !== undefined) v.y = 0;
+    return { from: from, to: v };
+  }
+
+  window.Kit = {
+    enter: function (tl, targets, vars, pos) {
+      var s = split({ y: 16, duration: 0.5, ease: 'power2.out' }, vars);
+      return tl.fromTo(targets, s.from, s.to, pos);
+    },
+
+    fade: function (tl, targets, vars, pos) {
+      var s = split({ duration: 0.4, ease: 'power2.out' }, vars);
+      return tl.fromTo(targets, s.from, s.to, pos);
+    },
+
+    draw: function (tl, targets, vars, pos) {
+      var list = gsap.utils.toArray(targets);
+      list.forEach(function (el) {
+        var len = length(el) + 1;
+        el.style.strokeDasharray = len + ' ' + len;
+        el.setAttribute('data-len', len);
+      });
+      var v = assign({ strokeDashoffset: 0, duration: 0.6, ease: 'power1.inOut' }, vars);
+      // Hidden until its draw starts: an empty dash still paints a round line cap as a dot.
+      var show = { opacity: 1, duration: 0.01, ease: 'none' };
+      if (v.stagger !== undefined) show.stagger = v.stagger;
+      tl.fromTo(list, { opacity: 0 }, show, pos);
+      return tl.fromTo(list,
+        { strokeDashoffset: function (i, el) { return Number(el.getAttribute('data-len')); } }, v, '<');
+    },
+
+    use: function (parent, symbolId, x, y, w, h, className) {
+      var u = document.createElementNS(SVG_NS, 'use');
+      u.setAttribute('href', '#' + symbolId);
+      u.setAttribute('x', x);
+      u.setAttribute('y', y);
+      u.setAttribute('width', w);
+      u.setAttribute('height', h);
+      if (className) u.setAttribute('class', className);
+      parent.appendChild(u);
+      return u;
+    },
+
+    box: function (el) {
+      var slide = el.closest('.slide');
+      var r = el.getBoundingClientRect();
+      var o = slide.getBoundingClientRect();
+      var k = o.width / 1920 || 1;
+      var x = (r.left - o.left) / k;
+      var y = (r.top - o.top) / k;
+      var w = r.width / k;
+      var h = r.height / k;
+      return { x: x, y: y, w: w, h: h, r: x + w, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+    },
+
+    length: length,
+    SVG_NS: SVG_NS
+  };
+})();
+</script>
+<script>
+/*
+ * Slide 1, title. The iceberg crosses the waterline: the tip above the water is "one table",
+ * the far larger mass below it is made of files. One step reveals the files, row by row from the
+ * surface down. The only ambient loop in the deck: a glint travels along the waterline until the
+ * first key press (the engine stops it).
+ */
+Deck.register('title', {
+  steps: ['files'],
+
   build: function (el, gsap) {
-    return gsap.timeline({ paused: true });
+    // The underwater mass (same points as .title-mass in index.html).
+    var mass = [[1190, 640], [1080, 700], [1010, 790], [1030, 890], [1150, 975], [1330, 1025],
+      [1520, 1030], [1690, 975], [1800, 860], [1790, 745], [1700, 672], [1630, 640]];
+    function inside(x, y) {
+      var hit = false;
+      for (var i = 0, j = mass.length - 1; i < mass.length; j = i++) {
+        var xi = mass[i][0], yi = mass[i][1], xj = mass[j][0], yj = mass[j][1];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+      }
+      return hit;
+    }
+
+    // Fill the mass with whole file glyphs, one <g> per row (offset like stacked bricks),
+    // keeping a margin from the edge.
+    var group = el.querySelector('.title-files');
+    var W = 30, H = 38, DX = 46, DY = 56, PAD = 10;
+    var rows = [];
+    for (var y = 658, n = 0; y + H + PAD < 1030; y += DY, n++) {
+      var row = document.createElementNS(Kit.SVG_NS, 'g');
+      for (var x = 1004 + (n % 2) * DX / 2; x + W < 1800; x += DX) {     // brick pattern
+        if (inside(x - PAD, y - PAD) && inside(x + W + PAD, y - PAD) &&
+            inside(x - PAD, y + H + PAD) && inside(x + W + PAD, y + H + PAD)) {
+          Kit.use(row, 'g-file', x, y, W, H, 'file on-dark');
+        }
+      }
+      if (row.childNodes.length) { group.appendChild(row); rows.push(row); }
+    }
+
+    var tl = gsap.timeline({ paused: true });
+    Kit.enter(tl, rows, { y: -12, stagger: 0.07, duration: 0.45 });
+    Kit.fade(tl, el.querySelector('.title-callout-files'), { duration: 0.4 }, '-=0.25');
+    tl.addLabel('files');
+    return tl;
   },
-  // Ambient shimmer: runs while the slide is current, stops on the first key press.
+
   loop: function (el) {
-    var line = el.querySelector('.ph-line');
-    var tween = gsap.to(line, { opacity: 0.35, duration: 1.6, ease: 'power1.inOut', repeat: -1, yoyo: true });
+    var glint = el.querySelector('.title-glint');
+    var tween = gsap.fromTo(glint, { x: -420, opacity: 1 },
+      { x: 1920, duration: 7, ease: 'none', repeat: -1, repeatDelay: 1.5 });
     return {
       stop: function () {
         tween.kill();
-        gsap.set(line, { clearProps: 'opacity' });
+        gsap.set(glint, { x: 0, opacity: 0 });
       }
     };
   }
 });
+</script>
+<script>
+/*
+ * Slide 3, warehouse + lake = lakehouse. One column per step. In the last step the warehouse's
+ * table moves onto the lakehouse and copies of the lake's loose files swim into rows under its
+ * waterline: the lakehouse is literally the table on top of the lake's files.
+ */
+Deck.register('lakehouse', {
+  steps: ['warehouse', 'lake', 'lakehouse'],
 
-Deck.register('placeholder-steps', {
-  steps: ['second-card', 'third-card'],
   build: function (el, gsap) {
-    var cards = el.querySelectorAll('.ph-card');
-    return gsap.timeline({ paused: true })
-      .from(cards[1], { autoAlpha: 0, y: 40, duration: 0.5, ease: 'power2.out' })
-      .addLabel('second-card')
-      .from(cards[2], { autoAlpha: 0, y: 40, duration: 0.5, ease: 'power2.out' })
-      .addLabel('third-card');
+    function one(s) { return el.querySelector(s); }
+    function all(s) { return el.querySelectorAll(s); }
+
+    // Lake file positions and tilt (x, y, degrees) and the lakehouse slots they move to
+    // (the same numbers as the <use> elements in index.html).
+    var lake = [[756, 466, -12], [846, 456, 7], [938, 470, -4], [1030, 458, 12],
+      [790, 530, 8], [884, 536, -10], [972, 528, 5], [1044, 536, -6]];
+    var slots = [[1395, 462], [1477, 462], [1559, 462], [1641, 462],
+      [1395, 532], [1477, 532], [1559, 532], [1641, 532]];
+
+    var tl = gsap.timeline({ paused: true });
+
+    // 1. The warehouse: a closed box with a table inside.
+    Kit.enter(tl, [one('.lh-warehouse'), one('.lh-col-1')], { stagger: 0.1 });
+    tl.addLabel('warehouse');
+
+    // 2. The lake: loose files drop into open water, with nothing above it.
+    Kit.fade(tl, [one('.lh-plus'), one('.lh-lake-water')], { duration: 0.3 });
+    Kit.enter(tl, all('.lh-lake-file'), { y: -28, stagger: 0.06, duration: 0.4 }, '-=0.1');
+    Kit.enter(tl, one('.lh-col-2'), {}, '-=0.2');
+    tl.addLabel('lake');
+
+    // 3. The lakehouse: the table moves from the warehouse onto the water, the files line up.
+    Kit.fade(tl, [one('.lh-equals'), one('.lh-house-water')], { duration: 0.3 });
+    // Transforms are tweened as attribute strings (same shape at both ends), so the start of the
+    // move sits exactly on the warehouse table and on each tilted lake file.
+    var table = one('.lh-house-table');
+    tl.fromTo(table,
+      { autoAlpha: 0, attr: { transform: 'translate(148 358) scale(1.3818 2.0577)' } },
+      { autoAlpha: 1, duration: 0.25, ease: 'power2.out' });
+    tl.to(table, { attr: { transform: 'translate(1430 342) scale(1 1)' }, duration: 0.7, ease: 'power1.inOut' });
+    Array.prototype.forEach.call(all('.lh-house-file'), function (g, i) {
+      var cx = slots[i][0] + 22, cy = slots[i][1] + 28;   // centre of the 44x56 slot
+      var dx = lake[i][0] - slots[i][0], dy = lake[i][1] - slots[i][1];
+      tl.fromTo(g,
+        { autoAlpha: 0, attr: { transform: 'translate(' + dx + ' ' + dy + ') rotate(' + lake[i][2] + ' ' + cx + ' ' + cy + ')' } },
+        { autoAlpha: 1, attr: { transform: 'translate(0 0) rotate(0 ' + cx + ' ' + cy + ')' }, duration: 0.7, ease: 'power1.inOut' }, '<');
+    });
+    Kit.enter(tl, one('.lh-col-3'), {}, '-=0.15');
+    tl.addLabel('lakehouse');
+    return tl;
+  }
+});
+</script>
+<script>
+/*
+ * Slide 5, what makes it open. Each step adds one idea on the left and its layer on the right:
+ * the open format (files under the water), open engines (Spark and Trino plug into the same
+ * table), a diverse community (many more engines on that same table).
+ */
+Deck.register('open', {
+  steps: ['format', 'engines', 'community'],
+
+  build: function (el, gsap) {
+    function one(s) { return el.querySelector(s); }
+    function all(s) { return el.querySelectorAll(s); }
+    var tl = gsap.timeline({ paused: true });
+
+    // 1. Open table format: metadata and Parquet files below the waterline.
+    Kit.enter(tl, one('.open-row-1'));
+    Kit.enter(tl, all('.open-format > *'), { y: 10, stagger: 0.04, duration: 0.4 }, '<0.1');
+    tl.addLabel('format');
+
+    // 2. Open engines: two engines, one table.
+    Kit.enter(tl, one('.open-row-2'));
+    Kit.fade(tl, all('.open-chip-lab'), { stagger: 0.08 }, '<0.1');
+    Kit.draw(tl, all('.open-link-lab .pointer'), { duration: 0.45 }, '-=0.15');
+    Kit.fade(tl, all('.open-link-lab .pointer-dot'), { duration: 0.2 }, '-=0.1');
+    tl.addLabel('engines');
+
+    // 3. Diverse community: many more engines on that same table.
+    Kit.enter(tl, one('.open-row-3'));
+    Kit.fade(tl, all('.open-chip-more'), { stagger: 0.06 }, '<0.1');
+    Kit.draw(tl, all('.open-link-more .pointer'), { duration: 0.45, stagger: 0.04 }, '-=0.15');
+    Kit.fade(tl, all('.open-link-more .pointer-dot'), { duration: 0.2 }, '-=0.1');
+    tl.addLabel('community');
+    return tl;
+  }
+});
+</script>
+<script>
+/*
+ * Slide 6, the lakehouse checklist. Every item is readable from the start; each step ticks one:
+ * the box fills, the check draws itself and the item's text goes from secondary to full colour.
+ */
+(function () {
+  var STEPS = ['formats', 'transactions', 'workloads', 'governance', 'sql', 'direct-access'];
+
+  Deck.register('checklist', {
+    steps: STEPS,
+
+    build: function (el, gsap) {
+      var css = getComputedStyle(document.documentElement);
+      function token(name) { return css.getPropertyValue(name).trim(); }
+      var tl = gsap.timeline({ paused: true });
+
+      Array.prototype.forEach.call(el.querySelectorAll('.checklist li'), function (li, i) {
+        var box = li.querySelector('.check-box');
+        var text = li.querySelector('span');
+        tl.fromTo(box,
+          { fill: token('--ice'), stroke: token('--abyss-40') },
+          { fill: token('--glacier-35'), stroke: token('--current'), duration: 0.3, ease: 'power2.out' });
+        Kit.draw(tl, li.querySelector('.check-mark'), { duration: 0.4, ease: 'power2.out' }, '<0.1');
+        tl.fromTo(text, { color: token('--text-2') }, { color: token('--abyss'), duration: 0.3, ease: 'power2.out' }, '<');
+        tl.addLabel(STEPS[i]);
+      });
+      return tl;
+    }
+  });
+})();
+</script>
+<script>
+/*
+ * Slide 7, one copy, many workloads. Five kinds of work meet one Iceberg table at the waterline.
+ * Steps: the table's files appear; writers add new files (buoy: new); readers read the same files
+ * (the new files are now ordinary data); maintenance rewrites four small files into one (buoy:
+ * rewritten).
+ */
+Deck.register('one-copy', {
+  steps: ['table', 'writers', 'readers', 'maintenance'],
+
+  build: function (el, gsap) {
+    function one(s) { return el.querySelector(s); }
+    function all(s) { return el.querySelectorAll(s); }
+    // Parts of link n, e.g. link(3, '.arrow-head, text') = the heads and the label of link 3.
+    function link(n, parts) {
+      var sel = parts.split(',').map(function (p) { return '.oc-link-' + n + ' ' + p.trim(); }).join(', ');
+      return Array.prototype.slice.call(el.querySelectorAll(sel));
+    }
+
+    // The table's files: two rows under the waterline (glyph 44x56, 96px apart).
+    var group = one('.oc-files');
+    var X0 = 160, DX = 96, ROW_A = 600, ROW_B = 690, W = 44, H = 56;
+    var base = [], settled = [], fresh = [], small = [];
+    var i;
+    for (i = 0; i < 15; i++) base.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_A, W, H, 'file'));
+    for (i = 0; i < 10; i++) base.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_B, W, H, 'file'));
+    // Files the writers add: buoy while new, plain once they are just part of the table.
+    for (i = 10; i < 13; i++) {
+      settled.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_B, W, H, 'file'));
+      fresh.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_B, W, H, 'file is-new'));
+    }
+    // Four small files at the end of the first row, right under the maintenance job, and the one
+    // file it rewrites them into (it takes the first of their two slots).
+    var SMALL_X = [1600, 1636, 1672, 1708], MERGED_X = X0 + 15 * DX;
+    SMALL_X.forEach(function (x) { small.push(Kit.use(group, 'g-file', x, ROW_A + 20, 28, 36, 'file')); });
+    var merged = Kit.use(group, 'g-file', MERGED_X, ROW_A, W, H, 'file is-new');
+
+    var tl = gsap.timeline({ paused: true });
+
+    // 1. The table: one copy of the data, as files.
+    Kit.enter(tl, base.concat(small), { y: 10, stagger: 0.012, duration: 0.35 });
+    Kit.enter(tl, one('.oc-copy'), {}, '-=0.25');
+    tl.addLabel('table');
+
+    // 2. Writers: streaming and batch jobs add new files.
+    Kit.enter(tl, [one('.workload-1'), one('.workload-2')], { stagger: 0.08 });
+    Kit.draw(tl, [link(1, '.arrow')[0], link(2, '.arrow')[0]], { duration: 0.45 }, '-=0.2');
+    Kit.fade(tl, link(1, '.arrow-head, text').concat(link(2, '.arrow-head, text')), { duration: 0.25 }, '-=0.1');
+    Kit.enter(tl, fresh, { y: -14, stagger: 0.08, duration: 0.4 }, '-=0.1');
+    tl.addLabel('writers');
+
+    // 3. Readers: SQL and ML read the same files; the new files are now ordinary data.
+    Kit.enter(tl, [one('.workload-3'), one('.workload-4')], { stagger: 0.08 });
+    Kit.draw(tl, [link(3, '.arrow')[0], link(4, '.arrow')[0]], { duration: 0.45 }, '-=0.2');
+    Kit.fade(tl, link(3, '.arrow-head, text').concat(link(4, '.arrow-head, text')), { duration: 0.25 }, '-=0.1');
+    Kit.fade(tl, settled, { duration: 0.4 }, '<');
+    tl.to(fresh, { autoAlpha: 0, duration: 0.4, ease: 'power1.inOut' }, '<');
+    tl.addLabel('readers');
+
+    // 4. Maintenance: four small files are rewritten into one.
+    Kit.enter(tl, one('.workload-5'));
+    Kit.draw(tl, link(5, '.arrow'), { duration: 0.45 }, '-=0.2');
+    Kit.fade(tl, link(5, '.arrow-head, text'), { duration: 0.25 }, '-=0.1');
+    tl.to(small, {
+      x: function (k) { return MERGED_X + W / 2 - (SMALL_X[k] + 14); },
+      autoAlpha: 0, duration: 0.45, ease: 'power1.inOut'
+    });
+    Kit.fade(tl, merged, { duration: 0.35 }, '-=0.15');
+    tl.addLabel('maintenance');
+    return tl;
+  }
+});
+</script>
+<script>
+/*
+ * Slide 8, ingest, process, consume. Arrows are laid out from the chip positions, so editing a
+ * chip's text or position keeps them attached. Steps: ingest; process into Iceberg; consume; then
+ * the parts you run in the lab fill in.
+ */
+Deck.register('flow', {
+  steps: ['ingest', 'process', 'consume', 'lab'],
+
+  build: function (el, gsap) {
+    function one(s) { return el.querySelector(s); }
+    function all(s) { return el.querySelectorAll(s); }
+    function boxes(s) { return Array.prototype.map.call(all(s), Kit.box); }
+
+    var GAP = 16;        // space between a chip and an arrow end
+    var HEAD = 'M-16,-9 L0,0 L-16,9 Z';
+
+    // An arrow from a to b with horizontal ends (a smooth S when they are at different heights).
+    // Returns [path, head]; the path stops short of the head's tip at b.
+    function arrow(group, a, b) {
+      var path = document.createElementNS(Kit.SVG_NS, 'path');
+      var end = b.x - 12;
+      var mid = (a.x + end) / 2;
+      path.setAttribute('class', 'arrow');
+      path.setAttribute('d', a.y === b.y
+        ? 'M' + a.x + ',' + a.y + ' H' + end
+        : 'M' + a.x + ',' + a.y + ' C' + mid + ',' + a.y + ' ' + mid + ',' + b.y + ' ' + end + ',' + b.y);
+      var head = document.createElementNS(Kit.SVG_NS, 'path');
+      head.setAttribute('class', 'arrow-head');
+      head.setAttribute('d', HEAD);
+      head.setAttribute('transform', 'translate(' + b.x + ' ' + b.y + ')');
+      group.appendChild(path);
+      group.appendChild(head);
+      return [path, head];
+    }
+
+    var ins = boxes('.flow-in .chip');     // Kafka, NiFi
+    var procs = boxes('.flow-proc .chip'); // Flink, Spark
+    var outs = boxes('.flow-out .chip');   // Trino, Notebooks, BI tools
+    var STORE_LEFT = 1030 - GAP, STORE_RIGHT = 1270 + GAP, STORE_IN = [484, 584], STORE_OUT = 512;
+
+    var inArrows = ins.map(function (c, k) {
+      return arrow(one('.flow-arrows-in'), { x: c.r + GAP, y: c.cy }, { x: procs[k].x - GAP, y: procs[k].cy });
+    });
+    var storeArrows = procs.map(function (c, k) {
+      return arrow(one('.flow-arrows-store'), { x: c.r + GAP, y: c.cy }, { x: STORE_LEFT, y: STORE_IN[k] });
+    });
+    var outArrows = outs.map(function (c) {
+      return arrow(one('.flow-arrows-out'), { x: STORE_RIGHT, y: STORE_OUT }, { x: c.x - GAP, y: c.cy });
+    });
+    function paths(list) { return list.map(function (p) { return p[0]; }); }
+    function heads(list) { return list.map(function (p) { return p[1]; }); }
+
+    var css = getComputedStyle(document.documentElement);
+    function token(name) { return css.getPropertyValue(name).trim(); }
+    var tl = gsap.timeline({ paused: true });
+
+    // 1. Ingest: data arrives as events and files.
+    Kit.enter(tl, all('.flow-in'), { stagger: 0.1 });
+    tl.addLabel('ingest');
+
+    // 2. Process: engines clean the data and land it in Iceberg tables.
+    Kit.draw(tl, paths(inArrows), { duration: 0.45 });
+    Kit.fade(tl, heads(inArrows), { duration: 0.2 }, '-=0.1');
+    Kit.enter(tl, all('.flow-proc'), { stagger: 0.08 }, '-=0.1');
+    Kit.draw(tl, paths(storeArrows), { duration: 0.5 });
+    Kit.fade(tl, heads(storeArrows), { duration: 0.2 }, '-=0.1');
+    Kit.enter(tl, [one('.flow-store-art'), one('.flow-store')], { stagger: 0.08 }, '-=0.1');
+    tl.addLabel('process');
+
+    // 3. Consume: SQL, notebooks and dashboards read the same tables.
+    Kit.draw(tl, paths(outArrows), { duration: 0.5, stagger: 0.05 });
+    Kit.fade(tl, heads(outArrows), { duration: 0.2, stagger: 0.05 }, '-=0.15');
+    Kit.enter(tl, all('.flow-out'), { stagger: 0.08 }, '-=0.15');
+    tl.addLabel('consume');
+
+    // 4. Your lab: the parts you run on your laptop fill in.
+    tl.fromTo(all('.flow-lab'),
+      { backgroundColor: token('--ice'), color: token('--abyss') },
+      { backgroundColor: token('--current'), color: token('--ice'), duration: 0.4, stagger: 0.06, ease: 'power2.out' });
+    Kit.fade(tl, one('.flow-legend'), { duration: 0.3 }, '-=0.2');
+    tl.addLabel('lab');
+    return tl;
   }
 });
 </script>

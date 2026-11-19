@@ -13,43 +13,402 @@
   load: overview (O), key help (?), jump prompt, screen-reader live region and, with #presenter, the
   presenter view. Slides are direct children of #stage, in deck order:
     section.slide[data-id][data-title][data-layout] ... aside.notes
-  How to write a slide module: see the comment at the top of engine.js.
+  How to write a slide module: see the comment at the top of engine.js. The visual system (layouts,
+  components, diagram classes) is listed at the top of deck.css; motion helpers are in kit.js.
 -->
+
+<!-- Shared diagram symbols and gradients (see "SVG vocabulary" in deck.css). Use them from any
+     slide with <use href="#g-file" class="file" ...> or fill="url(#g-water)". They live here,
+     outside the stage, so thumbnails, the presenter view and print resolve the same ids. -->
+<svg id="deck-sprite" class="deck-sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="g-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1F7A86" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#0A2A33" stop-opacity="0.14"/>
+    </linearGradient>
+    <linearGradient id="g-water-fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1F7A86" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#1F7A86" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- Data file: a filled page with a folded corner (60x76, corner radius 4). -->
+  <symbol id="g-file" viewBox="0 0 60 76">
+    <path class="g-page" d="M5.5,1.5 H42 L58.5,18 V70.5 Q58.5,74.5 54.5,74.5 H5.5 Q1.5,74.5 1.5,70.5 V5.5 Q1.5,1.5 5.5,1.5 Z"/>
+    <path class="g-fold" d="M42,1.5 V14 Q42,18 46,18 H58.5"/>
+  </symbol>
+  <!-- Metadata file: the same page as an outline, with three lines of "text". -->
+  <symbol id="g-meta" viewBox="0 0 60 76">
+    <path class="g-page" d="M5.5,1.5 H42 L58.5,18 V70.5 Q58.5,74.5 54.5,74.5 H5.5 Q1.5,74.5 1.5,70.5 V5.5 Q1.5,1.5 5.5,1.5 Z"/>
+    <path class="g-fold" d="M42,1.5 V14 Q42,18 46,18 H58.5"/>
+    <path class="g-ink" d="M12,34 H48 M12,46 H48 M12,58 H36"/>
+  </symbol>
+  <!-- Catalog: a cylinder (120x96). -->
+  <symbol id="g-catalog" viewBox="0 0 120 96">
+    <path class="g-cyl-body" d="M2,14 V82 A58,12 0 0 0 118,82 V14"/>
+    <ellipse class="g-cyl-top" cx="60" cy="14" rx="58" ry="12"/>
+  </symbol>
+</svg>
+
 <div class="deck-viewport">
   <main id="stage" class="stage" aria-label="Slides">
 
-    <!-- Temporary placeholder slides (Task 2). Task 3 replaces them with the real slides. -->
-    <section class="slide" data-id="placeholder-title" data-title="Build an open lakehouse" data-layout="title">
+    <!-- 1. Title ===================================================================== -->
+    <section class="slide" data-id="title" data-title="Build an open lakehouse" data-layout="title">
+      <div class="title-water"></div>
       <h1>Build an open lakehouse</h1>
-      <p class="ph-sub">Kickoff for the hands-on lab (placeholder)</p>
-      <div class="ph-line"></div>
+      <p class="title-sub">Kickoff for the hands-on lab</p>
+      <svg class="stage-svg title-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="title-art-label">
+        <title id="title-art-label">An iceberg crossing the waterline. Its small tip above the water is one table; the much larger mass below the water is made of files.</title>
+        <defs>
+          <linearGradient id="title-glint-grad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#EEF5F6" stop-opacity="0"/>
+            <stop offset="0.5" stop-color="#EEF5F6" stop-opacity="0.9"/>
+            <stop offset="1" stop-color="#EEF5F6" stop-opacity="0"/>
+          </linearGradient>
+          <clipPath id="title-tip-clip">
+            <path d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640 Z"/>
+          </clipPath>
+        </defs>
+        <!-- Under the water: the hidden mass, filled with file glyphs by slides/01-title.js. -->
+        <path class="title-mass" d="M1190,640 L1080,700 L1010,790 L1030,890 L1150,975 L1330,1025 L1520,1030 L1690,975 L1800,860 L1790,745 L1700,672 L1630,640 Z"/>
+        <g class="title-files"></g>
+        <!-- Shimmer along the surface (title loop only); it passes behind the tip. -->
+        <rect class="title-glint" data-audit="ignore" x="0" y="636" width="420" height="7" fill="url(#title-glint-grad)"/>
+        <!-- Above the water: the tip, drawn as a table. -->
+        <path class="title-tip" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640 Z"/>
+        <path class="title-tip-shade" d="M1404,318 L1452,402 L1510,446 L1572,548 L1630,640 L1452,640 L1428,470 Z"/>
+        <g class="title-tip-grid" clip-path="url(#title-tip-clip)">
+          <rect class="title-tip-header" x="1180" y="400" width="460" height="34"/>
+          <line x1="1180" y1="434" x2="1640" y2="434"/>
+          <line x1="1180" y1="486" x2="1640" y2="486"/>
+          <line x1="1180" y1="538" x2="1640" y2="538"/>
+          <line x1="1180" y1="590" x2="1640" y2="590"/>
+          <line x1="1330" y1="300" x2="1330" y2="640"/>
+          <line x1="1480" y1="300" x2="1480" y2="640"/>
+        </g>
+        <path class="title-tip-edge" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640"/>
+        <!-- Callouts. -->
+        <g class="title-callout title-callout-table">
+          <line x1="1466" y1="420" x2="1664" y2="420"/>
+          <circle cx="1466" cy="420" r="6"/>
+          <text x="1680" y="430">one table</text>
+        </g>
+        <g class="title-callout title-callout-files">
+          <line x1="1016" y1="817" x2="904" y2="817"/>
+          <circle cx="1016" cy="817" r="6"/>
+          <text x="888" y="827">files</text>
+        </g>
+      </svg>
       <aside class="notes">
-        <p>Placeholder title slide used to check the engine. The line under the subtitle shimmers until the first key press.</p>
-        <p>Task 3 replaces this slide with the real title slide.</p>
+        <p>Welcome. In the next forty minutes or so we look at how an open lakehouse works, and then you build one yourself in the lab.</p>
+        <p>The picture is the idea for the whole talk: an iceberg shows a small tip and hides most of its mass under the water. An Iceberg table works the same way. People and engines see one table and plain SQL, while underneath sit the metadata files and data files that make it work.</p>
+        <p>Press once to show the files under the water: that hidden part is what we open up today.</p>
       </aside>
     </section>
 
-    <section class="slide" data-id="placeholder-divider" data-title="Part 1: the lakehouse" data-layout="divider">
-      <div class="ph-water waterline"></div>
-      <p class="ph-part">Part 1</p>
-      <h1>The lakehouse</h1>
-      <aside class="notes">Placeholder divider. Entering it plays the waterline rise. Task 3 replaces it.</aside>
+    <!-- 2. Where we're going ======================================================== -->
+    <section class="slide" data-id="route" data-title="Where we're going" data-layout="waterline" style="--waterline-y: 600px">
+      <h1>Where we’re going</h1>
+      <p class="label quiet at route-above">tables and SQL</p>
+      <p class="label quiet at route-below">files and metadata</p>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="route-label">
+        <title id="route-label">The talk as a dive: parts 1 and 2 stay near the surface, part 3 goes deep below the waterline and is the longest, part 4 comes back up to the surface.</title>
+        <path class="route-path" d="M120,400 H470 C520,400 526,500 576,500 H900 C960,500 966,820 1026,820 H1460 C1520,820 1526,400 1586,400 H1800"/>
+        <g class="route-node"><circle cx="146" cy="400" r="26"/><text x="146" y="409">1</text></g>
+        <g class="route-node"><circle cx="602" cy="500" r="26"/><text x="602" y="509">2</text></g>
+        <g class="route-node"><circle cx="1052" cy="820" r="26"/><text x="1052" y="829">3</text></g>
+        <g class="route-node"><circle cx="1612" cy="400" r="26"/><text x="1612" y="409">4</text></g>
+      </svg>
+      <div class="route-part at" style="left: 120px; top: 278px">
+        <p class="route-title">The lakehouse</p>
+        <p class="route-line">What it is and why open matters</p>
+      </div>
+      <div class="route-part at" style="left: 576px; top: 378px">
+        <p class="route-title">Why a new table format</p>
+        <p class="route-line">Where folders of files fall short</p>
+      </div>
+      <div class="route-part at" style="left: 1026px; top: 862px">
+        <p class="route-title">How Iceberg works</p>
+        <p class="route-line">The files and metadata under every table</p>
+      </div>
+      <div class="route-part at" style="left: 1586px; top: 278px">
+        <p class="route-title">Your lab</p>
+        <p class="route-line">On your laptop</p>
+      </div>
+      <aside class="notes">
+        <p>Here’s the route for today, drawn as a dive. We start at the surface with what a lakehouse is and what makes it open, then look at why storing tables as plain folders of files ran into trouble.</p>
+        <p>Part 3 is the deep dive and the longest part: how Iceberg keeps track of files, snapshots and changes under the water.</p>
+        <p>Part 4 brings us back up to your lab: what runs in it, the six notebooks and how to start.</p>
+        <p>One convention for the whole talk: things above the waterline are what people see, tables and SQL, and things below it are the files and metadata.</p>
+      </aside>
     </section>
 
-    <section class="slide" data-id="placeholder-steps" data-title="Placeholder with two steps" data-layout="content">
-      <h1>Placeholder with two steps</h1>
-      <div class="ph-cards">
-        <div class="ph-card"><p>Shown first</p></div>
-        <div class="ph-card"><p>Step 1 reveals this card</p></div>
-        <div class="ph-card"><p>Step 2 reveals this card</p></div>
+    <!-- 3. Warehouse + lake = lakehouse ============================================= -->
+    <section class="slide" data-id="lakehouse" data-title="Warehouse plus lake makes a lakehouse" data-layout="content">
+      <h1>Warehouse + lake = lakehouse</h1>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="lh-label">
+        <title id="lh-label">A warehouse is a closed box holding a table. A lake is water full of loose files and no table. A lakehouse puts the warehouse's table on top of the lake's files, which line up under the waterline.</title>
+        <defs>
+          <!-- One table drawing (220x104: a header and three rows), used at two sizes. -->
+          <g id="lh-table-shape">
+            <rect class="lh-table-body" x="0" y="0" width="220" height="104"/>
+            <rect class="lh-table-head" x="0" y="0" width="220" height="26"/>
+            <line class="lh-table-rule" x1="0" y1="26" x2="220" y2="26"/>
+            <line class="lh-table-rule" x1="0" y1="52" x2="220" y2="52"/>
+            <line class="lh-table-rule" x1="0" y1="78" x2="220" y2="78"/>
+            <line class="lh-table-rule" x1="73.3" y1="0" x2="73.3" y2="104"/>
+            <line class="lh-table-rule" x1="146.7" y1="0" x2="146.7" y2="104"/>
+            <rect class="lh-table-frame" x="0" y="0" width="220" height="104" rx="2"/>
+          </g>
+        </defs>
+
+        <g transform="translate(0 60)">
+        <!-- Warehouse: a closed box with a table inside. -->
+        <g class="lh-warehouse">
+          <rect class="lh-box" x="120" y="330" width="360" height="270" rx="14"/>
+          <use href="#lh-table-shape" transform="translate(148 358) scale(1.3818 2.0577)"/>
+        </g>
+        <g class="lh-plus"><path class="lh-op" d="M586,465 H634 M610,441 V489"/></g>
+
+        <!-- Lake: water full of loose files, nothing above it. -->
+        <g class="lh-lake-water">
+          <rect x="740" y="446" width="360" height="154" fill="url(#g-water)"/>
+          <line class="waterline-line" x1="740" y1="446" x2="1100" y2="446"/>
+        </g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="756" y="466" width="44" height="56" transform="rotate(-12 778 494)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="846" y="456" width="44" height="56" transform="rotate(7 868 484)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="938" y="470" width="44" height="56" transform="rotate(-4 960 498)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="1030" y="458" width="44" height="56" transform="rotate(12 1052 486)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="790" y="530" width="44" height="56" transform="rotate(8 812 558)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="884" y="536" width="44" height="56" transform="rotate(-10 906 564)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="972" y="528" width="44" height="56" transform="rotate(5 994 556)"/></g>
+        <g class="lh-lake-file"><use href="#g-file" class="file" x="1044" y="536" width="44" height="56" transform="rotate(-6 1066 564)"/></g>
+        <g class="lh-equals"><path class="lh-op" d="M1206,454 H1254 M1206,476 H1254"/></g>
+
+        <!-- Lakehouse: the table above the waterline, the same kind of files in order below it. -->
+        <g class="lh-house-water">
+          <rect x="1360" y="446" width="360" height="154" fill="url(#g-water)"/>
+          <line class="waterline-line" x1="1360" y1="446" x2="1720" y2="446"/>
+        </g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1395" y="462" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1477" y="462" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1559" y="462" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1641" y="462" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1395" y="532" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1477" y="532" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1559" y="532" width="44" height="56"/></g>
+        <g class="lh-house-file"><use href="#g-file" class="file" x="1641" y="532" width="44" height="56"/></g>
+        <g class="lh-house-table" transform="translate(1430 342) scale(1 1)"><use href="#lh-table-shape"/></g>
+        </g>
+      </svg>
+      <div class="lh-col lh-col-1 at" style="left: 120px">
+        <p class="lh-name">Data warehouse</p>
+        <p class="lh-fact">Fast SQL on tidy tables</p>
       </div>
-      <aside class="notes">Placeholder content slide with two steps. Press the right arrow to reveal each card. Task 3 replaces it.</aside>
+      <div class="lh-col lh-col-2 at" style="left: 740px">
+        <p class="lh-name">Data lake</p>
+        <p class="lh-fact">Cheap files, few rules</p>
+      </div>
+      <div class="lh-col lh-col-3 at" style="left: 1360px">
+        <p class="lh-name">Lakehouse</p>
+        <p class="lh-fact">Tables on open files</p>
+      </div>
+      <aside class="notes">
+        <p>Each press adds one column. A data warehouse gives you reliable tables and fast SQL, but data is copied in through ETL and kept inside one product, in that product’s own format.</p>
+        <p>A data lake keeps any file in cheap object storage, and many tools can read it. But a folder of files has no transactions, no dependable schema and no easy way to change one row.</p>
+        <p>A lakehouse keeps the lake’s open files and puts a table layer on top, so the files behave like warehouse tables. That layer is called a table format, and in this talk it is Apache Iceberg.</p>
+        <p>Notebook 00 tells the same story in writing if you want to reread it.</p>
+      </aside>
+    </section>
+
+    <!-- 4. A working definition ===================================================== -->
+    <section class="slide" data-id="definition" data-title="A working definition" data-layout="content">
+      <h1>A working definition</h1>
+      <figure class="quote at">
+        <blockquote>
+          <p>“A data lakehouse integrates and unifies the capabilities of a data warehouse and data lake, aiming to support AI, BI, ML and data engineering on a single platform.”</p>
+        </blockquote>
+        <figcaption>Gartner, “Exploring Lakehouse architecture &amp; use cases”, Jan 2022</figcaption>
+      </figure>
+      <aside class="notes">
+        <p>Here is a short definition from an analyst report, so that we all mean the same thing by the word.</p>
+        <p>The key phrase is a single platform: the warehouse’s tables and the lake’s files become one system instead of two copies kept in sync.</p>
+        <p>The workloads it lists are the roles you play in the lab: data engineer in notebook 01, analyst in notebook 02 and data scientist in notebook 04.</p>
+        <p>Read single platform as one copy of the data, not as one product.</p>
+      </aside>
+    </section>
+
+    <!-- 5. What makes it open ======================================================= -->
+    <section class="slide" data-id="open" data-title="What makes it open" data-layout="waterline" style="--waterline-y: 560px">
+      <h1>What makes it open</h1>
+      <!-- Each idea sits beside its layer and the slide builds from the bottom up:
+           the format under the water, engines on the table, the wider community above them. -->
+      <div class="open-row open-row-3 at" style="top: 252px">
+        <p class="open-name">Diverse community</p>
+        <p class="open-line">Many companies build and support it</p>
+      </div>
+      <div class="open-row open-row-2 at" style="top: 400px">
+        <p class="open-name">Open engines</p>
+        <p class="open-line">Pick the right engine for each job</p>
+      </div>
+      <div class="open-row open-row-1 at" style="top: 640px">
+        <p class="open-name">Open table format</p>
+        <p class="open-line">A public spec over plain Parquet files</p>
+      </div>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="open-label">
+        <title id="open-label">Below the waterline, Iceberg metadata and Parquet data files. Above it, engines connect to the same table: Spark and Trino first, then Flink, Hive, DuckDB and Python.</title>
+        <text class="d-label is-quiet is-end" x="1800" y="596">one table</text>
+        <g class="open-format">
+          <use href="#g-meta" class="file is-meta" x="940" y="604" width="48" height="61"/>
+          <text class="d-label" x="1006" y="642">Iceberg metadata</text>
+          <use href="#g-file" class="file" x="940" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1012" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1084" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1156" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1228" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1300" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1372" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1444" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1516" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1588" y="704" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1660" y="704" width="48" height="61"/>
+          <text class="d-label" x="940" y="808">Parquet data files</text>
+        </g>
+        <g class="open-link open-link-lab">
+          <line class="pointer" x1="1275" y1="470" x2="1275" y2="554"/><circle class="pointer-dot" cx="1275" cy="554" r="6"/>
+          <line class="pointer" x1="1425" y1="470" x2="1425" y2="554"/><circle class="pointer-dot" cx="1425" cy="554" r="6"/>
+        </g>
+        <g class="open-link open-link-more">
+          <line class="pointer" x1="975" y1="322" x2="975" y2="554"/><circle class="pointer-dot" cx="975" cy="554" r="6"/>
+          <line class="pointer" x1="1125" y1="322" x2="1125" y2="554"/><circle class="pointer-dot" cx="1125" cy="554" r="6"/>
+          <line class="pointer" x1="1575" y1="322" x2="1575" y2="554"/><circle class="pointer-dot" cx="1575" cy="554" r="6"/>
+          <line class="pointer" x1="1725" y1="322" x2="1725" y2="554"/><circle class="pointer-dot" cx="1725" cy="554" r="6"/>
+        </g>
+      </svg>
+      <span class="chip open-chip open-chip-lab at" style="left: 1275px; top: 422px">Spark</span>
+      <span class="chip open-chip open-chip-lab at" style="left: 1425px; top: 422px">Trino</span>
+      <span class="chip open-chip open-chip-more at" style="left: 975px; top: 274px">Flink</span>
+      <span class="chip open-chip open-chip-more at" style="left: 1125px; top: 274px">Hive</span>
+      <span class="chip open-chip open-chip-more at" style="left: 1575px; top: 274px">DuckDB</span>
+      <span class="chip open-chip open-chip-more at" style="left: 1725px; top: 274px">Python</span>
+      <aside class="notes">
+        <p>Open has three parts, and the slide builds from the bottom up, one per press. First, the table format is a public specification, and the data stays in plain Parquet files that you own, so no single product holds your data.</p>
+        <p>Second, any engine that implements the spec can read and write the same tables, so you pick the engine for the job. In the lab that is Spark for data engineering and Trino for SQL.</p>
+        <p>Third, Iceberg is an Apache Software Foundation project with contributors from many companies, which is why so many engines support it.</p>
+        <p>You’ll see two engines share one table in notebook 02.</p>
+      </aside>
+    </section>
+
+    <!-- 6. The lakehouse checklist ================================================== -->
+    <section class="slide" data-id="checklist" data-title="The lakehouse checklist" data-layout="content">
+      <h1>The lakehouse checklist</h1>
+      <ul class="checklist at">
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Open file and table formats</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>ACID transactions, versions and snapshots, at scale</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Many kinds of work on one open ecosystem</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Governance, security and data quality</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Fast SQL</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Direct access for Python and other non-SQL tools</span></li>
+      </ul>
+      <p class="source">After Armbrust et al., “Lakehouse”, CIDR 2021</p>
+      <aside class="notes">
+        <p>This checklist follows the research paper that named the lakehouse idea, by Armbrust and colleagues at CIDR 2021. Each press ticks one item.</p>
+        <p>Open formats, and transactions with versions and snapshots, are what Iceberg itself provides: you create a table in notebook 01 and use its snapshots in notebook 03.</p>
+        <p>Many kinds of work and fast SQL come from the engines on top: Spark and Trino in notebook 02, and machine learning in notebook 04.</p>
+        <p>Governance and security come from the catalog and the platform around it, and they are mostly not in the lab; data quality you meet when you clean the raw events in notebook 01.</p>
+        <p>Direct access means Python code reads the table straight away, like the DataFrames in every notebook.</p>
+      </aside>
+    </section>
+
+    <!-- 7. One copy, many workloads ================================================= -->
+    <section class="slide" data-id="one-copy" data-title="One copy, many workloads" data-layout="waterline" style="--waterline-y: 560px">
+      <h1>One copy, many workloads</h1>
+      <div class="workload workload-1 at" style="left: 120px"><p class="workload-name">Streaming ingest</p><span class="chip">Flink</span></div>
+      <div class="workload workload-2 at" style="left: 460px"><p class="workload-name">Batch engineering</p><span class="chip">Spark</span></div>
+      <div class="workload workload-3 at" style="left: 800px"><p class="workload-name">SQL and BI</p><span class="chip">Trino</span></div>
+      <div class="workload workload-4 at" style="left: 1140px"><p class="workload-name">ML and data science</p><span class="chip">Python</span></div>
+      <div class="workload workload-5 at" style="left: 1480px"><p class="workload-name">Table maintenance</p><span class="chip">Spark</span></div>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="oc-label">
+        <title id="oc-label">Five kinds of work share one Iceberg table below the waterline. Streaming and batch jobs write new files, SQL and machine learning read the same files, and table maintenance rewrites small files into one larger file.</title>
+        <!-- Links from each workload to the table surface; heads show which way the data goes. -->
+        <g class="oc-link oc-link-1"><path class="arrow" d="M280,392 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(280 556) rotate(90)"/><text class="d-label is-quiet" x="296" y="482">writes</text></g>
+        <g class="oc-link oc-link-2"><path class="arrow" d="M620,392 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(620 556) rotate(90)"/><text class="d-label is-quiet" x="636" y="482">writes</text></g>
+        <g class="oc-link oc-link-3"><path class="arrow" d="M960,556 V408"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(960 392) rotate(-90)"/><text class="d-label is-quiet" x="976" y="482">reads</text></g>
+        <g class="oc-link oc-link-4"><path class="arrow" d="M1300,556 V408"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1300 392) rotate(-90)"/><text class="d-label is-quiet" x="1316" y="482">reads</text></g>
+        <g class="oc-link oc-link-5"><path class="arrow" d="M1640,408 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1640 392) rotate(-90)"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1640 556) rotate(90)"/><text class="d-label is-quiet" x="1656" y="482">rewrites</text></g>
+        <!-- One copy of the data: the file rows are added by slides/07-one-copy.js. -->
+        <g class="oc-files"></g>
+      </svg>
+      <div class="oc-copy at">
+        <p class="oc-copy-name">One Iceberg table</p>
+        <p class="oc-copy-line">One copy of the data, in open files</p>
+      </div>
+      <aside class="notes">
+        <p>This is the payoff of an open table: one copy of the data serves every kind of work.</p>
+        <p>First the table itself, Parquet files plus Iceberg metadata in object storage. Then streaming and batch jobs write new files, shown in amber: in this deck amber always marks something that just changed.</p>
+        <p>SQL engines and notebooks read those same files, with no export or second copy in between.</p>
+        <p>Even housekeeping runs on the same table: maintenance jobs rewrite many small files into one larger file while readers keep working.</p>
+        <p>In the lab, Spark writes the table in notebook 01, Trino reads it in notebook 02, and the model in notebook 04 trains on it.</p>
+      </aside>
+    </section>
+
+    <!-- 8. Ingest, process, consume ================================================= -->
+    <section class="slide" data-id="flow" data-title="Ingest, process, consume" data-layout="content">
+      <h1>Ingest, process, consume</h1>
+      <p class="flow-stage at" style="left: 120px">Ingest</p>
+      <p class="flow-stage at" style="left: 590px">Process</p>
+      <p class="flow-stage at" style="left: 1030px">Store</p>
+      <p class="flow-stage at" style="left: 1480px">Consume</p>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="flow-label">
+        <title id="flow-label">Kafka and NiFi bring data in; Flink and Spark process it into Iceberg tables in object storage; Trino, notebooks and BI tools read those tables. Spark, Iceberg, Trino and notebooks are the parts you run in the lab.</title>
+        <!-- Arrow paths and heads are laid out by slides/08-flow.js from the chip positions. -->
+        <g class="flow-arrows flow-arrows-in"></g>
+        <g class="flow-arrows flow-arrows-store"></g>
+        <g class="flow-arrows flow-arrows-out"></g>
+        <!-- The store: a table above a short waterline, files below it. -->
+        <g class="flow-store-art">
+          <rect class="flow-table-head" x="1060" y="436" width="180" height="24"/>
+          <rect class="flow-table-frame" x="1060" y="436" width="180" height="96" rx="2"/>
+          <line class="flow-table-rule" x1="1060" y1="460" x2="1240" y2="460"/>
+          <line class="flow-table-rule" x1="1060" y1="484" x2="1240" y2="484"/>
+          <line class="flow-table-rule" x1="1060" y1="508" x2="1240" y2="508"/>
+          <line class="flow-table-rule" x1="1120" y1="436" x2="1120" y2="532"/>
+          <line class="flow-table-rule" x1="1180" y1="436" x2="1180" y2="532"/>
+          <rect x="1030" y="532" width="240" height="104" fill="url(#g-water-fade)"/>
+          <line class="waterline-line" x1="1030" y1="532" x2="1270" y2="532"/>
+          <use href="#g-file" class="file" x="1064" y="552" width="36" height="46"/>
+          <use href="#g-file" class="file" x="1114" y="552" width="36" height="46"/>
+          <use href="#g-file" class="file" x="1164" y="552" width="36" height="46"/>
+          <use href="#g-file" class="file" x="1214" y="552" width="36" height="46"/>
+        </g>
+      </svg>
+      <div class="flow-item flow-in at" style="left: 120px; top: 420px"><span class="chip">Kafka</span><p class="flow-what">event streams</p></div>
+      <div class="flow-item flow-in at" style="left: 120px; top: 620px"><span class="chip">NiFi</span><p class="flow-what">files and APIs</p></div>
+      <div class="flow-item flow-proc at" style="left: 590px; top: 420px"><span class="chip">Flink</span><p class="flow-what">streams</p></div>
+      <div class="flow-item flow-proc at" style="left: 590px; top: 620px"><span class="chip flow-lab">Spark</span><p class="flow-what">batches</p></div>
+      <div class="flow-item flow-store at" style="left: 1030px; top: 660px"><span class="chip flow-lab">Iceberg tables</span><p class="flow-what">in object storage</p></div>
+      <div class="flow-item flow-out at" style="left: 1480px; top: 380px"><span class="chip flow-lab">Trino</span><p class="flow-what">SQL</p></div>
+      <div class="flow-item flow-out at" style="left: 1480px; top: 550px"><span class="chip flow-lab">Notebooks</span><p class="flow-what">Python and ML</p></div>
+      <div class="flow-item flow-out at" style="left: 1480px; top: 720px"><span class="chip">BI tools</span><p class="flow-what">dashboards</p></div>
+      <p class="flow-legend at"><span class="flow-swatch"></span>What you run in the lab</p>
+      <aside class="notes">
+        <p>Here is a typical open-source pipeline from left to right, one stage per press.</p>
+        <p>Data arrives as events or files, through tools like Kafka and NiFi. Processing engines clean and join it, Flink for streams and Spark for batches, and land the result in Iceberg tables.</p>
+        <p>Consumers then read those same tables: Trino for SQL, notebooks for Python and machine learning, and BI tools for dashboards.</p>
+        <p>The last press fills in what you run in the lab: Spark, Iceberg, Trino and notebooks. In the lab a folder of raw JSON files stands in for the streaming tools, so there is nothing to set up for ingestion.</p>
+      </aside>
     </section>
 
   </main>
 </div>
 <script src="../vendor/gsap.min.js"></script>
 <script src="engine.js"></script>
-<script src="slides/00-placeholder.js"></script>
+<script src="kit.js"></script>
+<script src="slides/01-title.js"></script>
+<script src="slides/03-lakehouse.js"></script>
+<script src="slides/05-open.js"></script>
+<script src="slides/06-checklist.js"></script>
+<script src="slides/07-one-copy.js"></script>
+<script src="slides/08-flow.js"></script>
 </body>
 </html>

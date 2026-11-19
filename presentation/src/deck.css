@@ -1,10 +1,53 @@
 /*
  * Lakehouse kickoff deck styles.
  *   1. Fonts (vendored IBM Plex, inlined as data URIs by build.py)
- *   2. Tokens
+ *   2. Tokens: palette, abyss-derived neutrals, type scale, grid
  *   3. Engine layout (Task 2): page, stage scaling, slides and crossfade, divider waterline rise,
  *      overlays (overview, help, toast), presenter view, reduced motion, print. Keep these rules.
- *   4. Slide basics and temporary placeholder slides (Task 3 replaces section 4).
+ *   4. Visual system (Task 3): layouts, type, components and the shared diagram vocabulary
+ *   5. Per-slide styles, in deck order (each later task appends its own block)
+ *
+ * VISUAL SYSTEM CHEAT SHEET (section 4; reuse these before adding anything new)
+ *   Concept: the waterline. Above it: people, engines, SQL, "the table". Below it: files and
+ *   metadata. Buoy (amber) only ever marks change: a new or rewritten file, a new snapshot, a
+ *   conflict, the current pointer, a changed number. Use weight or size for emphasis instead.
+ *
+ *   Layouts (section[data-layout]):
+ *     title      hero slide; h1 at display size (--fs-display)
+ *     content    h1 top-left on the 120px margin; diagram or body below (from --content-top)
+ *     divider    abyss slide: .divider-part ("Part 2") + h1 + optional .divider-sub, and
+ *                <div class="waterline divider-water"> which rises when entered forward
+ *     waterline  content layout plus a full-width waterline at --waterline-y (default 540px;
+ *                override per slide: style="--waterline-y: 600px"); below it the water tint
+ *
+ *   Positioning: slides are a 1920x1080 canvas. Put diagrams in <svg class="stage-svg"
+ *   viewBox="0 0 1920 1080"> so SVG units equal stage pixels and line up with HTML placed
+ *   with .at + inline left/top. Keep everything inside the stage (Deck.audit checks it).
+ *
+ *   Text:  .lede (36px subhead), .body (32px), .quiet (secondary colour), .mono,
+ *          .source (24px attribution, bottom-left), .label (26px HTML diagram label)
+ *   HTML components:
+ *          .chip              engine chip: pill with an engine name (no logos)
+ *          .chip.is-solid     filled chip (slide 8: "in your lab"); .chip.is-quiet: dimmer
+ *          .code              code panel (abyss, ice text); .code.is-light on ice; add a
+ *                             .code-tag ("Spark SQL", "Trino") inside every panel
+ *   SVG vocabulary (classes on SVG elements; symbols live in the hidden #deck-sprite in index.html):
+ *          <use href="#g-file" class="file">            data file: filled page with a folded corner
+ *          <use href="#g-meta" class="file is-meta">    metadata file: outline with text lines
+ *              modifiers: .is-new (buoy: new or rewritten file), .on-dark (on abyss water)
+ *          <use href="#g-catalog" class="catalog">      catalog: a cylinder
+ *          .node              rounded box (rect rx 14): stroke current, ice fill
+ *          .snap > rect + text  snapshot node S1, S2...; .snap.is-current adds the buoy ring
+ *                             (<rect class="snap-ring"> 8px outside the node)
+ *          .pointer + .pointer-dot   reference line with a dot head; .is-change turns it buoy
+ *          .arrow + .arrow-head      data-flow line and its head; the head is a path drawn with
+ *                             its tip at 0,0 pointing right (d="M-16,-9 L0,0 L-16,9 Z"); place
+ *                             it with transform="translate(x y) rotate(deg)"
+ *          .waterline-line + .water  a local waterline inside a diagram; fill the water rect
+ *                             with fill="url(#g-water)" (or #g-water-fade to fade out)
+ *          .d-label           24px diagram text; .is-quiet, .is-strong, .on-dark, .mono, .is-end
+ *          .d-rule            hairline (abyss 12%); .d-quiet-stroke (abyss 40%)
+ *   Motion helpers: src/kit.js (window.Kit: draw, enter, fade, use, box).
  */
 
 /* 1. Fonts ------------------------------------------------------------------------------------ */
@@ -21,14 +64,42 @@
 
 /* 2. Tokens ----------------------------------------------------------------------------------- */
 :root {
+  /* Palette: five tokens, no other hues. Buoy only marks change. */
   --ice: #EEF5F6;
   --abyss: #0A2A33;
   --glacier: #7FC8CC;
   --current: #1F7A86;
   --buoy: #E9A23B;
+
+  /* Neutrals and washes, all derived from the palette. */
+  --text-2: rgba(10, 42, 51, 0.74);    /* secondary text on ice and on the water tint (AA) */
+  --abyss-40: rgba(10, 42, 51, 0.40);  /* quiet strokes, leader lines, unticked marks */
+  --abyss-12: rgba(10, 42, 51, 0.12);  /* hairline rules */
+  --abyss-06: rgba(10, 42, 51, 0.06);  /* faint fills */
+  --ice-74: rgba(238, 245, 246, 0.74); /* secondary text on abyss */
+  --glacier-35: #C7E5E7;               /* glacier 35% into ice: data-file fill, table headers */
+  --buoy-wash: #ECD8B5;                /* buoy 35% into ice: fill of a new or rewritten file */
+  --water-tint: linear-gradient(180deg, rgba(31, 122, 134, 0.12), rgba(10, 42, 51, 0.14));
+
   --font-body: 'IBM Plex Sans', system-ui, sans-serif;
   --font-head: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* Type scale on the 1920x1080 stage. Diagram labels never go below --fs-small. */
+  --fs-display: 128px;  /* title slide headline only */
+  --fs-divider: 104px;  /* divider headline */
+  --fs-h1: 80px;        /* slide headline */
+  --fs-sub: 36px;       /* subhead, lede */
+  --fs-body: 32px;      /* body text */
+  --fs-label: 26px;     /* HTML labels, captions */
+  --fs-small: 24px;     /* SVG labels, chips, attributions */
+  --fs-code: 26px;      /* code panels */
+
+  /* Grid. */
+  --margin: 120px;      /* left and right margin */
+  --head-top: 100px;    /* top of the headline box */
+  --content-top: 290px; /* where body text and diagrams usually start */
+  --waterline-y: 540px; /* default waterline for data-layout="waterline" (centre of the 2px line) */
 
   /* Motion. power2.out and power1.inOut as CSS curves. */
   --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
@@ -312,44 +383,313 @@ kbd {
   }
 }
 
-/* 4. Slide basics and temporary placeholders (Task 3 replaces this section) -------------------- */
+/* 4. Visual system (Task 3) ------------------------------------------------------------------- */
+
+/* 4.1 Layouts. Slides are a fixed 1920x1080 canvas: elements are placed absolutely in stage
+   pixels. Style slides with .slide-based selectors, never #stage (thumbnails are clones). */
+.slide p, .slide ul, .slide ol, .slide figure, .slide blockquote { margin: 0; padding: 0; }
+.slide ul, .slide ol { list-style: none; }
 
 .slide h1 {
   position: absolute;
-  left: 120px;
-  top: 96px;
+  left: var(--margin);
+  top: var(--head-top);
   max-width: 1680px;
   margin: 0;
-  font: 600 84px/1.05 var(--font-head);
+  font: 600 var(--fs-h1)/1.05 var(--font-head);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
-.slide[data-layout="divider"] { background: var(--abyss); color: var(--ice); }
 
-.ph-sub { position: absolute; left: 120px; top: 220px; margin: 0; font-size: 36px; }
-.ph-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 600px;
-  height: 4px;
-  background: var(--current);
+/* title: the hero headline at display size. */
+.slide[data-layout="title"] h1 {
+  top: 196px;
+  max-width: 900px;
+  font-size: var(--fs-display);
+  line-height: 0.98;
+  letter-spacing: -0.02em;
 }
-.ph-water {
+
+/* divider: abyss slide, part number + title above the water, which rises on forward entry
+   (engine hook: .waterline.is-rising; --waterline-rise-from defaults to the element's height). */
+.slide[data-layout="divider"] { background: var(--abyss); color: var(--ice); }
+.slide[data-layout="divider"] h1 {
+  top: 392px;
+  max-width: 1500px;
+  font-size: var(--fs-divider);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ice);
+}
+.divider-part {
+  position: absolute;
+  left: var(--margin);
+  top: 320px;
+  font: 600 44px/1 var(--font-head);
+  color: var(--glacier);
+}
+.divider-water {
   position: absolute;
   left: 0;
   right: 0;
+  top: 619px;
   bottom: 0;
-  height: 46%;
+  border-top: 2px solid var(--glacier);
+  background: linear-gradient(180deg, rgba(127, 200, 204, 0.16), rgba(127, 200, 204, 0) 75%);
+}
+.divider-sub {
+  position: absolute;
+  left: var(--margin);
+  top: 690px;
+  max-width: 1100px;
+  font-size: var(--fs-sub);
+  line-height: 1.3;
+  color: var(--ice-74);
+}
+
+/* waterline: a full-width 2px current line centred on --waterline-y, water tint below it.
+   Put users, engines and SQL above it; files and metadata below it. */
+.slide[data-layout="waterline"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--waterline-y) - 1px);
+  bottom: 0;
+  border-top: 2px solid var(--current);
+  background: var(--water-tint);
+}
+
+/* 4.2 Text. */
+.at { position: absolute; }                         /* place with inline left/top in stage px */
+.lede { font-size: var(--fs-sub); line-height: 1.3; color: var(--text-2); }
+.body { font-size: var(--fs-body); line-height: 1.35; }
+.label { font-size: var(--fs-label); line-height: 1.3; }
+.quiet { color: var(--text-2); }
+.mono { font-family: var(--font-mono); }
+.source {
+  position: absolute;
+  left: var(--margin);
+  bottom: 64px;
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  color: var(--text-2);
+}
+
+/* 4.3 HTML components. */
+.chip {                                             /* engine chip: a pill with a name, no logo */
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 6px 20px 7px;
+  border: 2px solid var(--current);
+  border-radius: 999px;
+  background: var(--ice);
+  color: var(--abyss);
+  font: 500 var(--fs-small)/1.25 var(--font-body);
+  white-space: nowrap;
+}
+.chip.is-solid { background: var(--current); color: var(--ice); }
+.chip.is-quiet { border-color: var(--abyss-40); color: var(--text-2); }
+
+.code {                                             /* code panel; label it with a .code-tag */
+  position: relative;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 64px 36px 30px;
+  border-radius: 14px;
+  background: var(--abyss);
+  color: var(--ice);
+  font: 400 var(--fs-code)/1.45 var(--font-mono);
+  white-space: pre;
+}
+.code.is-light { background: var(--abyss-06); color: var(--abyss); }
+.code-tag {
+  position: absolute;
+  left: 36px;
+  top: 18px;
+  font: 500 var(--fs-small)/1.2 var(--font-body);
+  color: var(--glacier);
+}
+.code.is-light .code-tag { color: var(--current); }
+
+/* 4.4 SVG diagram vocabulary. */
+.stage-svg {                                        /* full-stage diagram: SVG units = stage px */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: visible;
+  pointer-events: none;
+}
+.deck-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.d-label { font: 400 var(--fs-small) var(--font-body); fill: var(--abyss); }
+.d-label.is-quiet { fill: var(--text-2); }
+.d-label.is-strong { font-weight: 600; }
+.d-label.is-big { font-size: var(--fs-label); }
+.d-label.on-dark { fill: var(--ice); }
+.d-label.mono { font-family: var(--font-mono); }
+.d-label.is-end { text-anchor: end; }
+.d-label.is-middle { text-anchor: middle; }
+.d-rule { stroke: var(--abyss-12); stroke-width: 2; }
+.d-quiet-stroke { stroke: var(--abyss-40); }
+
+/* Files. The symbols read custom properties that the <use class="file"> element sets. */
+.file { --file-fill: var(--glacier-35); --file-stroke: var(--current); --file-ink: var(--current); }
+.file.is-meta { --file-fill: var(--ice); }
+.file.is-new { --file-fill: var(--buoy-wash); --file-stroke: var(--buoy); --file-ink: var(--buoy); }
+.file.on-dark { --file-fill: rgba(127, 200, 204, 0.16); --file-stroke: var(--glacier); --file-ink: var(--glacier); }
+.g-page, .g-fold, .g-ink {
+  stroke: var(--file-stroke, var(--current));
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.g-page { fill: var(--file-fill, var(--glacier-35)); }
+.g-fold { fill: none; }
+.g-ink { fill: none; stroke: var(--file-ink, var(--current)); }
+
+/* Catalog cylinder. */
+.catalog { --cyl-fill: var(--ice); --cyl-top: var(--glacier-35); --cyl-stroke: var(--current); }
+.g-cyl-body, .g-cyl-top {
+  stroke: var(--cyl-stroke, var(--current));
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+.g-cyl-body { fill: var(--cyl-fill, var(--ice)); }
+.g-cyl-top { fill: var(--cyl-top, var(--glacier-35)); }
+
+/* Boxes, snapshots, pointers, arrows, local waterlines. */
+.node { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }      /* set rx="14" */
+.snap rect.snap-box { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
+.snap text { font: 600 var(--fs-small) var(--font-body); fill: var(--abyss); text-anchor: middle; }
+.snap-ring { fill: none; stroke: var(--buoy); stroke-width: 3; opacity: 0; }
+.snap.is-current .snap-ring { opacity: 1; }
+.pointer { fill: none; stroke: var(--current); stroke-width: 2.5; stroke-linecap: round; }
+.pointer-dot { fill: var(--current); }                                    /* r="6" */
+.pointer.is-change { stroke: var(--buoy); }
+.pointer-dot.is-change { fill: var(--buoy); }
+.arrow { fill: none; stroke: var(--current); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.arrow-head { fill: var(--current); }
+.arrow.is-quiet { stroke: var(--abyss-40); }
+.arrow-head.is-quiet { fill: var(--abyss-40); }
+.waterline-line { stroke: var(--current); stroke-width: 2; }
+
+/* 5. Per-slide styles, in deck order ---------------------------------------------------------- */
+
+/* 1. Title: the iceberg crossing the waterline. */
+.title-water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 639px;
+  bottom: 0;
+  border-top: 2px solid var(--glacier);
+  background: linear-gradient(180deg, var(--current) 0%, var(--abyss) 46%);
+}
+.title-sub {
+  position: absolute;
+  left: var(--margin);
+  top: 474px;
+  font-size: var(--fs-sub);
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.title-mass { fill: rgba(127, 200, 204, 0.08); stroke: rgba(127, 200, 204, 0.5); stroke-width: 2; stroke-linejoin: round; }
+.title-tip { fill: var(--glacier-35); }
+.title-tip-shade { fill: var(--glacier); }
+.title-tip-header { fill: rgba(31, 122, 134, 0.22); }
+.title-tip-grid line { stroke: rgba(31, 122, 134, 0.45); stroke-width: 2; }
+.title-tip-edge { fill: none; stroke: var(--current); stroke-width: 3; stroke-linejoin: round; }
+.title-glint { opacity: 0; }
+.title-callout line { stroke-width: 2; }
+.title-callout text { font: 500 32px var(--font-body); }
+.title-callout-table line { stroke: var(--abyss); }
+.title-callout-table circle, .title-callout-table text { fill: var(--abyss); }
+.title-callout-files line { stroke: var(--glacier); }
+.title-callout-files circle { fill: var(--glacier); }
+.title-callout-files text { fill: var(--ice); text-anchor: end; }
+
+/* 2. Where we're going: the talk as a dive. */
+.route-above { left: var(--margin); top: 552px; }
+.route-below { left: var(--margin); top: 616px; }
+.route-path { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.route-node circle { fill: var(--ice); stroke: var(--current); stroke-width: 3; }
+.route-node text { font: 600 26px var(--font-body); fill: var(--current); text-anchor: middle; }
+.route-title { font: 600 34px/1.2 var(--font-body); }
+.route-line { margin-top: 4px; font-size: var(--fs-label); line-height: 1.35; color: var(--text-2); white-space: nowrap; }
+
+/* 3. Warehouse + lake = lakehouse. */
+.lh-box { fill: var(--ice); stroke: var(--current); stroke-width: 3; }
+.lh-table-body { fill: var(--ice); }
+.lh-table-head { fill: var(--glacier-35); }
+.lh-table-frame { fill: none; stroke: var(--current); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.lh-table-rule { stroke: rgba(31, 122, 134, 0.55); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.lh-op { fill: none; stroke: var(--abyss-40); stroke-width: 5; stroke-linecap: round; }
+.lh-col { top: 702px; width: 440px; }
+.lh-name { font: 600 36px/1.2 var(--font-body); }
+.lh-fact { margin-top: 8px; font-size: var(--fs-body); line-height: 1.35; color: var(--text-2); }
+
+/* 4. A working definition. The opening quote mark hangs in the margin; a short rule separates
+   the quote from its source. */
+.quote { left: var(--margin); top: 420px; width: 1560px; }
+.quote blockquote p { font: 400 60px/1.25 var(--font-body); letter-spacing: -0.005em; text-indent: -0.42em; text-wrap: balance; }
+.quote figcaption { margin-top: 64px; font-size: var(--fs-label); line-height: 1.3; color: var(--text-2); }
+.quote figcaption::before {
+  content: '';
+  display: block;
+  width: 72px;
+  height: 3px;
+  margin-bottom: 24px;
   background: var(--current);
 }
-.ph-part { position: absolute; left: 120px; top: 300px; margin: 0; color: var(--glacier); font: 600 48px/1 var(--font-head); }
-.slide[data-layout="divider"] h1 { top: 370px; }
-.ph-cards { position: absolute; left: 120px; right: 120px; top: 360px; display: flex; gap: 48px; }
-.ph-card {
-  flex: 1;
-  min-height: 300px;
-  padding: 36px;
+
+/* 5. What makes it open. */
+.open-row { left: var(--margin); width: 680px; }
+.open-name { font: 600 36px/1.2 var(--font-body); }
+.open-line { margin-top: 6px; font-size: var(--fs-body); line-height: 1.35; color: var(--text-2); }
+.open-chip { transform: translateX(-50%); }
+
+/* 6. The lakehouse checklist. Final state: every box ticked. */
+.checklist { left: var(--margin); top: 280px; width: 1680px; }
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 100px;
   box-sizing: border-box;
-  background: #fff;
-  border-top: 8px solid var(--current);
+  border-top: 2px solid var(--abyss-12);
+  font-size: 34px;
+  line-height: 1.3;
 }
-.ph-card p { margin: 0; }
+.checklist li:last-child { border-bottom: 2px solid var(--abyss-12); }
+.check { flex: none; width: 56px; height: 56px; overflow: visible; }
+.check-box { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
+.check-mark { fill: none; stroke: var(--current); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* 7. One copy, many workloads. */
+.workload { top: 270px; width: 320px; text-align: center; }
+.workload-name { margin-bottom: 14px; font: 600 30px/1.2 var(--font-body); white-space: nowrap; }
+.oc-copy { left: var(--margin); top: 808px; }
+.oc-copy-name { font: 600 34px/1.2 var(--font-body); }
+.oc-copy-line { margin-top: 4px; font-size: var(--fs-label); line-height: 1.35; color: var(--text-2); }
+
+/* 8. Ingest, process, consume. */
+.flow-stage { top: 284px; font: 600 30px/1.2 var(--font-body); }
+.flow-what { margin-top: 8px; font-size: var(--fs-small); line-height: 1.3; color: var(--text-2); }
+.flow-table-head { fill: var(--glacier-35); }
+.flow-table-frame { fill: none; stroke: var(--current); stroke-width: 2.5; }
+.flow-table-rule { stroke: rgba(31, 122, 134, 0.55); stroke-width: 1.5; }
+.flow-legend {
+  left: var(--margin);
+  top: 962px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: var(--fs-small);
+  line-height: 1.3;
+  color: var(--text-2);
+}
+.flow-swatch { width: 48px; height: 26px; border-radius: 999px; background: var(--current); }
