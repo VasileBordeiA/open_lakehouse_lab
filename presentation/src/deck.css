@@ -806,6 +806,43 @@ kbd {
 .oc-frame { fill: none; stroke: var(--current); stroke-width: 3; }
 .oc-tag { transform: translateX(-50%); }
 
+/* What you take on: four cards, a picture over two lines each. */
+.tk-card {
+  box-sizing: border-box;
+  width: 390px;
+  height: 480px;
+  border: 2.5px solid var(--current);
+  border-radius: 16px;
+  background: var(--ice);
+  overflow: hidden;
+}
+.tk-art { display: block; width: 100%; height: 220px; }
+.tk-art-bg { fill: rgba(31, 122, 134, 0.09); }
+.tk-text { padding: 22px 24px 0; }
+.tk-card .tk-line { margin-top: 14px; font-size: var(--fs-label); line-height: 1.32; color: var(--text-2); text-wrap: balance; }
+.tk-lock-body { fill: var(--current); }
+.tk-shackle { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; }
+.tk-bypass-line { fill: none; stroke: var(--abyss); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 8; }
+.tk-bypass-dot, .tk-bypass-head { fill: var(--abyss); }
+.tk-track { fill: none; stroke: rgba(31, 122, 134, 0.28); stroke-width: 8; stroke-linecap: round; }
+.tk-level { fill: none; stroke: var(--current); stroke-width: 8; stroke-linecap: round; }
+.tk-knob { fill: var(--ice); stroke: var(--current); stroke-width: 4; }
+.tk-layer { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
+.tk-glass { fill: var(--ice); stroke: var(--current); stroke-width: 5; }
+.tk-handle { fill: none; stroke: var(--current); stroke-width: 9; stroke-linecap: round; }
+.tk-q { fill: none; stroke: var(--current); stroke-width: 4.5; stroke-linecap: round; }
+.tk-q-dot { fill: var(--current); }
+
+/* Where a lakehouse is weaker: the same cards (.tk-card), other pictures. */
+.tk-art .check { width: 34px; height: 34px; }
+.wk-win { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
+.wk-win-bar { fill: none; stroke: var(--current); stroke-width: 2.5; }
+.wk-win-ink { fill: none; stroke: rgba(31, 122, 134, 0.45); stroke-width: 4; stroke-linecap: round; }
+.wk-clock-face { fill: var(--ice); stroke: var(--current); stroke-width: 4; }
+.wk-clock-hand { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.wk-link { fill: none; stroke: var(--abyss-40); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 8; }
+.wk-part { fill: var(--ice); stroke: var(--abyss-40); }
+
 /* 8. Ingest, process, consume. */
 .flow-stage { top: 280px; }
 .flow-item .item-line { margin-top: 6px; }
@@ -1093,9 +1130,6 @@ kbd {
   color: var(--current);
 }
 
-/* A .limit block with no icon (What you take on). */
-.limit.is-plain .limit-head { margin-top: 22px; }
-.limit.is-plain .limit-items { margin-left: 0; }
 
 /* Two systems, two copies: the four costs under the diagram. */
 .tt-pain { width: 390px; }

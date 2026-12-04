@@ -814,6 +814,43 @@ kbd {
 .oc-frame { fill: none; stroke: var(--current); stroke-width: 3; }
 .oc-tag { transform: translateX(-50%); }
 
+/* What you take on: four cards, a picture over two lines each. */
+.tk-card {
+  box-sizing: border-box;
+  width: 390px;
+  height: 480px;
+  border: 2.5px solid var(--current);
+  border-radius: 16px;
+  background: var(--ice);
+  overflow: hidden;
+}
+.tk-art { display: block; width: 100%; height: 220px; }
+.tk-art-bg { fill: rgba(31, 122, 134, 0.09); }
+.tk-text { padding: 22px 24px 0; }
+.tk-card .tk-line { margin-top: 14px; font-size: var(--fs-label); line-height: 1.32; color: var(--text-2); text-wrap: balance; }
+.tk-lock-body { fill: var(--current); }
+.tk-shackle { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; }
+.tk-bypass-line { fill: none; stroke: var(--abyss); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 8; }
+.tk-bypass-dot, .tk-bypass-head { fill: var(--abyss); }
+.tk-track { fill: none; stroke: rgba(31, 122, 134, 0.28); stroke-width: 8; stroke-linecap: round; }
+.tk-level { fill: none; stroke: var(--current); stroke-width: 8; stroke-linecap: round; }
+.tk-knob { fill: var(--ice); stroke: var(--current); stroke-width: 4; }
+.tk-layer { fill: var(--glacier-35); stroke: var(--current); stroke-width: 2.5; }
+.tk-glass { fill: var(--ice); stroke: var(--current); stroke-width: 5; }
+.tk-handle { fill: none; stroke: var(--current); stroke-width: 9; stroke-linecap: round; }
+.tk-q { fill: none; stroke: var(--current); stroke-width: 4.5; stroke-linecap: round; }
+.tk-q-dot { fill: var(--current); }
+
+/* Where a lakehouse is weaker: the same cards (.tk-card), other pictures. */
+.tk-art .check { width: 34px; height: 34px; }
+.wk-win { fill: var(--ice); stroke: var(--current); stroke-width: 2.5; }
+.wk-win-bar { fill: none; stroke: var(--current); stroke-width: 2.5; }
+.wk-win-ink { fill: none; stroke: rgba(31, 122, 134, 0.45); stroke-width: 4; stroke-linecap: round; }
+.wk-clock-face { fill: var(--ice); stroke: var(--current); stroke-width: 4; }
+.wk-clock-hand { fill: none; stroke: var(--current); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.wk-link { fill: none; stroke: var(--abyss-40); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 8; }
+.wk-part { fill: var(--ice); stroke: var(--abyss-40); }
+
 /* 8. Ingest, process, consume. */
 .flow-stage { top: 280px; }
 .flow-item .item-line { margin-top: 6px; }
@@ -1101,9 +1138,6 @@ kbd {
   color: var(--current);
 }
 
-/* A .limit block with no icon (What you take on). */
-.limit.is-plain .limit-head { margin-top: 22px; }
-.limit.is-plain .limit-items { margin-left: 0; }
 
 /* Two systems, two copies: the four costs under the diagram. */
 .tt-pain { width: 390px; }
@@ -2166,37 +2200,74 @@ kbd {
     <!-- 24. What you take on ================================================================== -->
     <section class="slide" data-id="costs" data-title="What you take on" data-layout="content">
       <h1>What you take on</h1>
-      <div class="limit limit-1 is-plain at" style="left: 120px; top: 310px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><p class="item-name">Operations</p></div>
-        <ul class="limit-items">
-          <li>Compaction, snapshot expiry and orphan-file cleanup</li>
-          <li>Upgrades of engines, catalog and table format</li>
-        </ul>
+      <p class="body quiet at" style="left: 120px; top: 212px">A warehouse vendor does these four jobs for you. With a lakehouse they are your team’s work.</p>
+      <!-- Four cards, each a small picture over two lines: compaction, a bypassed catalog,
+           three sliders and a stack of parts under a magnifier. slides/28-costs.js brings them
+           in one at a time. -->
+      <div class="tk-card tk-card-1 at" style="left: 120px; top: 326px">
+        <svg class="tk-art" viewBox="0 0 390 220" aria-hidden="true">
+          <rect class="tk-art-bg" width="390" height="220"/>
+          <use href="#g-file" class="file" x="56" y="66" width="28" height="36"/>
+          <use href="#g-file" class="file" x="94" y="66" width="28" height="36"/>
+          <use href="#g-file" class="file" x="132" y="66" width="28" height="36"/>
+          <use href="#g-file" class="file" x="56" y="116" width="28" height="36"/>
+          <use href="#g-file" class="file" x="94" y="116" width="28" height="36"/>
+          <use href="#g-file" class="file" x="132" y="116" width="28" height="36"/>
+          <path class="arrow tk-go" d="M184,110 H236"/><path class="arrow-head tk-go-head" d="M-14,-8 L0,0 L-14,8 Z" transform="translate(252 110)"/>
+          <use href="#g-file" class="file is-new tk-big" x="274" y="72" width="60" height="76"/>
+        </svg>
+        <div class="tk-text">
+          <p class="item-name">Operations</p>
+          <p class="tk-line">Compaction, snapshot expiry and file cleanup</p>
+          <p class="tk-line">Upgrades of engines, catalog and table format</p>
+        </div>
       </div>
-      <div class="limit limit-2 is-plain at" style="left: 1000px; top: 310px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><p class="item-name">Governance</p></div>
-        <ul class="limit-items">
-          <li>Access rules live in the catalog and in each engine</li>
-          <li>Anyone with direct bucket access can bypass them</li>
-        </ul>
+      <div class="tk-card tk-card-2 at" style="left: 550px; top: 326px">
+        <svg class="tk-art" viewBox="0 0 390 220" aria-hidden="true">
+          <rect class="tk-art-bg" width="390" height="220"/>
+          <use href="#g-catalog" class="catalog" x="135" y="26" width="120" height="84"/>
+          <g class="tk-lock"><path class="tk-shackle" d="M187,74 V68 a8,8 0 0 1 16,0 V74"/><rect class="tk-lock-body" x="181" y="74" width="28" height="21" rx="4"/></g>
+          <path class="pointer" d="M195,112 V146"/>
+          <use href="#g-file" class="file" x="133" y="150" width="34" height="43"/>
+          <use href="#g-file" class="file" x="178" y="150" width="34" height="43"/>
+          <use href="#g-file" class="file" x="223" y="150" width="34" height="43"/>
+          <circle class="pointer-dot" cx="36" cy="68" r="6"/>
+          <path class="arrow tk-go" d="M36,68 H108"/><path class="arrow-head tk-go-head" d="M-14,-8 L0,0 L-14,8 Z" transform="translate(124 68)"/>
+          <g class="tk-bypass"><circle class="tk-bypass-dot" cx="36" cy="172" r="6"/><path class="tk-bypass-line" d="M36,172 H106"/><path class="tk-bypass-head" d="M-14,-8 L0,0 L-14,8 Z" transform="translate(122 172)"/></g>
+        </svg>
+        <div class="tk-text">
+          <p class="item-name">Governance</p>
+          <p class="tk-line">Access rules live in the catalog and in each engine</p>
+          <p class="tk-line">Anyone with direct bucket access can bypass them</p>
+        </div>
       </div>
-      <div class="limit limit-3 is-plain at" style="left: 120px; top: 610px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><p class="item-name">Tuning</p></div>
-        <ul class="limit-items">
-          <li>Partitioning, file sizes and sort order are your choices</li>
-          <li>A bad choice shows up as slow queries, not as errors</li>
-        </ul>
+      <div class="tk-card tk-card-3 at" style="left: 980px; top: 326px">
+        <svg class="tk-art" viewBox="0 0 390 220" aria-hidden="true">
+          <rect class="tk-art-bg" width="390" height="220"/>
+          <path class="tk-track" d="M70,62 H320"/><path class="tk-level tk-level-1" d="M70,62 H250"/><circle class="tk-knob tk-knob-1" cx="250" cy="62" r="14"/>
+          <path class="tk-track" d="M70,110 H320"/><path class="tk-level tk-level-2" d="M70,110 H140"/><circle class="tk-knob tk-knob-2" cx="140" cy="110" r="14"/>
+          <path class="tk-track" d="M70,158 H320"/><path class="tk-level tk-level-3" d="M70,158 H210"/><circle class="tk-knob tk-knob-3" cx="210" cy="158" r="14"/>
+        </svg>
+        <div class="tk-text">
+          <p class="item-name">Tuning</p>
+          <p class="tk-line">Partitioning, file sizes and sort order are your choices</p>
+          <p class="tk-line">A bad choice shows up as slow queries, not as errors</p>
+        </div>
       </div>
-      <div class="limit limit-4 is-plain at" style="left: 1000px; top: 610px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><p class="item-name">Skills</p></div>
-        <ul class="limit-items">
-          <li>More parts to understand when something breaks</li>
-          <li>Fewer people know it than know a SQL warehouse</li>
-        </ul>
+      <div class="tk-card tk-card-4 at" style="left: 1410px; top: 326px">
+        <svg class="tk-art" viewBox="0 0 390 220" aria-hidden="true">
+          <rect class="tk-art-bg" width="390" height="220"/>
+          <rect class="tk-layer" x="70" y="30" width="180" height="32" rx="8"/>
+          <rect class="tk-layer" x="70" y="74" width="180" height="32" rx="8"/>
+          <rect class="tk-layer" x="70" y="118" width="180" height="32" rx="8"/>
+          <rect class="tk-layer" x="70" y="162" width="180" height="32" rx="8"/>
+          <g class="tk-lens"><path class="tk-handle" d="M296,146 L322,172"/><circle class="tk-glass" cx="270" cy="120" r="36"/><path class="tk-q" d="M260,111 a10,10 0 1 1 15,8.5 c-3.5,2 -5,4 -5,8"/><circle class="tk-q-dot" cx="270" cy="138" r="3"/></g>
+        </svg>
+        <div class="tk-text">
+          <p class="item-name">Skills</p>
+          <p class="tk-line">More parts to understand when something breaks</p>
+          <p class="tk-line">Fewer people know it than know a SQL warehouse</p>
+        </div>
       </div>
       <p class="body bottom-line at">A managed lakehouse service takes over part of this list, for a price.</p>
       <aside class="notes">
@@ -2211,37 +2282,100 @@ kbd {
     <!-- 25. Where a lakehouse is weaker ======================================================= -->
     <section class="slide" data-id="weaker" data-title="Where a lakehouse is weaker" data-layout="content">
       <h1>Where a lakehouse is weaker</h1>
-      <div class="limit limit-1 at" style="left: 120px; top: 310px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Many small writes</p></div>
-        <ul class="limit-items">
-          <li>Every commit adds data files and metadata files</li>
-          <li>Frequent tiny commits pile up small files and conflicts</li>
-        </ul>
+      <p class="body quiet at" style="left: 120px; top: 212px">Beyond the extra work, there are four things a warehouse or a database simply does better.</p>
+      <!-- Four cards in the style of the slide before: a pile of tiny files, a slow round trip
+           to storage, two tables that each commit alone, and four parts beside one database.
+           slides/29-weaker.js brings them in one at a time. -->
+      <div class="tk-card wk-card-1 at" style="left: 120px; top: 326px">
+        <svg class="tk-art" viewBox="0 0 390 220" aria-hidden="true">
+          <rect class="tk-art-bg" width="390" height="220"/>
+          <use href="#g-file" class="file wk-tiny" x="65" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="95" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="125" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="155" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="185" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="215" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="245" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="275" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="305" y="30" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="65" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="95" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="125" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="155" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="185" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="215" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="245" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="275" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="305" y="72" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="65" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="95" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="125" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="155" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="185" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="215" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="245" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="275" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="305" y="114" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="65" y="156" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="95" y="156" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="125" y="156" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny" x="155" y="156" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny is-new" x="185" y="156" width="20" height="26"/>
+          <use href="#g-file" class="file wk-tiny is-new" x="215" y="156" width="20" height="26"/>
+        </svg>
+        <div class="tk-text">
+          <p class="item-name">Many small writes</p>
+          <p class="tk-line">Every commit adds data files and metadata files</p>
+          <p class="tk-line">Frequent tiny commits pile up small files and conflicts</p>
+        </div>
       </div>
-      <div class="limit limit-2 at" style="left: 1000px; top: 310px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Low-latency serving</p></div>
-        <ul class="limit-items">
-          <li>Each read is a round trip to object storage</li>
-          <li>Good for analytics in seconds, not for app lookups</li>
-        </ul>
+      <div class="tk-card wk-card-2 at" style="left: 550px; top: 326px">
+        <svg class="tk-art" viewBox="0 0 390 220" aria-hidden="true">
+          <rect class="tk-art-bg" width="390" height="220"/>
+          <g class="wk-app"><rect class="wk-win" x="38" y="96" width="78" height="62" rx="8"/><path class="wk-win-bar" d="M38,114 H116"/><path class="wk-win-ink" d="M52,130 H102 M52,143 H86"/></g>
+          <use href="#g-file" class="file" x="278" y="104" width="34" height="43"/>
+          <use href="#g-file" class="file" x="320" y="104" width="34" height="43"/>
+          <g class="wk-out"><path class="arrow wk-line" d="M130,112 H248"/><path class="arrow-head" d="M-14,-8 L0,0 L-14,8 Z" transform="translate(264 112) rotate(0)"/></g>
+          <g class="wk-back"><path class="arrow wk-line" d="M264,142 H146"/><path class="arrow-head" d="M-14,-8 L0,0 L-14,8 Z" transform="translate(130 142) rotate(180)"/></g>
+          <g class="wk-clock"><circle class="wk-clock-face" cx="197" cy="58" r="26"/><path class="wk-clock-hand" d="M197,58 V42 M197,58 L209,66"/></g>
+        </svg>
+        <div class="tk-text">
+          <p class="item-name">Low-latency serving</p>
+          <p class="tk-line">Each read is a round trip to object storage</p>
+          <p class="tk-line">Good for analytics in seconds, not for app lookups</p>
+        </div>
       </div>
-      <div class="limit limit-3 at" style="left: 120px; top: 610px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Transactions across tables</p></div>
-        <ul class="limit-items">
-          <li>A commit covers one table</li>
-          <li>Atomic changes to several tables depend on the catalog</li>
-        </ul>
+      <div class="tk-card wk-card-3 at" style="left: 980px; top: 326px">
+        <svg class="tk-art" viewBox="0 0 390 220" aria-hidden="true">
+          <rect class="tk-art-bg" width="390" height="220"/>
+          <use href="#g-table" class="wk-table" x="38" y="44" width="130" height="84"/>
+          <use href="#g-table" class="wk-table" x="222" y="44" width="130" height="84"/>
+          <path class="wk-link" d="M126,163 H264"/>
+          <svg class="check wk-own" x="86" y="146" width="34" height="34" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check wk-own" x="270" y="146" width="34" height="34" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check is-cross wk-both" x="178" y="146" width="34" height="34" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+        </svg>
+        <div class="tk-text">
+          <p class="item-name">Multi-table commits</p>
+          <p class="tk-line">A commit covers one table</p>
+          <p class="tk-line">Atomic changes across tables depend on the catalog</p>
+        </div>
       </div>
-      <div class="limit limit-4 at" style="left: 1000px; top: 610px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Small data</p></div>
-        <ul class="limit-items">
-          <li>One database is simpler and often faster</li>
-          <li>The parts cost more to run than they save</li>
-        </ul>
+      <div class="tk-card wk-card-4 at" style="left: 1410px; top: 326px">
+        <svg class="tk-art" viewBox="0 0 390 220" aria-hidden="true">
+          <rect class="tk-art-bg" width="390" height="220"/>
+          <rect class="tk-layer wk-part" x="44" y="32" width="140" height="30" rx="8"/>
+          <rect class="tk-layer wk-part" x="44" y="74" width="140" height="30" rx="8"/>
+          <rect class="tk-layer wk-part" x="44" y="116" width="140" height="30" rx="8"/>
+          <rect class="tk-layer wk-part" x="44" y="158" width="140" height="30" rx="8"/>
+          <g class="wk-db"><use href="#g-catalog" class="catalog" x="238" y="62" width="104" height="96"/>
+          <svg class="check" x="316" y="134" width="34" height="34" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg></g>
+        </svg>
+        <div class="tk-text">
+          <p class="item-name">Small data</p>
+          <p class="tk-line">One database is simpler and often faster</p>
+          <p class="tk-line">The parts cost more to run than they save</p>
+        </div>
       </div>
       <p class="body bottom-line at">None of these is a bug. They follow from immutable files in object storage.</p>
       <aside class="notes">
@@ -5221,6 +5355,117 @@ Deck.register('compare', {
     }
   });
 })();
+</script>
+<script>
+/*
+ * What you take on. Four cards arrive one at a time, each with one small move in its picture:
+ *   operations  six small files are compacted into one (buoy: rewritten)
+ *   governance  a request goes through the locked catalog; a second one goes straight to the files
+ *   tuning      three sliders move to their settings
+ *   skills      a magnifier lands on a stack of parts
+ */
+Deck.register('costs', {
+  steps: ['operations', 'governance', 'tuning', 'skills'],
+  auto: { delay: 1.4, hold: 0.9 },   // plays by itself; see engine.js
+
+  build: function (el, gsap) {
+    function one(s) { return el.querySelector(s); }
+    function all(s) { return el.querySelectorAll(s); }
+    function pop(tl, target, pos) {
+      tl.fromTo(target, { autoAlpha: 0, scale: 0.6, transformOrigin: '50% 50%' },
+        { autoAlpha: 1, scale: 1, duration: 0.35, ease: 'back.out(2)' }, pos);
+    }
+    function card(tl, n) {
+      tl.fromTo(one('.tk-card-' + n), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power2.out' });
+    }
+    function go(tl, n) {
+      Kit.draw(tl, all('.tk-card-' + n + ' .tk-go'), { duration: 0.35 }, '-=0.1');
+      Kit.fade(tl, all('.tk-card-' + n + ' .tk-go-head'), { duration: 0.2 }, '-=0.1');
+    }
+
+    var tl = gsap.timeline({ paused: true });
+
+    card(tl, 1);
+    go(tl, 1);
+    pop(tl, one('.tk-big'), '-=0.05');
+    tl.addLabel('operations');
+
+    card(tl, 2);
+    go(tl, 2);
+    pop(tl, one('.tk-lock'), '-=0.1');
+    Kit.fade(tl, one('.tk-bypass'), { duration: 0.4 });
+    tl.addLabel('governance');
+
+    card(tl, 3);
+    [[1, -150], [2, 120], [3, -90]].forEach(function (k, i) {
+      var pos = i ? '<0.08' : '-=0.15';
+      tl.fromTo(one('.tk-knob-' + k[0]), { x: k[1] }, { x: 0, duration: 0.6, ease: 'power2.inOut' }, pos);
+      tl.fromTo(one('.tk-level-' + k[0]), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.6, ease: 'power2.inOut' }, '<');
+    });
+    tl.addLabel('tuning');
+
+    card(tl, 4);
+    pop(tl, one('.tk-lens'), '-=0.1');
+    Kit.enter(tl, one('.bottom-line'), { duration: 0.4 }, '+=0.1');
+    tl.addLabel('skills');
+    return tl;
+  }
+});
+</script>
+<script>
+/*
+ * Where a lakehouse is weaker. Four cards arrive one at a time, each with one small move:
+ *   small-writes  tiny files pile up, the newest in buoy
+ *   serving       a request goes out to storage and comes back; the clock shows the wait
+ *   multi-table   each table gets its own tick; the link between them gets a cross
+ *   small-data    four parts on one side, one database with a tick on the other
+ */
+Deck.register('weaker', {
+  steps: ['small-writes', 'serving', 'multi-table', 'small-data'],
+  auto: { delay: 1.4, hold: 0.9 },   // plays by itself; see engine.js
+
+  build: function (el, gsap) {
+    function one(s) { return el.querySelector(s); }
+    function all(s) { return el.querySelectorAll(s); }
+    function pop(tl, target, vars, pos) {
+      var to = { autoAlpha: 1, scale: 1, duration: 0.35, ease: 'back.out(2)' };
+      for (var k in vars) to[k] = vars[k];
+      tl.fromTo(target, { autoAlpha: 0, scale: 0.6, transformOrigin: '50% 50%' }, to, pos);
+    }
+    function card(tl, n) {
+      tl.fromTo(one('.wk-card-' + n), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power2.out' });
+    }
+    function trip(tl, sel, pos) {
+      Kit.draw(tl, one(sel + ' .wk-line'), { duration: 0.35 }, pos);
+      Kit.fade(tl, one(sel + ' .arrow-head'), { duration: 0.15 }, '-=0.05');
+    }
+
+    var tl = gsap.timeline({ paused: true });
+
+    card(tl, 1);
+    pop(tl, all('.wk-tiny'), { duration: 0.25, stagger: 0.02 }, '-=0.25');
+    tl.addLabel('small-writes');
+
+    card(tl, 2);
+    trip(tl, '.wk-out', '-=0.1');
+    pop(tl, one('.wk-clock'), {}, '-=0.1');
+    trip(tl, '.wk-back', '+=0.15');
+    tl.addLabel('serving');
+
+    card(tl, 3);
+    pop(tl, all('.wk-own'), { stagger: 0.12 }, '-=0.1');
+    Kit.fade(tl, one('.wk-link'), { duration: 0.3 });
+    pop(tl, one('.wk-both'), {}, '-=0.1');
+    tl.addLabel('multi-table');
+
+    card(tl, 4);
+    Kit.enter(tl, all('.wk-part'), { duration: 0.3, stagger: 0.06 }, '-=0.2');
+    pop(tl, one('.wk-db'), {}, '-=0.05');
+    Kit.enter(tl, one('.bottom-line'), { duration: 0.4 }, '+=0.1');
+    tl.addLabel('small-data');
+    return tl;
+  }
+});
 </script>
 <script>
 /*
