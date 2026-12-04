@@ -5,6 +5,7 @@
  */
 Deck.register('lakehouse', {
   steps: ['warehouse', 'lake', 'lakehouse'],
+  auto: { hold: 1.8 },   // plays by itself; see engine.js
 
   build: function (el, gsap) {
     function one(s) { return el.querySelector(s); }

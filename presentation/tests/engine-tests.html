@@ -76,8 +76,8 @@
 <script src="../src/engine.js"></script>
 <script>
   // Fixture slide modules (same shape as src/slides/*.js). Timelines are kept for assertions.
-  window.FIX = { tl: {}, steps: { 'two-step': ['a', 'b'], 'three-step': ['one', 'two', 'three'] } };
-  Deck.register('two-step', {
+  window.FIX = { tl: {}, mod: {}, steps: { 'two-step': ['a', 'b'], 'three-step': ['one', 'two', 'three'] } };
+  Deck.register('two-step', FIX.mod['two-step'] = {
     steps: FIX.steps['two-step'],
     build: function (el, gsap) {
       FIX.fontsAtBuild = document.fonts.check('600 80px "IBM Plex Sans Condensed"') &&
@@ -90,7 +90,7 @@
       return tl;
     }
   });
-  Deck.register('three-step', {
+  Deck.register('three-step', FIX.mod['three-step'] = {
     steps: FIX.steps['three-step'],
     build: function (el, gsap) {
       var boxes = el.querySelectorAll('.fx-box');
@@ -660,6 +660,82 @@
       } finally {
         frame.remove();
       }
+    });
+
+    // Auto play: a module's auto setting is read when the slide is entered, so the tests switch it
+    // on for one fixture and off again.
+    async function withAuto(id, cfg, fn) {
+      FIX.mod[id].auto = cfg;
+      try { await fn(); } finally { delete FIX.mod[id].auto; Deck.go(0, 0); }
+    }
+
+    test('auto-plays-steps-on-forward-entry', async function () {
+      Deck._forceReducedMotion(false);
+      await withAuto('two-step', { delay: 0.1, hold: 0.1 }, async function () {
+        Deck.go(0, 0);
+        Deck.next();
+        at(1, 0, 'enters at step 0');
+        await sleep(1700);
+        at(1, 2, 'played both steps by itself');
+        await sleep(600);
+        at(1, 2, 'stays at the end without replay');
+      });
+    });
+
+    test('auto-replays-until-a-key-is-pressed', async function () {
+      Deck._forceReducedMotion(false);
+      await withAuto('two-step', { delay: 0.1, hold: 0.1, replay: 0.3 }, async function () {
+        var seen = [];
+        var off = Deck.on('change', function (e) { seen.push(e.step); });
+        Deck.go(0, 0);
+        Deck.next();
+        await sleep(3200);
+        off();
+        eq(seen.slice(0, 5).join(','), '0,1,2,0,1', 'plays, goes back to step 0 and plays again');
+        key('ArrowRight');
+        key('ArrowRight');
+        at(2, 0, 'keys take over');
+        await sleep(900);
+        at(2, 0, 'auto play stopped after the key press');
+      });
+    });
+
+    test('auto-slide-needs-one-press', async function () {
+      Deck._forceReducedMotion(false);
+      await withAuto('three-step', { delay: 5, hold: 5 }, async function () {
+        Deck.go(1, 2);
+        key('ArrowRight');
+        at(2, 0, 'forward into the auto slide');
+        key('ArrowRight');
+        at(2, 3, 'one press shows the finished slide');
+        Deck.go(2, 1);
+        key('ArrowLeft');
+        at(1, 2, 'Previous leaves the auto slide in one press');
+        Deck.go(2, 3);
+        key('p');
+        at(2, 0, 'P starts the slide again');
+      });
+    });
+
+    test('auto-reduced-motion-enters-at-the-end', async function () {
+      Deck._forceReducedMotion(true);
+      try {
+        await withAuto('two-step', true, async function () {
+          Deck.go(0, 0);
+          Deck.next();
+          at(1, 2, 'entered at the final state');
+        });
+      } finally { Deck._forceReducedMotion(null); }
+    });
+
+    test('auto-off-keeps-manual-steps', async function () {
+      Deck._forceReducedMotion(false);
+      Deck.go(0, 0);
+      key('ArrowRight');
+      key('ArrowRight');
+      at(1, 1, 'without auto, each press is one step');
+      await sleep(900);
+      at(1, 1, 'and nothing plays by itself');
     });
 
     test('no-uncaught-errors', function () {

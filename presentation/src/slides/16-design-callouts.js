@@ -27,6 +27,7 @@
 
   Deck.register('design-callouts', {
     steps: STEPS,
+    auto: { delay: 1.4, hold: 2.2 },   // plays by itself; see engine.js
 
     build: function (el, gsap) {
       function one(s) { return el.querySelector(s); }
@@ -43,7 +44,7 @@
       // ---- The compact tree: one snapshot's path from the catalog to its files.
       var catBottom = G.cat.top + G.cat.h * 94 / 96;
       Kit.use(nodes, 'g-catalog', G.x - G.cat.w / 2, G.cat.top, G.cat.w, G.cat.h, 'catalog');
-      Kit.svg(nodes, 'text', { 'class': 'd-label is-big mono is-middle', x: G.x, y: G.cat.top + 88 }, 'db.events');
+      Kit.svg(nodes, 'text', { 'class': 'd-label is-big mono is-middle', x: G.x, y: G.cat.top + 88 }, 'db.orders');
       Kit.svg(nodes, 'text', { 'class': 'd-label is-quiet is-middle', x: G.x, y: G.cat.top + 120 }, 'current metadata');
       Kit.page(nodes, G.x - M.w / 2, M.top, M.w, M.h);
       Kit.svg(nodes, 'text', { 'class': 'd-label mono is-middle', x: G.x, y: M.top + 38 }, 'v3.metadata.json');

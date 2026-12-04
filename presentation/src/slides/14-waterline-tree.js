@@ -1,7 +1,7 @@
 /*
  * Slide 14, a table is a tree of files: the deck's waterline tree. One step per layer, top down,
  * in the order an engine reads the table:
- *   catalog        above the water: the catalog holds db.events and its current-metadata pointer
+ *   catalog        above the water: the catalog holds db.orders and its current-metadata pointer
  *   metadata       v1.metadata.json appears where the pointer lands, holding snapshot S0 (current)
  *   manifest-list  S0 points to its manifest list
  *   manifests      the manifest list points to two manifests
@@ -29,6 +29,7 @@
 
   Deck.register('waterline-tree', {
     steps: STEPS,
+    auto: { delay: 1.6, hold: 1.4, replay: 7 },   // plays by itself; see engine.js
 
     build: function (el, gsap) {
       function one(s) { return el.querySelector(s); }
@@ -50,8 +51,22 @@
         dots.appendChild(p.dot);                           // dots paint over every line and glyph
         return p;
       }
-      function label(text, cy) {
-        return Kit.svg(labels, 'text', { 'class': 'd-label is-big is-quiet wt-layer', x: G.labelX, y: cy + 9 }, text);
+      // A layer's name with one line under it saying what that layer holds.
+      // HTML, not SVG text, so the deck's overflow audit measures it correctly.
+      function label(text, what, cy) {
+        var d = document.createElement('div');
+        d.className = 'wt-layer at';
+        d.style.left = G.labelX + 'px';
+        d.style.top = (cy - 32) + 'px';
+        var name = document.createElement('p'), line = document.createElement('p');
+        name.className = 'wt-layer-name';
+        name.textContent = text;
+        line.className = 'open-note';
+        line.textContent = what;
+        d.appendChild(name);
+        d.appendChild(line);
+        el.insertBefore(d, one('.notes'));
+        return d;
       }
       // A metadata file holding snapshot nodes; returns { g, ring (of the last node) }.
       function metaFile(cx, name, snaps, cls) {
@@ -71,17 +86,17 @@
 
       // ---- Layer labels on the margin.
       var lab = {
-        catalog: label('catalog', G.cat.top + G.cat.h / 2),
-        metadata: label('metadata file', M.top + M.h / 2),
-        list: label('manifest list', L.top + L.h / 2),
-        mans: label('manifests', N.top + N.h / 2),
-        data: label('data files', D.top + D.h / 2)
+        catalog: label('catalog', 'points to the current metadata file', G.cat.top + G.cat.h / 2 + 44),
+        metadata: label('metadata file', 'schema, partitioning, snapshots', M.top + M.h / 2),
+        list: label('manifest list', 'one per snapshot (a table version)', L.top + L.h / 2),
+        mans: label('manifests', 'list the data files, with stats', N.top + N.h / 2),
+        data: label('data files', 'plain Parquet', D.top + D.h / 2)
       };
 
       // ---- First commit: catalog, v1 metadata file, its manifest list, two manifests, six files.
       var cat = Kit.svg(nodes, 'g', { 'class': 'wt-catalog' });
       Kit.use(cat, 'g-catalog', catX - G.cat.w / 2, G.cat.top, G.cat.w, G.cat.h, 'catalog');
-      Kit.svg(cat, 'text', { 'class': 'd-label is-big mono is-middle', x: catX, y: G.cat.top + 88 }, 'db.events');
+      Kit.svg(cat, 'text', { 'class': 'd-label is-big mono is-middle', x: catX, y: G.cat.top + 88 }, 'db.orders');
       Kit.svg(cat, 'text', { 'class': 'd-label is-quiet is-middle', x: catX, y: G.cat.top + 120 }, 'current metadata');
       var catBottom = G.cat.top + G.cat.h * 94 / 96;      // lowest point of the cylinder's bottom arc
 
@@ -134,7 +149,7 @@
 
       var tl = gsap.timeline({ paused: true });
 
-      // 1. The catalog: one entry, db.events, and a pointer to its current metadata file.
+      // 1. The catalog: one entry, db.orders, and a pointer to its current metadata file.
       Kit.enter(tl, cat);
       Kit.fade(tl, lab.catalog, {}, '<0.1');
       tl.fromTo(catPtr.line, { opacity: 0 }, { opacity: 1, duration: 0.01, ease: 'none' }, '-=0.1');

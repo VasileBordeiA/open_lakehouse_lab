@@ -20,6 +20,7 @@
 
   Deck.register('snapshots', {
     steps: STEPS,
+    auto: { delay: 1.6, hold: 1.8, replay: 5 },   // plays by itself; see engine.js
 
     build: function (el, gsap) {
       function one(s) { return el.querySelector(s); }

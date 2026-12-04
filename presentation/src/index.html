@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Build an open lakehouse: lab kickoff</title>
+<title>The data lakehouse: what it is and when to choose it</title>
 <link rel="stylesheet" href="deck.css">
 </head>
 <body>
@@ -37,6 +37,10 @@
     <path class="g-page" d="M5.5,1.5 H42 L58.5,18 V70.5 Q58.5,74.5 54.5,74.5 H5.5 Q1.5,74.5 1.5,70.5 V5.5 Q1.5,1.5 5.5,1.5 Z"/>
     <path class="g-fold" d="M42,1.5 V14 Q42,18 46,18 H58.5"/>
   </symbol>
+  <!-- Folder (60x48): a tab and a body, drawn with the file colours. -->
+  <symbol id="g-folder" viewBox="0 0 60 48" overflow="visible">
+    <path class="g-page" d="M2,8 Q2,3 7,3 H21 L28,10 H53 Q58,10 58,15 V40 Q58,45 53,45 H7 Q2,45 2,40 Z"/>
+  </symbol>
   <!-- Metadata file: the same page as an outline, with three lines of "text". -->
   <symbol id="g-meta" viewBox="0 0 60 76" overflow="visible">
     <path class="g-page" d="M5.5,1.5 H42 L58.5,18 V70.5 Q58.5,74.5 54.5,74.5 H5.5 Q1.5,74.5 1.5,70.5 V5.5 Q1.5,1.5 5.5,1.5 Z"/>
@@ -61,11 +65,11 @@
 <div class="deck-viewport">
   <main id="stage" class="stage" aria-label="Slides">
 
-    <!-- 1. Title ===================================================================== -->
-    <section class="slide" data-id="title" data-title="Build an open lakehouse" data-layout="title">
+    <!-- 1. Title ============================================================================== -->
+    <section class="slide" data-id="title" data-title="The data lakehouse" data-layout="title">
       <div class="title-water"></div>
-      <h1>Build an open lakehouse</h1>
-      <p class="title-sub">Kickoff for the hands-on lab</p>
+      <h1>The data lakehouse</h1>
+      <p class="title-sub">What it is, how it differs,<br>when to choose it and what it costs</p>
       <svg class="stage-svg title-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="title-art-label">
         <title id="title-art-label">An iceberg crossing the waterline. Its small tip above the water is one table; the much larger mass below the water is made of files.</title>
         <defs>
@@ -109,50 +113,161 @@
         </g>
       </svg>
       <aside class="notes">
-        <p>Welcome. In the next forty minutes or so we look at how an open lakehouse works, and then you build one yourself in the lab.</p>
-        <p>The picture is the idea for the whole talk: an iceberg shows a small tip and hides most of its mass under the water. An Iceberg table works the same way. People and engines see one table and plain SQL, while underneath sit the metadata files and data files that make it work.</p>
-        <p>Press once to show the files under the water: that hidden part is what we open up today.</p>
+        <p>Welcome. This talk explains what a data lakehouse is, how it differs from a data warehouse and a data lake, when it is the right choice and what you pay for it.</p>
+        <p>The picture is the idea for the whole talk. People and engines see one table and plain SQL above the water. Underneath sit the open files and the metadata that make those files behave like a table.</p>
+        <p>The files under the water appear by themselves. Most diagrams in this deck play on their own: press the right arrow once to skip to the finished picture, and P to play a slide again.</p>
       </aside>
     </section>
 
-    <!-- 2. Where we're going ======================================================== -->
-    <section class="slide" data-id="route" data-title="Where we're going" data-layout="waterline" style="--waterline-y: 600px">
-      <h1>Where we’re going</h1>
-      <p class="label quiet at route-above">tables and SQL</p>
-      <p class="label quiet at route-below">files and metadata</p>
-      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="route-label">
-        <title id="route-label">The talk as a dive: parts 1 and 2 stay near the surface, part 3 goes deep below the waterline and is the longest, part 4 comes back up to the surface.</title>
-        <path class="route-path" d="M120,400 H470 C520,400 526,500 576,500 H900 C960,500 966,820 1026,820 H1460 C1520,820 1526,400 1586,400 H1800"/>
-        <g class="route-node"><circle cx="146" cy="400" r="26"/><text x="146" y="409">1</text></g>
-        <g class="route-node"><circle cx="602" cy="500" r="26"/><text x="602" y="509">2</text></g>
-        <g class="route-node"><circle cx="1052" cy="820" r="26"/><text x="1052" y="829">3</text></g>
-        <g class="route-node"><circle cx="1612" cy="400" r="26"/><text x="1612" y="409">4</text></g>
-      </svg>
-      <div class="route-part at" style="left: 120px; top: 278px">
-        <p class="item-name">The lakehouse</p>
-        <p class="item-line">What it is and why open matters</p>
-      </div>
-      <div class="route-part at" style="left: 576px; top: 378px">
-        <p class="item-name">Why a new table format</p>
-        <p class="item-line">Where folders of files fall short</p>
-      </div>
-      <div class="route-part at" style="left: 1026px; top: 862px">
-        <p class="item-name">How Iceberg works</p>
-        <p class="item-line">The files and metadata under every table</p>
-      </div>
-      <div class="route-part at" style="left: 1586px; top: 278px">
-        <p class="item-name">Your lab</p>
-        <p class="item-line">On your laptop</p>
-      </div>
+    <!-- 2. Four questions ===================================================================== -->
+    <section class="slide" data-id="agenda" data-title="Four questions this talk answers" data-layout="content">
+      <h1>Four questions this talk answers</h1>
+      <ol class="numlist at">
+        <li><span class="num">1</span><div><p class="item-name">What is a data lakehouse?</p><p class="item-line">Warehouse-style tables on top of open files in cheap storage</p></div></li>
+        <li><span class="num">2</span><div><p class="item-name">How is it different?</p><p class="item-line">Compared with a data warehouse and with a plain data lake</p></div></li>
+        <li><span class="num">3</span><div><p class="item-name">When should you choose one?</p><p class="item-line">The signs that it fits, and the signs that it does not</p></div></li>
+        <li><span class="num">4</span><div><p class="item-name">What does it cost you?</p><p class="item-line">The upkeep, tuning and moving parts you take on</p></div></li>
+      </ol>
       <aside class="notes">
-        <p>Here’s the route for today, drawn as a dive. We start at the surface with what a lakehouse is and what makes it open, then look at why storing tables as plain folders of files ran into trouble.</p>
-        <p>Part 3 is the deep dive and the longest part: how Iceberg keeps track of files, snapshots and changes under the water.</p>
-        <p>Part 4 brings us back up to your lab: what runs in it, the six notebooks and how to start.</p>
-        <p>One convention for the whole talk: things above the waterline are what people see, tables and SQL, and things below it are the files and metadata.</p>
+        <p>The talk answers four questions, in this order.</p>
+        <p>First what a lakehouse is, starting from the two systems it grew out of, and a look under the water at how it works.</p>
+        <p>Then how it differs from a warehouse and a lake, when it is the right choice, and what it costs to run. The last part matters as much as the first: a lakehouse is not free and it is not always the right answer.</p>
       </aside>
     </section>
 
-    <!-- 3. Warehouse + lake = lakehouse ============================================= -->
+    <!-- 3. The data warehouse ================================================================= -->
+    <section class="slide" data-id="warehouse" data-title="The data warehouse" data-layout="content">
+      <h1>Data warehouse: reliable tables, closed system</h1>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="wh-label">
+        <title id="wh-label">Applications, databases and files are loaded through ETL into a data warehouse, one product that holds both the storage and the SQL engine. Dashboards, reports and analysts query it with SQL.</title>
+        <rect class="node" x="120" y="300" width="240" height="64" rx="14"/><text class="d-label is-middle" x="240" y="340">Applications</text><rect class="node" x="120" y="380" width="240" height="64" rx="14"/><text class="d-label is-middle" x="240" y="420">Databases</text><rect class="node" x="120" y="460" width="240" height="64" rx="14"/><text class="d-label is-middle" x="240" y="500">Files</text>
+        <path class="arrow" d="M384,412 H600"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(616 412) rotate(0)"/><text class="d-label is-quiet is-middle" x="500" y="394">load (ETL)</text>
+        <rect class="lh-box" x="640" y="290" width="640" height="234" rx="14"/>
+        <use href="#g-table" x="680" y="318" width="250" height="132"/>
+        <text class="d-label is-strong" x="962" y="372">Data warehouse</text>
+        <text class="d-label is-quiet" x="962" y="410">storage + SQL engine</text>
+        <text class="d-label is-quiet" x="680" y="496">one product, in its own format</text>
+        <path class="arrow" d="M1304,412 H1520"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1536 412) rotate(0)"/><text class="d-label is-quiet is-middle" x="1420" y="394">SQL</text>
+        <rect class="node" x="1560" y="300" width="240" height="64" rx="14"/><text class="d-label is-middle" x="1680" y="340">Dashboards</text><rect class="node" x="1560" y="380" width="240" height="64" rx="14"/><text class="d-label is-middle" x="1680" y="420">Reports</text><rect class="node" x="1560" y="460" width="240" height="64" rx="14"/><text class="d-label is-middle" x="1680" y="500">Analysts</text>
+      </svg>
+      <div class="limit limit-1 at" style="left: 120px; top: 600px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><p class="item-name">Good at</p></div>
+        <ul class="limit-items">
+          <li>Fast SQL on well-modelled tables</li>
+          <li>ACID transactions and a strict schema</li>
+          <li>One vendor runs and tunes it for you</li>
+        </ul>
+      </div>
+      <div class="limit limit-2 at" style="left: 1000px; top: 600px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Hurts when</p></div>
+        <ul class="limit-items">
+          <li>Cost climbs with data volume and usage</li>
+          <li>Other engines need the data: it must be exported</li>
+          <li>The work is ML, raw files or semi-structured data</li>
+        </ul>
+      </div>
+      <p class="body bottom-line at">Great for BI. The data lives inside one product.</p>
+      <aside class="notes">
+        <p>Start with the system most of you know. A data warehouse is a database built for analytics: data is loaded in through ETL, modelled into tables, and queried with SQL.</p>
+        <p>It is good at exactly that. Queries are fast, writes are transactional, the schema is enforced, and the vendor runs and tunes the engine.</p>
+        <p>It hurts in three places. Cost grows with both the data you store and the queries you run. The data sits in the product’s own storage format, so Spark or a Python library cannot read it without an export. And it was built for tables and SQL, not for machine learning on raw files, images or nested JSON.</p>
+        <p>Examples are Snowflake, BigQuery, Redshift and Teradata. Modern cloud warehouses blur some of these lines, but the data still lives inside one product.</p>
+      </aside>
+    </section>
+
+    <!-- 4. The data lake ====================================================================== -->
+    <section class="slide" data-id="lake" data-title="The data lake" data-layout="content">
+      <h1>A data lake: cheap open files, few guarantees</h1>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="lk-label">
+        <title id="lk-label">Applications, databases and files land as files in a data lake: object storage full of loose files in formats such as Parquet, JSON and CSV. Spark jobs, machine learning and SQL engines each read the files directly.</title>
+        <rect class="node" x="120" y="300" width="240" height="64" rx="14"/><text class="d-label is-middle" x="240" y="340">Applications</text><rect class="node" x="120" y="380" width="240" height="64" rx="14"/><text class="d-label is-middle" x="240" y="420">Databases</text><rect class="node" x="120" y="460" width="240" height="64" rx="14"/><text class="d-label is-middle" x="240" y="500">Files</text>
+        <path class="arrow" d="M384,412 H600"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(616 412) rotate(0)"/><text class="d-label is-quiet is-middle" x="500" y="394">land as files</text>
+        <rect x="640" y="336" width="640" height="188" fill="url(#g-water)"/>
+        <line class="waterline-line" x1="640" y1="336" x2="1280" y2="336"/>
+        <text class="d-label is-strong" x="640" y="316">Data lake</text>
+        <text class="d-label is-quiet is-end" x="1280" y="316">object storage: Parquet, JSON, CSV…</text>
+        <use href="#g-file" class="file" x="690" y="372" width="44" height="56" transform="rotate(-12 712 400)"/><use href="#g-file" class="file" x="790" y="356" width="44" height="56" transform="rotate(7 812 384)"/><use href="#g-file" class="file" x="888" y="378" width="44" height="56" transform="rotate(-4 910 406)"/><use href="#g-file" class="file" x="990" y="360" width="44" height="56" transform="rotate(12 1012 388)"/><use href="#g-file" class="file" x="1090" y="380" width="44" height="56" transform="rotate(-8 1112 408)"/><use href="#g-file" class="file" x="1180" y="358" width="44" height="56" transform="rotate(5 1202 386)"/><use href="#g-file" class="file" x="740" y="446" width="44" height="56" transform="rotate(8 762 474)"/><use href="#g-file" class="file" x="840" y="452" width="44" height="56" transform="rotate(-10 862 480)"/><use href="#g-file" class="file" x="940" y="442" width="44" height="56" transform="rotate(5 962 470)"/><use href="#g-file" class="file" x="1040" y="452" width="44" height="56" transform="rotate(-6 1062 480)"/><use href="#g-file" class="file" x="1140" y="444" width="44" height="56" transform="rotate(10 1162 472)"/>
+        <path class="arrow" d="M1304,412 H1520"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1536 412) rotate(0)"/><text class="d-label is-quiet is-middle" x="1420" y="394">read files</text>
+        <rect class="node" x="1560" y="300" width="240" height="64" rx="14"/><text class="d-label is-middle" x="1680" y="340">Spark jobs</text><rect class="node" x="1560" y="380" width="240" height="64" rx="14"/><text class="d-label is-middle" x="1680" y="420">ML and notebooks</text><rect class="node" x="1560" y="460" width="240" height="64" rx="14"/><text class="d-label is-middle" x="1680" y="500">SQL engines</text>
+      </svg>
+      <div class="limit limit-1 at" style="left: 120px; top: 600px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><p class="item-name">Good at</p></div>
+        <ul class="limit-items">
+          <li>Any data in any format, at object-storage prices</li>
+          <li>Open files that every engine and library can read</li>
+          <li>Storage and compute that scale separately</li>
+        </ul>
+      </div>
+      <div class="limit limit-2 at" style="left: 1000px; top: 600px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Hurts when</p></div>
+        <ul class="limit-items">
+          <li>Two jobs write at once: there are no transactions</li>
+          <li>Rows must be updated or deleted, or the schema changes</li>
+          <li>BI needs speed: queries list folders and scan files</li>
+        </ul>
+      </div>
+      <p class="body bottom-line at">Great for volume and variety. Nothing makes the files behave like a table.</p>
+      <aside class="notes">
+        <p>The data lake came from the opposite direction: keep everything, as files, in the cheapest storage you can find, and decide later how to use it.</p>
+        <p>That gives you three good things. Any kind of data fits, at object-storage prices. The files are in open formats such as Parquet, so Spark, Python and SQL engines can all read them. And storage and compute are separate, so each scales on its own.</p>
+        <p>What it lacks is everything a database does for you. There are no transactions, so a reader can see half of a write. Nothing enforces a schema, and changing one row means rewriting files by hand. And for BI it is slow, because an engine has to list folders and open files to find out what is in them.</p>
+        <p>A lake without discipline turns into what people call a data swamp: lots of files, and nobody sure which ones are right.</p>
+      </aside>
+    </section>
+
+    <!-- 5. Two systems, two copies ============================================================ -->
+    <section class="slide" data-id="two-tier" data-title="Two systems, two copies" data-layout="content">
+      <h1>Most teams ran both, and copied data across</h1>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="tt-label">
+        <title id="tt-label">The two-system setup. Sources land as files in a data lake, which machine learning reads directly. An ETL job copies part of the lake into a data warehouse, which serves BI and SQL. The same data now exists twice, with a pipeline in between.</title>
+        <rect class="node" x="120" y="380" width="220" height="64" rx="14"/><text class="d-label is-middle" x="230" y="420">Sources</text>
+        <path class="arrow" d="M352,412 H452"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(468 412) rotate(0)"/>
+        <rect x="480" y="356" width="340" height="168" fill="url(#g-water)"/>
+        <line class="waterline-line" x1="480" y1="356" x2="820" y2="356"/>
+        <text class="d-label is-strong" x="480" y="336">Data lake</text>
+        <use href="#g-file" class="file" x="506" y="388" width="40" height="51"/><use href="#g-file" class="file" x="566" y="380" width="40" height="51"/><use href="#g-file" class="file" x="626" y="392" width="40" height="51"/><use href="#g-file" class="file" x="686" y="382" width="40" height="51"/><use href="#g-file" class="file" x="746" y="390" width="40" height="51"/><use href="#g-file" class="file" x="536" y="452" width="40" height="51"/><use href="#g-file" class="file" x="596" y="446" width="40" height="51"/><use href="#g-file" class="file" x="656" y="456" width="40" height="51"/><use href="#g-file" class="file" x="716" y="448" width="40" height="51"/>
+        <path class="arrow" d="M832,412 H1072"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1088 412) rotate(0)"/><text class="d-label is-quiet is-middle" x="960" y="394">ETL: copy again</text>
+        <rect class="lh-box" x="1100" y="300" width="340" height="224" rx="14"/>
+        <text class="d-label is-strong" x="1124" y="344">Data warehouse</text>
+        <use href="#g-table" x="1124" y="366" width="292" height="134"/>
+        <path class="arrow" d="M1452,412 H1552"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1568 412) rotate(0)"/>
+        <rect class="node" x="1580" y="380" width="220" height="64" rx="14"/><text class="d-label is-middle" x="1690" y="420">BI and SQL</text>
+        <path class="arrow" d="M650,536 V574"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(650 590) rotate(90)"/>
+        <rect class="node" x="500" y="594" width="300" height="64" rx="14"/><text class="d-label is-middle" x="650" y="634">ML and data science</text>
+      </svg>
+      <div class="tt-pain at" style="left: 120px; top: 720px">
+        <div class="limit-rule"></div>
+        <p class="item-name">Two copies</p>
+        <p class="item-line">Storage is paid twice, and the copies drift apart</p>
+      </div>
+      <div class="tt-pain at" style="left: 550px; top: 720px">
+        <div class="limit-rule"></div>
+        <p class="item-name">Pipelines in between</p>
+        <p class="item-line">More jobs to build, schedule and fix</p>
+      </div>
+      <div class="tt-pain at" style="left: 980px; top: 720px">
+        <div class="limit-rule"></div>
+        <p class="item-name">Stale answers</p>
+        <p class="item-line">The warehouse is as fresh as its last load</p>
+      </div>
+      <div class="tt-pain at" style="left: 1410px; top: 720px">
+        <div class="limit-rule"></div>
+        <p class="item-name">Two sets of rules</p>
+        <p class="item-line">Schemas and access control are defined twice</p>
+      </div>
+      <p class="body bottom-line at">The lakehouse idea: stop copying, and make the lake’s files good enough to query directly.</p>
+      <aside class="notes">
+        <p>Because each system is good at what the other is bad at, most companies ended up with both. Everything lands in the lake, and the part the business reports on is copied into the warehouse.</p>
+        <p>That works, and many of you run exactly this. But look at what it costs. The same data is stored twice and the two copies drift apart. Every table in the warehouse needs a pipeline from the lake that somebody has to build and fix. The warehouse is only as fresh as its last load. And schemas and permissions are defined in two places.</p>
+        <p>The lakehouse starts from one question: what if the files in the lake were good enough to query directly, with the guarantees of a warehouse, so the second copy is not needed?</p>
+      </aside>
+    </section>
+
+    <!-- 6. Warehouse + lake = lakehouse ======================================================= -->
     <section class="slide" data-id="lakehouse" data-title="Warehouse plus lake makes a lakehouse" data-layout="content">
       <h1>Warehouse + lake = lakehouse</h1>
       <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="lh-label">
@@ -209,15 +324,15 @@
         <p class="item-name">Lakehouse</p>
         <p class="item-line">Tables on open files</p>
       </div>
+      <p class="body bottom-line at">A lakehouse keeps the lake’s cheap open files and adds the warehouse’s table guarantees on top.</p>
       <aside class="notes">
-        <p>Each press adds one column. A data warehouse gives you reliable tables and fast SQL, but data is copied in through ETL and kept inside one product, in that product’s own format.</p>
-        <p>A data lake keeps any file in cheap object storage, and many tools can read it. But a folder of files has no transactions, no dependable schema and no easy way to change one row.</p>
-        <p>A lakehouse keeps the lake’s open files and puts a table layer on top, so the files behave like warehouse tables. That layer is called a table format, and in this talk it is Apache Iceberg.</p>
-        <p>Notebook 00 tells the same story in writing if you want to reread it.</p>
+        <p>This is the whole idea in one picture, and it plays by itself.</p>
+        <p>A data warehouse gives you reliable tables and fast SQL, but the data is locked inside one product. A data lake keeps any file in cheap storage where many tools can read it, but a folder of files has no transactions and no dependable schema.</p>
+        <p>A lakehouse keeps the lake’s open files and puts a table layer on top of them, so the files behave like warehouse tables. That layer is called a table format. Apache Iceberg, Delta Lake and Apache Hudi are the three in common use, and this deck uses Iceberg for its examples.</p>
       </aside>
     </section>
 
-    <!-- 4. A working definition ===================================================== -->
+    <!-- 7. A working definition =============================================================== -->
     <section class="slide" data-id="definition" data-title="A working definition" data-layout="content">
       <h1>A working definition</h1>
       <figure class="quote at">
@@ -226,390 +341,380 @@
         </blockquote>
         <figcaption>Gartner, “Exploring Lakehouse architecture &amp; use cases”, Jan 2022</figcaption>
       </figure>
+      <p class="body bottom-line at">In plain words: one copy of the data, in open files, that behaves like warehouse tables.</p>
       <aside class="notes">
         <p>Here is a short definition from an analyst report, so that we all mean the same thing by the word.</p>
         <p>The key phrase is a single platform: the warehouse’s tables and the lake’s files become one system instead of two copies kept in sync.</p>
-        <p>Read single platform as one copy of the data, not as one product.</p>
-        <p>The workloads it lists are the roles you play in the lab: data engineer in notebook 01, analyst in notebook 02 and data scientist in notebook 04.</p>
+        <p>Read single platform as one copy of the data, not as one product. The engines on top can be several, and usually are.</p>
       </aside>
     </section>
 
-    <!-- 5. What makes it open ======================================================= -->
-    <section class="slide" data-id="open" data-title="What makes it open" data-layout="waterline" style="--waterline-y: 560px">
+    <!-- 8. What a lakehouse should give you ==================================================== -->
+    <section class="slide" data-id="checklist" data-title="What a lakehouse should give you" data-layout="content">
+      <h1>What a lakehouse should give you</h1>
+      <!-- The same six lines, in the same words and order, as the scorecard in Part 3 ("compare"). -->
+      <ul class="checklist at">
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Any kind of data, cheap storage</span><span class="chip checklist-from">from the lake</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Open files, many engines</span><span class="chip checklist-from">from the lake</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>ACID transactions</span><span class="chip checklist-from">from the warehouse</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Enforced schema</span><span class="chip checklist-from">from the warehouse</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Fast SQL and BI</span><span class="chip checklist-from">from the warehouse</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Little to run yourself</span><span class="chip checklist-from">from the warehouse</span></li>
+      </ul>
+      <p class="body bottom-line at">The best of both. Part 3 scores how far it really gets.</p>
+      <aside class="notes">
+        <p>If a lakehouse is a warehouse plus a lake, this is what it should give you: the two things a lake is good at and the four things a warehouse is good at.</p>
+        <p>From the lake: storage cheap enough for any kind of data, in open files that many engines can read.</p>
+        <p>From the warehouse: ACID transactions, a schema that is enforced, SQL fast enough for BI, and little for you to run.</p>
+        <p>Keep these six lines in mind. They come back in Part 3 as a scorecard for all three systems, and the lakehouse does not get a clean tick on every one.</p>
+        <p>The original lakehouse paper (Armbrust and colleagues, CIDR 2021) adds governance and direct access for non-SQL tools such as Python. Mention them if someone asks.</p>
+      </aside>
+    </section>
+
+    <!-- 9. What makes it open ================================================================= -->
+    <section class="slide" data-id="open" data-title="What makes it open" data-layout="content">
       <h1>What makes it open</h1>
-      <!-- Each idea sits beside its layer and the slide builds from the bottom up:
-           the format under the water, engines on the table, the wider community above them. -->
-      <div class="open-row open-row-3 at" style="top: 256px">
-        <p class="item-name">Diverse community</p>
-        <p class="item-line">Many companies build and support it</p>
-      </div>
-      <div class="open-row open-row-2 at" style="top: 404px">
+      <!-- Two stacks with the same three layers on the same rows: a closed product on the left
+           (static), an open lakehouse on the right, which builds from the files up. Each open
+           layer has its caption beside it. -->
+      <p class="item-name at" style="left: 120px; top: 262px">Closed product</p>
+      <p class="item-name at" style="left: 660px; top: 262px">Open lakehouse</p>
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="open-label">
+        <title id="open-label">Left, a closed product: one locked box that holds the vendor's engine, its private format and files that only it can read. Right, an open lakehouse: Parquet files in storage you own, the Apache Iceberg table format over them, and Spark, Trino, Flink and DuckDB all using the same table.</title>
+        <g class="open-closed">
+          <rect class="open-shell" x="120" y="330" width="440" height="430" rx="14"/>
+          <rect class="node" x="148" y="358" width="384" height="64" rx="14"/>
+          <text class="d-label is-middle" x="340" y="398">The vendor’s engine</text>
+          <line class="pointer" x1="340" y1="422" x2="340" y2="490"/>
+          <rect class="node" x="148" y="490" width="384" height="80" rx="14"/>
+          <text class="d-label is-middle" x="340" y="538">Its private format</text>
+          <line class="pointer" x1="340" y1="570" x2="340" y2="634"/>
+          <use href="#g-file" class="file is-locked" x="148" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file is-locked" x="215" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file is-locked" x="282" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file is-locked" x="349" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file is-locked" x="416" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file is-locked" x="483" y="642" width="48" height="61"/>
+          <circle class="open-lock-badge" cx="560" cy="330" r="28"/>
+          <rect class="open-lock-body" x="548" y="328" width="24" height="18" rx="4"/>
+          <path class="open-lock-bar" d="M553,328 V321 a7,7 0 0 1 14,0 V328"/>
+          <path class="open-cross" d="M124,800 L144,820 M144,800 L124,820"/>
+        </g>
+        <g class="open-files">
+          <use href="#g-file" class="file" x="660" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file" x="736" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file" x="812" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file" x="888" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file" x="964" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1040" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1116" y="642" width="48" height="61"/>
+          <use href="#g-file" class="file" x="1192" y="642" width="48" height="61"/>
+          <text class="d-label is-quiet" x="660" y="740">Parquet data files</text>
+        </g>
+        <g class="open-format">
+          <line class="pointer" x1="950" y1="570" x2="950" y2="634"/>
+          <rect class="node" x="660" y="490" width="580" height="80" rx="14"/>
+          <use href="#g-meta" class="file is-meta" x="686" y="504" width="41" height="52"/>
+          <text class="d-label is-strong" x="748" y="538">Apache Iceberg</text>
+          <text class="d-label is-quiet" x="938" y="538">the table format</text>
+        </g>
+        <g class="open-links">
+          <line class="pointer" x1="714" y1="412" x2="714" y2="484"/><circle class="pointer-dot" cx="714" cy="484" r="6"/>
+          <line class="pointer" x1="865" y1="412" x2="865" y2="484"/><circle class="pointer-dot" cx="865" cy="484" r="6"/>
+          <line class="pointer" x1="1011" y1="412" x2="1011" y2="484"/><circle class="pointer-dot" cx="1011" cy="484" r="6"/>
+          <line class="pointer" x1="1173" y1="412" x2="1173" y2="484"/><circle class="pointer-dot" cx="1173" cy="484" r="6"/>
+        </g>
+      </svg>
+      <span class="chip open-chip at" style="left: 714px; top: 362px">Spark</span>
+      <span class="chip open-chip at" style="left: 865px; top: 362px">Trino</span>
+      <span class="chip open-chip at" style="left: 1011px; top: 362px">Flink</span>
+      <span class="chip open-chip at" style="left: 1173px; top: 362px">DuckDB</span>
+      <p class="open-note at" style="left: 148px; top: 716px">Files only it can read</p>
+      <p class="open-note at" style="left: 162px; top: 795px">Other engines need an export</p>
+      <p class="open-note open-eg at" style="left: 120px; top: 846px">For example, native tables in<br>Snowflake, BigQuery or Redshift</p>
+      <div class="open-row open-row-engines at" style="top: 348px">
         <p class="item-name">Open engines</p>
         <p class="item-line">Pick the right engine for each job</p>
       </div>
-      <div class="open-row open-row-1 at" style="top: 645px">
+      <div class="open-row open-row-format at" style="top: 488px">
         <p class="item-name">Open table format</p>
-        <p class="item-line">A public spec over open files such as Parquet</p>
+        <p class="item-line">A public spec from many companies</p>
       </div>
-      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="open-label">
-        <title id="open-label">Below the waterline, Iceberg metadata and Parquet data files. Above it, engines connect to the same table: Spark and Trino first, then Flink, Hive, DuckDB and Python.</title>
-        <text class="d-label is-quiet is-end" x="952" y="544">one table</text>
-        <g class="open-format">
-          <use href="#g-meta" class="file is-meta" x="940" y="604" width="48" height="61"/>
-          <text class="d-label" x="1006" y="642">Iceberg metadata</text>
-          <use href="#g-file" class="file" x="940" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1012" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1084" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1156" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1228" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1300" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1372" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1444" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1516" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1588" y="704" width="48" height="61"/>
-          <use href="#g-file" class="file" x="1660" y="704" width="48" height="61"/>
-          <text class="d-label" x="940" y="808">Parquet data files</text>
-        </g>
-        <g class="open-link open-link-lab">
-          <line class="pointer" x1="1275" y1="470" x2="1275" y2="554"/><circle class="pointer-dot" cx="1275" cy="554" r="6"/>
-          <line class="pointer" x1="1425" y1="470" x2="1425" y2="554"/><circle class="pointer-dot" cx="1425" cy="554" r="6"/>
-        </g>
-        <g class="open-link open-link-more">
-          <line class="pointer" x1="975" y1="322" x2="975" y2="554"/><circle class="pointer-dot" cx="975" cy="554" r="6"/>
-          <line class="pointer" x1="1125" y1="322" x2="1125" y2="554"/><circle class="pointer-dot" cx="1125" cy="554" r="6"/>
-          <line class="pointer" x1="1575" y1="322" x2="1575" y2="554"/><circle class="pointer-dot" cx="1575" cy="554" r="6"/>
-          <line class="pointer" x1="1725" y1="322" x2="1725" y2="554"/><circle class="pointer-dot" cx="1725" cy="554" r="6"/>
-        </g>
-      </svg>
-      <span class="chip open-chip open-chip-lab at" style="left: 1275px; top: 422px">Spark</span>
-      <span class="chip open-chip open-chip-lab at" style="left: 1425px; top: 422px">Trino</span>
-      <span class="chip open-chip open-chip-more at" style="left: 975px; top: 274px">Flink</span>
-      <span class="chip open-chip open-chip-more at" style="left: 1125px; top: 274px">Hive</span>
-      <span class="chip open-chip open-chip-more at" style="left: 1575px; top: 274px">DuckDB</span>
-      <span class="chip open-chip open-chip-more at" style="left: 1725px; top: 274px">Python</span>
-      <aside class="notes">
-        <p>Open has three parts, and the slide builds from the bottom up, one per press. First, the table format is a public specification, and the data stays in open files such as Parquet that you own, so no single product holds your data.</p>
-        <p>Second, any engine that implements the spec can read and write the same tables, so you pick the engine for the job. In the lab that is Spark for data engineering and Trino for SQL.</p>
-        <p>Third, Iceberg is an Apache Software Foundation project with contributors from many companies, which is why so many engines support it.</p>
-        <p>You’ll see two engines share one table in notebook 02.</p>
-      </aside>
-    </section>
-
-    <!-- 6. The lakehouse checklist ================================================== -->
-    <section class="slide" data-id="checklist" data-title="The lakehouse checklist" data-layout="content">
-      <h1>The lakehouse checklist</h1>
-      <ul class="checklist at">
-        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Open file and table formats</span></li>
-        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>ACID transactions, versions and snapshots, at scale</span></li>
-        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Many kinds of work on one open ecosystem</span></li>
-        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Governance, security and data quality</span></li>
-        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Fast SQL</span></li>
-        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Direct access for Python and other non-SQL tools</span></li>
-      </ul>
-      <p class="source">After Armbrust et al., “Lakehouse”, CIDR 2021</p>
-      <aside class="notes">
-        <p>This checklist follows the research paper that set out the lakehouse idea, by Armbrust and colleagues at CIDR 2021. Each press ticks one item.</p>
-        <p>Open formats, and transactions with versions and snapshots, are what Iceberg itself provides: you create a table in notebook 01 and use its snapshots in notebook 03.</p>
-        <p>Many kinds of work and fast SQL come from the engines on top: Spark in notebooks 01 and 03, Trino in notebook 02, and machine learning in notebook 04.</p>
-        <p>Governance, security and lineage, which records where each table’s data came from, come from the catalog and the platform around it, and they are mostly not in the lab; data quality you meet when you clean the raw events in notebook 01.</p>
-        <p>Direct access means Python code reads the table straight away, as the Spark DataFrames in notebooks 01, 03 and 04 do.</p>
-      </aside>
-    </section>
-
-    <!-- 7. One copy, many workloads ================================================= -->
-    <section class="slide" data-id="one-copy" data-title="One copy, many workloads" data-layout="waterline" style="--waterline-y: 560px">
-      <h1>One copy, many workloads</h1>
-      <div class="workload workload-1 at" style="left: 110px"><p class="item-name">Streaming ingest</p><span class="chip">Flink</span></div>
-      <div class="workload workload-2 at" style="left: 450px"><p class="item-name">Batch engineering</p><span class="chip">Spark</span></div>
-      <div class="workload workload-3 at" style="left: 790px"><p class="item-name">SQL and BI</p><span class="chip">Trino</span></div>
-      <div class="workload workload-4 at" style="left: 1130px"><p class="item-name">ML and data science</p><span class="chip">Python</span></div>
-      <div class="workload workload-5 at" style="left: 1470px"><p class="item-name">Table maintenance</p><span class="chip">Spark</span></div>
-      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="oc-label">
-        <title id="oc-label">Five kinds of work share one Iceberg table below the waterline. Streaming and batch jobs write new files, SQL and machine learning read the same files, and table maintenance rewrites small files into one larger file.</title>
-        <!-- Links from each workload to the table surface; heads show which way the data goes. -->
-        <g class="oc-link oc-link-1"><path class="arrow" d="M280,392 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(280 556) rotate(90)"/><text class="d-label is-quiet" x="296" y="482">writes</text></g>
-        <g class="oc-link oc-link-2"><path class="arrow" d="M620,392 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(620 556) rotate(90)"/><text class="d-label is-quiet" x="636" y="482">writes</text></g>
-        <g class="oc-link oc-link-3"><path class="arrow" d="M960,556 V408"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(960 392) rotate(-90)"/><text class="d-label is-quiet" x="976" y="482">reads</text></g>
-        <g class="oc-link oc-link-4"><path class="arrow" d="M1300,556 V408"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1300 392) rotate(-90)"/><text class="d-label is-quiet" x="1316" y="482">reads</text></g>
-        <g class="oc-link oc-link-5"><path class="arrow" d="M1640,408 V540"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1640 392) rotate(-90)"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1640 556) rotate(90)"/><text class="d-label is-quiet" x="1656" y="482">rewrites</text></g>
-        <!-- One copy of the data: the file rows are added by slides/07-one-copy.js. -->
-        <g class="oc-files"></g>
-      </svg>
-      <div class="oc-copy at">
-        <p class="item-name">One Iceberg table</p>
-        <p class="item-line">One copy of the data, in open files</p>
+      <div class="open-row open-row-files at" style="top: 630px">
+        <p class="item-name">Open files</p>
+        <p class="item-line">Parquet, in storage you own</p>
       </div>
+      <p class="body bottom-line at">Your data stays in files you own, and any engine that speaks the format can use it.</p>
       <aside class="notes">
-        <p>This is the payoff of an open table: one copy of the data serves every kind of work.</p>
-        <p>First the table itself, Parquet files plus Iceberg metadata in object storage. Then streaming and batch jobs write new files, shown in amber: in this deck amber always marks something that just changed.</p>
-        <p>SQL engines and notebooks read those same files, with no export or second copy in between.</p>
-        <p>Even housekeeping runs on the same table: maintenance jobs rewrite many small files into one larger file while readers keep working.</p>
-        <p>In the lab, Spark writes the table in notebook 01, Trino reads it in notebook 02, and the model in notebook 04 trains on it.</p>
+        <p>Most lakehouses are also open. The easiest way to see what that means is to put a closed product next to it, layer by layer. The right side builds by itself, from the files up.</p>
+        <p>On the left, one vendor owns all three layers: the engine, the storage format and the files. Nothing else can read those files, so every other tool gets an export.</p>
+        <p>The examples are native tables in Snowflake, BigQuery or Redshift. Closed describes that native storage, not the whole vendor: all three can now also work with Iceberg tables.</p>
+        <p>On the right, the files are open: Parquet, in object storage that you own.</p>
+        <p>The table format is a public specification. Iceberg is an Apache Software Foundation project built by many companies, so no single vendor controls it. Delta Lake and Hudi are the other well-known formats.</p>
+        <p>Because the format is public, any engine that implements it can read and write the same tables, so you pick the engine for the job: Spark for heavy batch work, Trino for interactive SQL, Flink for streams, DuckDB on a laptop.</p>
       </aside>
     </section>
 
-    <!-- 8. Ingest, process, consume ================================================= -->
-    <section class="slide" data-id="flow" data-title="Ingest, process, consume" data-layout="content">
-      <h1>Ingest, process, consume</h1>
-      <p class="item-name flow-stage at" style="left: 120px">Ingest</p>
-      <p class="item-name flow-stage at" style="left: 590px">Process</p>
-      <p class="item-name flow-stage at" style="left: 1030px">Store</p>
-      <p class="item-name flow-stage at" style="left: 1480px">Consume</p>
-      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="flow-label">
-        <title id="flow-label">Kafka and NiFi bring data in; Flink and Spark process it into Iceberg tables in object storage; Trino, notebooks and BI tools read those tables. Spark, Iceberg, Trino and notebooks are the parts you run in the lab.</title>
-        <!-- Arrow paths and heads are laid out by slides/08-flow.js from the chip positions. -->
-        <g class="flow-arrows flow-arrows-in"></g>
-        <g class="flow-arrows flow-arrows-store"></g>
-        <g class="flow-arrows flow-arrows-out"></g>
-        <!-- The store: a table above a short waterline, files below it. -->
-        <g class="flow-store-art">
-          <use href="#g-table" x="1060" y="436" width="180" height="96"/>
-          <rect x="1030" y="532" width="240" height="104" fill="url(#g-water-fade)"/>
-          <line class="waterline-line" x1="1030" y1="532" x2="1270" y2="532"/>
-          <use href="#g-file" class="file" x="1064" y="552" width="36" height="46"/>
-          <use href="#g-file" class="file" x="1114" y="552" width="36" height="46"/>
-          <use href="#g-file" class="file" x="1164" y="552" width="36" height="46"/>
-          <use href="#g-file" class="file" x="1214" y="552" width="36" height="46"/>
-        </g>
-      </svg>
-      <div class="flow-item flow-in at" style="left: 120px; top: 420px"><span class="chip">Kafka</span><p class="item-line">event streams</p></div>
-      <div class="flow-item flow-in at" style="left: 120px; top: 620px"><span class="chip">NiFi</span><p class="item-line">files and APIs</p></div>
-      <div class="flow-item flow-proc at" style="left: 590px; top: 420px"><span class="chip">Flink</span><p class="item-line">streams</p></div>
-      <div class="flow-item flow-proc at" style="left: 590px; top: 620px"><span class="chip is-solid flow-lab">Spark</span><p class="item-line">batches</p></div>
-      <div class="flow-item flow-store at" style="left: 1030px; top: 660px"><span class="chip is-solid flow-lab">Iceberg tables</span><p class="item-line">in object storage</p></div>
-      <div class="flow-item flow-out at" style="left: 1480px; top: 380px"><span class="chip is-solid flow-lab">Trino</span><p class="item-line">SQL</p></div>
-      <div class="flow-item flow-out at" style="left: 1480px; top: 550px"><span class="chip is-solid flow-lab">Notebooks</span><p class="item-line">Python and ML</p></div>
-      <div class="flow-item flow-out at" style="left: 1480px; top: 720px"><span class="chip">BI tools</span><p class="item-line">dashboards</p></div>
-      <p class="flow-legend at"><span class="flow-swatch"></span>What you run in the lab</p>
-      <aside class="notes">
-        <p>Here is a typical open-source pipeline from left to right, one stage per press.</p>
-        <p>Data arrives as events or files, through tools like Kafka and NiFi. Processing engines clean and join it, Flink for streams and Spark for batches, and land the result in Iceberg tables.</p>
-        <p>Consumers then read those same tables: Trino for SQL, notebooks for Python and machine learning, and BI tools for dashboards.</p>
-        <p>The last press fills in what you run in the lab: Spark, Iceberg, Trino and notebooks. In the lab a folder of raw JSON files stands in for the streaming tools, so there is nothing to set up for ingestion.</p>
-      </aside>
-    </section>
-
-    <!-- 9. Part 2 divider ============================================================ -->
-    <section class="slide" data-id="part-2" data-title="Part 2: Why a new table format" data-layout="divider">
-      <div class="waterline divider-water"><p class="divider-sub">Where folders of files fall short</p></div>
+    <!-- 10. Part 2 divider ==================================================================== -->
+    <section class="slide" data-id="part-how" data-title="Part 2: How it works" data-layout="divider">
+      <div class="waterline divider-water"><p class="divider-sub">From folders of files on a data lake to real tables</p></div>
       <p class="divider-part">Part 2</p>
-      <h1>Why a new table format</h1>
+      <h1>How it works</h1>
       <aside class="notes">
-        <p>Part 2 is short: why the lake needed a new table format at all.</p>
-        <p>For more than a decade, most tables on a data lake followed the layout that Apache Hive introduced, and Spark and other engines adopted it too. It worked well for years, at terabyte scale on HDFS clusters.</p>
-        <p>Cloud object storage and much bigger tables exposed its limits. The next three slides show how that layout works, where it breaks, and what a replacement had to do.</p>
-        <p>The lab only uses Iceberg tables, so this part is background rather than something you practise.</p>
+        <p>Part 2 goes under the water. A lakehouse stands or falls with its table format, so it is worth seeing how one works.</p>
+        <p>We start from the data lake of Part 1, look at why plain folders of files are not enough, then at how a table format tracks files, how readers and writers share a table, and what that design buys you.</p>
+        <p>The examples use Apache Iceberg. Delta Lake and Hudi differ in the details but rest on the same idea: metadata files that list the data files.</p>
       </aside>
     </section>
 
-    <!-- 10. One table, kept in two places =========================================== -->
-    <section class="slide" data-id="hive-layout" data-title="One table, kept in two places" data-layout="content">
-      <h1>One table, kept in two places</h1>
-      <div class="code is-lines at hive-tree">
-        <span class="code-tag">Object storage</span>
-        <span class="code-line hive-dir"><span class="hive-ref">warehouse/sales.db/orders/</span></span>
-        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-01/</span></span>
-        <span class="code-line hive-file">    part-0000.parquet</span>
-        <span class="code-line hive-file">    part-0001.parquet</span>
-        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-02/</span></span>
-        <span class="code-line hive-file">    part-0000.parquet</span>
-        <span class="code-line hive-file">    part-0001.parquet</span>
-        <span class="code-line hive-dir">  <span class="hive-ref">day=2026-10-03/</span></span>
-        <span class="code-line hive-file">    part-0000.parquet</span>
-      </div>
-      <!-- data-points: the tree line (0-based) that a metastore row points at. -->
-      <div class="code is-light is-lines at hive-meta">
-        <span class="code-tag">Metastore (a database)</span>
-        <span class="code-line hive-row" data-points="0"><span class="quiet">table       </span>sales.orders</span>
-        <span class="code-line hive-row"><span class="quiet">schema      </span>id, amount, day</span>
-        <span class="code-line hive-row" data-points="1"><span class="quiet">partitions  </span>day=2026-10-01</span>
-        <span class="code-line hive-row" data-points="4">            day=2026-10-02</span>
-        <span class="code-line hive-row" data-points="7">            day=2026-10-03</span>
-        <span class="code-line hive-row hive-untracked"><span class="quiet">files       </span>not tracked</span>
-      </div>
-      <!-- After the panels, so the pointers can enter the tree panel. Pointers from the metastore rows to the folders they name: slides/10-hive-layout.js. -->
-      <svg class="stage-svg hive-links" viewBox="0 0 1920 1080" role="img" aria-labelledby="hive-label">
-        <title id="hive-label">A Hive-style table in object storage is a folder, sales.db/orders, with one subfolder per day and Parquet files inside each. The metastore, a separate database, stores the table name, its schema and its partitions, each pointing at a day folder. It does not track the files: an engine finds them by listing each folder.</title>
+    <!-- 11. Why folders of files are not enough =============================================== -->
+    <section class="slide" data-id="limits" data-title="Why folders of files are not enough" data-layout="content">
+      <h1>Why folders of files are not enough</h1>
+      <p class="body quiet at" style="left: 120px; top: 212px">This is a table on a plain data lake: one folder, a subfolder per day, data files inside.</p>
+      <!-- A table as a data lake stores it: one folder, one subfolder per day, files inside.
+           Each row of the drawing shows one problem, with its name on the same row. -->
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="fold-label">
+        <title id="fold-label">A table stored as a folder named orders with one subfolder per day. Finding the files means listing every folder. In day 1 a file was overwritten and the old one is gone. The folder names are the partitioning. In day 3 a job has written two of four files and a query can already read them.</title>
+        <g class="fold-tree">
+          <use href="#g-folder" class="file" x="120" y="311" width="58" height="46"/>
+          <text class="d-label mono is-strong" x="194" y="344">orders/</text>
+          <line class="fold-branch" x1="148" y1="366" x2="148" y2="720"/>
+          <line class="fold-branch" x1="148" y1="460" x2="184" y2="460"/>
+          <use href="#g-folder" class="file is-meta" x="192" y="441" width="46" height="37"/>
+          <text class="d-label mono" x="252" y="469">day=01/</text>
+          <line class="fold-branch" x1="148" y1="590" x2="184" y2="590"/>
+          <use href="#g-folder" class="file is-meta" x="192" y="571" width="46" height="37"/>
+          <text class="d-label mono" x="252" y="599">day=02/</text>
+          <line class="fold-branch" x1="148" y1="720" x2="184" y2="720"/>
+          <use href="#g-folder" class="file is-meta" x="192" y="701" width="46" height="37"/>
+          <text class="d-label mono" x="252" y="729">day=03/</text>
+          <use href="#g-file" class="file" x="400" y="430" width="48" height="61"/><use href="#g-file" class="file" x="466" y="430" width="48" height="61"/><use href="#g-file" class="file" x="532" y="430" width="48" height="61"/>
+          <use href="#g-file" class="file" x="400" y="560" width="48" height="61"/><use href="#g-file" class="file" x="466" y="560" width="48" height="61"/><use href="#g-file" class="file" x="532" y="560" width="48" height="61"/>
+          <use href="#g-file" class="file" x="400" y="690" width="48" height="61"/>
+        </g>
+        <rect class="fold-scan" x="184" y="412" width="420" height="96" rx="14"/>
+        <g class="fold-history">
+          <use href="#g-file" class="file is-new" x="532" y="430" width="48" height="61"/>
+          <g class="fold-ghost">
+            <use href="#g-file" class="file is-pending" x="610" y="430" width="48" height="61"/>
+            <path class="fold-x" d="M624,451 L644,471 M644,451 L624,471"/>
+          </g>
+          <text class="d-label is-quiet" x="680" y="469">old file deleted</text>
+        </g>
+        <g class="fold-layout">
+          <line class="fold-under" x1="252" y1="480" x2="352" y2="480"/>
+          <line class="fold-under" x1="252" y1="610" x2="352" y2="610"/>
+          <line class="fold-under" x1="252" y1="740" x2="352" y2="740"/>
+          <text class="d-label is-quiet" x="610" y="599">partition = folder name</text>
+        </g>
+        <g class="fold-write">
+          <use href="#g-file" class="file is-new" x="466" y="690" width="48" height="61"/>
+          <use href="#g-file" class="file is-new" x="532" y="690" width="48" height="61"/>
+          <use href="#g-file" class="file is-pending" x="598" y="690" width="48" height="61"/>
+          <use href="#g-file" class="file is-pending" x="664" y="690" width="48" height="61"/>
+          <text class="d-label is-quiet" x="734" y="729">job still writing</text>
+        </g>
       </svg>
-      <div class="hive-caption at" style="top: 706px">
-        <p class="item-name">Files are found by listing folders</p>
-        <p class="item-line">Every query lists the folders it reads</p>
+      <p class="open-note fold-list at" style="left: 400px; top: 320px">3 folders here, thousands in a real table</p>
+      <div class="fold-note fold-note-1 at" style="top: 293px">
+        <svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+        <div><p class="item-name">Slow to plan</p><p class="item-line">A query lists every folder to find its files</p></div>
       </div>
+      <div class="fold-note fold-note-2 at" style="top: 418px">
+        <svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+        <div><p class="item-name">No history</p><p class="item-line">An overwritten file is gone: no undo, no time travel</p></div>
+      </div>
+      <div class="fold-note fold-note-3 at" style="top: 548px">
+        <svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+        <div><p class="item-name">Rigid layout</p><p class="item-line">Changing the partitioning rewrites every file</p></div>
+      </div>
+      <div class="fold-note fold-note-4 at" style="top: 678px">
+        <svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+        <div><p class="item-name">Unsafe writes</p><p class="item-line">A query running now reads half of the batch</p></div>
+      </div>
+      <p class="body bottom-line at">The cause: nothing records which files make up the table. A table format does.</p>
       <aside class="notes">
-        <p>Before Iceberg, a table on a data lake was mostly a folder. Each partition is a subfolder named after its value, like day=2026-10-01, and the data files sit inside it. The first press types out that tree.</p>
-        <p>The second press adds the metastore, a relational database that stores the table’s name, its schema and its list of partitions, each one pointing at its folder.</p>
-        <p>The third press shows the catch: the metastore never records the data files, so every query lists the partition folders in storage to find them. Table state lives in two places that must agree, and nothing changes both at once.</p>
-        <p>In notebook 01 you’ll open an Iceberg table’s folder in the storage console: the data files still sit in one folder per day, but a metadata folder next to them lists every file, and engines read that list instead of listing folders.</p>
+        <p>Earlier we said a data lake is cheap, open files with few guarantees. This slide shows why. Let the picture sit for a moment before the problems appear.</p>
+        <p>Before table formats, a table on a data lake was a folder: one subfolder per partition, named after its value, with the data files inside. The table is whatever files happen to be in those folders. Four problems follow, one per row.</p>
+        <p>Slow to plan: to find the files for a query, the engine lists the folders. Listing is slow on object storage, and real tables have thousands of partitions.</p>
+        <p>No history: the folders hold only the current state. When a job overwrites a file the old one is gone, so there is no rollback, no time travel and no record of what changed.</p>
+        <p>Rigid layout: the partitioning is the folder names. Going from daily to hourly partitions means rewriting the whole table, and every query has to know the folder scheme.</p>
+        <p>Unsafe writes: a write is just files landing in a folder, with no commit. A query that runs while a job is half-way through reads half of its output, and two writers can step on each other.</p>
+        <p>All four have the same cause: nothing records which files make up the table. Keeping that record is the job of a table format, and the next slide shows what it looks like.</p>
       </aside>
     </section>
 
-    <!-- 11. Where folders of files break ============================================ -->
-    <section class="slide" data-id="limits" data-title="Where folders of files break" data-layout="content">
-      <h1>Where folders of files break</h1>
-      <div class="limit limit-1 at" style="left: 120px; top: 310px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Correctness</p></div>
-        <ul class="limit-items">
-          <li>No atomic commits</li>
-          <li>Readers can see half-written data</li>
-        </ul>
-      </div>
-      <div class="limit limit-2 at" style="left: 1000px; top: 310px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Performance</p></div>
-        <ul class="limit-items">
-          <li>Folder listings are slow on object stores</li>
-          <li>Stats sit in file footers or a strained metastore</li>
-          <li>A rename on S3 is a copy and a delete</li>
-        </ul>
-      </div>
-      <div class="limit limit-3 at" style="left: 120px; top: 650px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Flexibility</p></div>
-        <ul class="limit-items">
-          <li>Partitions are fixed folder names</li>
-          <li>Changing partitioning rewrites the table</li>
-          <li>Schema changes depend on the file format</li>
-        </ul>
-      </div>
-      <div class="limit limit-4 at" style="left: 1000px; top: 650px">
-        <div class="limit-rule"></div>
-        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">History</p></div>
-        <ul class="limit-items">
-          <li>No versions of the table</li>
-          <li>No time travel or rollback</li>
-        </ul>
-      </div>
-      <aside class="notes">
-        <p>These are the classic limits of that layout, grouped into four themes, one per press.</p>
-        <p>Correctness: a write is just files landing in folders, with no atomic commit, so a reader can see half of a job’s output and two writers can step on each other.</p>
-        <p>Performance: listing folders on object storage is slow and paged, and column statistics sit in each file’s footer or in a metastore that strains under many partitions. Object stores also have no real rename, so a job that commits by renaming its output copies every file.</p>
-        <p>Flexibility: partitions are literal folder names, so going from daily to hourly partitions rewrites the whole table, and schema changes behave differently per file format, so renaming or dropping a column can misread old files.</p>
-        <p>History: the folders hold only the current state, so there is no time travel, no rollback and no record of what changed.</p>
-        <p>Part 3 shows how Iceberg answers each one, and you’ll use its history in notebook 03.</p>
-      </aside>
-    </section>
-
-    <!-- 12. What we needed =========================================================== -->
-    <section class="slide" data-id="needs" data-title="What we needed" data-layout="waterline" style="--waterline-y: 580px">
-      <h1>What we needed</h1>
-      <!-- Above the water, what people using the table get; below it, how storage must work. -->
-      <p class="needs-row at" style="top: 362px">Commit changes atomically</p>
-      <p class="needs-row at" style="top: 452px">Keep the table’s history</p>
-      <p class="needs-row at" style="top: 652px">Track files in metadata, not folder listings</p>
-      <p class="needs-row at" style="top: 742px">Scale on object storage</p>
-      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="needs-label">
-        <title id="needs-label">A table above the waterline and its data files below it, with an empty dashed box between them: the layer that should track the files is still missing.</title>
-        <text class="d-label is-quiet is-end" x="1266" y="566">one table</text>
-        <use href="#g-table" x="1290" y="476" width="220" height="104"/>
-        <path class="needs-link" d="M1400,592 V636"/>
-        <rect class="needs-gap" x="1200" y="644" width="400" height="88" rx="14"/>
-        <text class="d-label is-quiet is-middle" x="1400" y="697">a layer that tracks the files</text>
-        <path class="needs-link" d="M1400,740 V780"/>
-        <use href="#g-file" class="file" x="1213" y="792" width="44" height="56"/>
-        <use href="#g-file" class="file" x="1279" y="792" width="44" height="56"/>
-        <use href="#g-file" class="file" x="1345" y="792" width="44" height="56"/>
-        <use href="#g-file" class="file" x="1411" y="792" width="44" height="56"/>
-        <use href="#g-file" class="file" x="1477" y="792" width="44" height="56"/>
-        <use href="#g-file" class="file" x="1543" y="792" width="44" height="56"/>
+    <!-- 12. A table is a tree of files ======================================================== -->
+    <section class="slide" data-id="table-format" data-title="The fix: a list of the table’s files" data-layout="content">
+      <h1>The fix: a list of the table’s files</h1>
+      <p class="body quiet at" style="left: 120px; top: 212px">The same table with one thing added: a metadata file that lists every data file.</p>
+      <!-- The previous slide's drawing with one thing added: a metadata file at the root that
+           lists every file. Each row answers the problem that sat on the same row there. -->
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="tf-label">
+        <title id="tf-label">The same orders table with a table format: a metadata file at the root lists every data file. A query reads that list. In day 1 the old file is kept next to the new one. The partitioning is recorded in the list. In day 3 four new files are added in one commit.</title>
+        <g class="fold-tree">
+          <line class="pointer" x1="148" y1="372" x2="148" y2="720"/>
+          <line class="pointer" x1="148" y1="460" x2="184" y2="460"/>
+          <use href="#g-folder" class="file is-meta" x="192" y="441" width="46" height="37"/>
+          <text class="d-label mono" x="252" y="469">day=01/</text>
+          <line class="pointer" x1="148" y1="590" x2="184" y2="590"/>
+          <use href="#g-folder" class="file is-meta" x="192" y="571" width="46" height="37"/>
+          <text class="d-label mono" x="252" y="599">day=02/</text>
+          <line class="pointer" x1="148" y1="720" x2="184" y2="720"/>
+          <use href="#g-folder" class="file is-meta" x="192" y="701" width="46" height="37"/>
+          <text class="d-label mono" x="252" y="729">day=03/</text>
+          <use href="#g-file" class="file" x="400" y="430" width="48" height="61"/><use href="#g-file" class="file" x="466" y="430" width="48" height="61"/>
+          <use href="#g-file" class="file" x="400" y="560" width="48" height="61"/><use href="#g-file" class="file" x="466" y="560" width="48" height="61"/><use href="#g-file" class="file" x="532" y="560" width="48" height="61"/>
+          <use href="#g-file" class="file" x="400" y="690" width="48" height="61"/>
+        </g>
+        <g class="tf-root">
+          <use href="#g-meta" class="file is-new" x="120" y="298" width="56" height="71"/>
+          <text class="d-label mono is-strong" x="194" y="344">orders</text>
+        </g>
+        <g class="fold-history">
+          <use href="#g-file" class="file is-new" x="532" y="430" width="48" height="61"/>
+          <use href="#g-file" class="file is-locked tf-old" x="610" y="430" width="48" height="61"/>
+          <text class="d-label is-quiet" x="680" y="469">old file kept</text>
+        </g>
+        <g class="fold-layout">
+          <text class="d-label is-quiet" x="610" y="599">folder names no longer matter</text>
+        </g>
+        <g class="fold-write">
+          <rect class="tf-batch" x="456" y="680" width="266" height="81" rx="12"/>
+          <use href="#g-file" class="file is-new" x="466" y="690" width="48" height="61"/>
+          <use href="#g-file" class="file is-new" x="532" y="690" width="48" height="61"/>
+          <use href="#g-file" class="file is-new" x="598" y="690" width="48" height="61"/>
+          <use href="#g-file" class="file is-new" x="664" y="690" width="48" height="61"/>
+          <text class="d-label is-quiet" x="744" y="729">one commit</text>
+        </g>
       </svg>
+      <p class="open-note fold-list at" style="left: 400px; top: 320px">table metadata: one list of every file</p>
+      <div class="fold-note fold-note-1 at" style="top: 293px">
+        <svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+        <div><p class="item-name">Fast to plan</p><p class="item-line">A query reads the list instead of listing folders</p></div>
+      </div>
+      <div class="fold-note fold-note-2 at" style="top: 418px">
+        <svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+        <div><p class="item-name">History kept</p><p class="item-line">Old files stay listed in older versions: undo, time travel</p></div>
+      </div>
+      <div class="fold-note fold-note-3 at" style="top: 548px">
+        <svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+        <div><p class="item-name">Flexible layout</p><p class="item-line">Partitioning is recorded in the list and can change</p></div>
+      </div>
+      <div class="fold-note fold-note-4 at" style="top: 678px">
+        <svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+        <div><p class="item-name">Safe writes</p><p class="item-line">New files are invisible until one atomic commit</p></div>
+      </div>
+      <p class="body bottom-line at">Same files in the same storage. The table is now what the list says it is.</p>
       <aside class="notes">
-        <p>So this is what a new table format had to do.</p>
-        <p>Above the water, for the people using the table: commit atomically, so readers see all of a change or none of it, and keep history, so you can query an older version or roll back a mistake.</p>
-        <p>Below the water: track every data file in metadata instead of listing folders, which also lets partitions and schemas live in metadata rather than in folder names. And scale on object storage, with no renames, no listings and statistics kept next to the file list.</p>
-        <p>The dashed box is the missing piece, a metadata layer between the table and its files, and Part 3 fills it in.</p>
-        <p>You’ll see that layer for real in notebook 01, in the table’s metadata folder.</p>
+        <p>This is the same table as on the last slide, with one thing added: a metadata file that lists every data file in the table. That list is what a table format is. Each row answers the problem that sat on it a moment ago.</p>
+        <p>Fast to plan: the engine reads the list instead of listing folders. The list also carries statistics for each file, so a query can skip files without opening them.</p>
+        <p>History kept: a change writes a new file and a new version of the list. The old file stays where it is, still listed by the older version, so you can roll back or query the table as it was.</p>
+        <p>Flexible layout: the partitioning is recorded in the metadata, not in folder names, so it can change later without rewriting old data, and queries do not need to know it.</p>
+        <p>Safe writes: a job can write as many files as it likes, and no reader sees them until the list is replaced in one atomic commit. Readers get all of the batch or none of it.</p>
+        <p>The data files are still plain Parquet in your storage. The next slide shows how the list is actually stored.</p>
       </aside>
     </section>
-
-    <!-- 13. Part 3 divider ============================================================ -->
-    <section class="slide" data-id="part-3" data-title="Part 3: How Iceberg works" data-layout="divider">
-      <div class="waterline divider-water"><p class="divider-sub">The files and metadata under every table</p></div>
-      <p class="divider-part">Part 3</p>
-      <h1>How Iceberg works</h1>
-      <aside class="notes">
-        <p>Part 3 is the deep dive and the longest part of the talk: what happens under the water of an Iceberg table.</p>
-        <p>First we build the tree of files behind one table, see which engines and file formats sit around it, and look at what that design buys you.</p>
-        <p>Then we watch snapshots at work, with readers and writers sharing one table and two writers committing at once. After that come the features built on top, such as changing rows, time travel and schema evolution.</p>
-        <p>This is the part the lab practises most, in notebooks 01 and 03.</p>
-      </aside>
-    </section>
-
-    <!-- 14. A table is a tree of files (the waterline tree) =========================== -->
     <section class="slide" data-id="waterline-tree" data-title="A table is a tree of files" data-layout="waterline" style="--waterline-y: 420px">
       <h1>A table is a tree of files</h1>
+      <p class="body quiet at" style="left: 120px; top: 200px">Zooming in on the list from the last slide: it is a small tree.</p>
       <!-- The tree is drawn by slides/14-waterline-tree.js from one geometry table: layer labels on
            the margin, the catalog above the water, then metadata file, manifest list, manifests
            and data files below it; a second commit adds a new branch and swings the pointer. -->
       <svg class="stage-svg wt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="wt-label">
-        <title id="wt-label">An Iceberg table as a tree of files. Above the water, the catalog holds the table name db.events and a pointer to its current metadata file. Below the water, the metadata file v1.metadata.json holds snapshot S0, which points to a manifest list; the manifest list points to two manifests, and each manifest lists three Parquet data files. A second commit writes three new data files, a new manifest, a new manifest list that reuses the two old manifests, and v2.metadata.json with snapshots S0 and S1. The catalog pointer then swings from v1 to v2. The old files stay.</title>
+        <title id="wt-label">An Iceberg table as a tree of files. Above the water, the catalog holds the table name db.orders and a pointer to its current metadata file. Below the water, the metadata file v1.metadata.json holds snapshot S0, which points to a manifest list; the manifest list points to two manifests, and each manifest lists three Parquet data files. A second commit writes three new data files, a new manifest, a new manifest list that reuses the two old manifests, and v2.metadata.json with snapshots S0 and S1. The catalog pointer then swings from v1 to v2. The old files stay.</title>
         <g class="wt-labels"></g>
         <g class="wt-nodes"></g>
         <g class="wt-lines"></g>
         <g class="wt-dots"></g>
       </svg>
       <aside class="notes">
-        <p>This is what sits under the water of one Iceberg table, built from the top down in the order an engine reads it.</p>
-        <p>The catalog, which is the Iceberg REST catalog in the lab, stores only the table’s name and a pointer to its current metadata file. That metadata file is JSON: it holds the schema, the partitioning and the list of snapshots. Each snapshot points to a manifest list, which names the manifests that make up that version of the table. Each manifest lists data files with their partition values, row counts and column statistics, and the data files themselves are plain Parquet.</p>
-        <p>The last press is a second commit, and the writer works from the bottom up: new data files, a new manifest and a new manifest list that reuses the two old manifests, then it asks the catalog to commit. The catalog writes v2.metadata.json, which lists both snapshots, and swaps its one pointer from v1 to v2 in a single atomic step. Nothing old is changed or deleted, which is what makes time travel possible.</p>
-        <p>In notebook 01 you’ll find these files in the storage console, in the table’s metadata folder, ending in .metadata.json and .avro; in notebook 03 you’ll read an older snapshot.</p>
+        <p>This is how the list of files from the last slide is actually stored: not one big file but a small tree, built here from the top down in the order an engine reads it. The animation repeats, so you can talk over it.</p>
+        <p>The catalog stores only the table’s name and a pointer to its current metadata file. That metadata file holds the schema, the partitioning and the list of snapshots. Each snapshot points to a manifest list, which names the manifests that make up that version of the table. Each manifest lists data files with their partition values, row counts and column statistics. The data files themselves are plain Parquet.</p>
+        <p>The last stage is a second commit, and the writer works from the bottom up: new data files, a new manifest and a new manifest list that reuses the two old manifests. Then the catalog swaps its one pointer from the old metadata file to the new one, in a single atomic step.</p>
+        <p>Nothing old is changed or deleted. That is what makes atomic commits and time travel possible, and it is also why tables need cleaning up later.</p>
       </aside>
     </section>
 
-    <!-- 15. One format, many engines ================================================== -->
-    <section class="slide" data-id="engines-stack" data-title="One format, many engines" data-layout="waterline" style="--waterline-y: 560px">
-      <h1>One format, many engines</h1>
-      <!-- Static: one picture of one idea. The table format rests on the waterline; engines use it
-           from above, and the files and storage it organises sit below. -->
-      <p class="item-name stack-label at" style="top: 321px">Engines</p>
-      <p class="item-name stack-label at" style="top: 493px">Table format</p>
-      <p class="item-name stack-label at" style="top: 648px">File formats</p>
-      <p class="item-name stack-label at" style="top: 802px">Storage</p>
-      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="stack-label">
-        <title id="stack-label">A stack. Engines on top: Spark, Trino, Flink, Hive, DuckDB and PyIceberg all point to one layer resting on the waterline, the Apache Iceberg table format. Below the water: the file formats Parquet, Avro and ORC, and the storage underneath: S3-compatible object stores, HDFS, Azure ADLS and Google Cloud Storage.</title>
-        <g class="stack-links">
-          <line class="pointer" x1="627" y1="370" x2="627" y2="466"/><circle class="pointer-dot" cx="627" cy="466" r="6"/>
-          <line class="pointer" x1="840" y1="370" x2="840" y2="466"/><circle class="pointer-dot" cx="840" cy="466" r="6"/>
-          <line class="pointer" x1="1053" y1="370" x2="1053" y2="466"/><circle class="pointer-dot" cx="1053" cy="466" r="6"/>
-          <line class="pointer" x1="1267" y1="370" x2="1267" y2="466"/><circle class="pointer-dot" cx="1267" cy="466" r="6"/>
-          <line class="pointer" x1="1480" y1="370" x2="1480" y2="466"/><circle class="pointer-dot" cx="1480" cy="466" r="6"/>
-          <line class="pointer" x1="1693" y1="370" x2="1693" y2="466"/><circle class="pointer-dot" cx="1693" cy="466" r="6"/>
-        </g>
-        <rect class="stack-format" x="520" y="466" width="1280" height="94" rx="14"/>
-        <text class="stack-format-name" x="1160" y="525">Apache Iceberg</text>
-        <g class="stack-files">
-          <use href="#g-file" class="file" x="601" y="635" width="52" height="66"/>
-          <text class="d-label is-big" x="673" y="677">Parquet</text>
-          <use href="#g-file" class="file" x="1027" y="635" width="52" height="66"/>
-          <text class="d-label is-big" x="1099" y="677">Avro</text>
-          <use href="#g-file" class="file" x="1454" y="635" width="52" height="66"/>
-          <text class="d-label is-big" x="1526" y="677">ORC</text>
-        </g>
-        <rect class="stack-store" x="520" y="776" width="1280" height="92" rx="14"/>
-        <path class="d-rule" d="M840,796 V848 M1160,796 V848 M1480,796 V848"/>
-        <text class="d-label is-big is-middle" x="680" y="831">S3-compatible</text>
-        <text class="d-label is-big is-middle" x="1000" y="831">HDFS</text>
-        <text class="d-label is-big is-middle" x="1320" y="831">Azure ADLS</text>
-        <text class="d-label is-big is-middle" x="1640" y="831">Google Cloud Storage</text>
+    <!-- 13. Snapshots, readers and writers ==================================================== -->
+    <section class="slide" data-id="snapshots" data-title="Snapshots, readers and writers" data-layout="waterline" style="--waterline-y: 520px">
+      <h1>Readers keep the snapshot they started with</h1>
+      <p class="body quiet at" style="left: 120px; top: 212px">Every commit adds a snapshot: one complete version of the table. Older ones stay.</p>
+      <!-- People and engines above the water, snapshots (metadata) below it. Nodes, links,
+           pointers and the moving "current" marker are drawn by slides/17-snapshots.js. -->
+      <svg class="stage-svg sn-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="sn-label">
+        <title id="sn-label">A row of snapshots S1 to S5 below the water, S5 marked current. Reader 1 reads the older snapshot S3 and Reader 2 reads S5. A writer prepares S6, dashed and not visible yet. The commit makes S6 solid and moves the current marker from S5 to S6, while both readers stay on the snapshots they started with.</title>
+        <g class="sn-links"></g>
+        <g class="sn-nodes"></g>
+        <g class="sn-pointers"></g>
+        <g class="sn-marks"></g>
       </svg>
-      <span class="chip stack-chip at" style="left: 627px; top: 322px">Spark</span>
-      <span class="chip stack-chip at" style="left: 840px; top: 322px">Trino</span>
-      <span class="chip stack-chip at" style="left: 1053px; top: 322px">Flink</span>
-      <span class="chip stack-chip at" style="left: 1267px; top: 322px">Hive</span>
-      <span class="chip stack-chip at" style="left: 1480px; top: 322px">DuckDB</span>
-      <span class="chip stack-chip at" style="left: 1693px; top: 322px">PyIceberg</span>
-      <p class="item-line bottom-line at">Created at Netflix, an Apache top-level project since 2020.</p>
+      <span class="chip sn-chip sn-chip-r1 at" style="left: 820px; top: 370px">Reader 1</span>
+      <span class="chip sn-chip sn-chip-r2 at" style="left: 1340px; top: 370px">Reader 2</span>
+      <span class="chip sn-chip sn-chip-w at" style="left: 1600px; top: 370px">Writer</span>
+      <p class="body bottom-line at">Each snapshot lists every file in the table at that moment.</p>
       <aside class="notes">
-        <p>Iceberg is a specification for how a table’s files are organised. It is not an engine and not a storage system, which is why it sits in the middle of this stack.</p>
-        <p>Netflix created it around 2017 to fix the problems we saw in Part 2, gave it to the Apache Software Foundation in 2018, and it has been a top-level Apache project since 2020.</p>
-        <p>On top, many engines read and write Iceberg tables, among them Spark, Trino, Flink, Hive, DuckDB and PyIceberg, a Python library. Underneath, data files are usually Parquet, with Avro and ORC also supported, and Iceberg’s own manifests are Avro files. The files can live in any S3-compatible object store, in HDFS, in Azure ADLS or in Google Cloud Storage.</p>
-        <p>In the lab, Spark and Trino share one table stored in RustFS, an S3-compatible store on your laptop, and notebook 02 puts both engines on that same table.</p>
+        <p>The tree on the last slide had two snapshots, S0 and S1. This slide looks only at that row. A snapshot is the complete list of a table’s files at one moment, and every commit adds one. Here the table has five, and S5 is current.</p>
+        <p>Readers start from the current snapshot and stay on it until their query ends. Reader 1 began when S3 was current, or asked for S3 on purpose with time travel, and Reader 2 is on S5.</p>
+        <p>A writer prepares S6 out of sight: new data files and metadata that no reader can see yet. The commit is one swap of the catalog’s pointer, and S6 becomes current for every query that starts after it.</p>
+        <p>Reader 2 is not disturbed: it finishes on S5, with the files it started with. Nobody waits, and nobody sees half a change. This is the transaction guarantee a plain lake could not give.</p>
       </aside>
     </section>
 
-    <!-- 16. What the design buys you ================================================== -->
+    <!-- 14. Two writers, one commit at a time ================================================= -->
+    <section class="slide" data-id="conflict" data-title="Two writers, one commit at a time" data-layout="content">
+      <h1>Two writers, one commit at a time</h1>
+      <p class="body quiet at" style="left: 120px; top: 212px">Writers do not lock the table. Each prepares its change on the side, then tries to commit it.</p>
+      <!-- Left: the story in four numbered steps. Right: drafts above a local waterline, the
+           table's committed snapshots below it. A draft drops into the chain when it commits.
+           Drawn by slides/18-conflict.js. -->
+      <svg class="stage-svg cf-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="cf-label">
+        <title id="cf-label">Snapshot S1 is current. Writer 1 and Writer 2 each prepare a change based on S1. Writer 1 commits first and its change becomes S2. Writer 2's commit is refused, because it was based on S1 and the table is now at S2. Writer 2 re-applies its change on top of S2 and commits it as S3.</title>
+        <rect x="820" y="560" width="980" height="290" fill="url(#g-water)"/>
+        <line class="waterline-line" x1="820" y1="560" x2="1800" y2="560"/>
+        <g class="cf-links"></g>
+        <g class="cf-nodes"></g>
+        <g class="cf-pointers"></g>
+        <g class="cf-marks"></g>
+      </svg>
+      <p class="open-note at" style="left: 844px; top: 516px">drafts: no reader sees them</p>
+      <p class="open-note at" style="left: 844px; top: 804px">the table: committed snapshots</p>
+      <span class="chip cf-chip cf-chip-w1 at" style="left: 1200px; top: 300px">Writer 1</span>
+      <span class="chip cf-chip cf-chip-w2 at" style="left: 1500px; top: 300px">Writer 2</span>
+      <p class="open-note cf-tag cf-tag-w1 at" style="left: 1200px; top: 476px">based on S1</p>
+      <p class="open-note cf-tag cf-tag-w2 at" style="left: 1500px; top: 476px">based on S1</p>
+      <p class="open-note cf-tag cf-tag-w2b at" style="left: 1500px; top: 476px">based on S2</p>
+      <p class="open-note cf-refused at" style="left: 1612px; top: 414px">refused</p>
+      <div class="cf-step cf-step-1 at" style="top: 300px">
+        <span class="cf-num">1</span>
+        <div><p class="item-name">Both start from S1</p><p class="item-line">Each writer prepares a change on the side</p></div>
+      </div>
+      <div class="cf-step cf-step-2 at" style="top: 430px">
+        <span class="cf-num">2</span>
+        <div><p class="item-name">Writer 1 commits first</p><p class="item-line">Its change becomes S2, now current</p></div>
+      </div>
+      <div class="cf-step cf-step-3 at" style="top: 560px">
+        <span class="cf-num">3</span>
+        <div><p class="item-name">Writer 2 is refused</p><p class="item-line">Based on S1, but the table is at S2</p></div>
+      </div>
+      <div class="cf-step cf-step-4 at" style="top: 690px">
+        <span class="cf-num">4</span>
+        <div><p class="item-name">Writer 2 retries on S2</p><p class="item-line">Its change is re-applied and becomes S3</p></div>
+      </div>
+      <p class="body bottom-line cf-rule at">Only one commit can win at a time. The other one retries; nothing is lost.</p>
+      <aside class="notes">
+        <p>The last slide had one writer. This one has two at the same moment, and it loops, so you can talk over it.</p>
+        <p>Writers do not lock the table. Each one works from the snapshot that was current when it started, which is called optimistic concurrency. Here both writers start from S1, and their drafts sit above the line where no reader can see them.</p>
+        <p>Writer 1 finishes first, and the catalog swaps the table’s pointer from S1 to S2. Writer 2 then asks the catalog to commit on top of S1, but the current snapshot is now S2, so the catalog refuses. That check-and-swap in one step is what keeps commits atomic.</p>
+        <p>Writer 2 does not start over: it checks that Writer 1’s changes do not clash with its own, re-applies its changes on top of S2, reusing the data files it already wrote, and commits S3.</p>
+        <p>Two appends never clash, so a retry like this succeeds. If both writers rewrote the same data files, the check fails and the second job must be rerun. Keep this in mind for the tradeoffs: it works well for a few large writes and badly for many small ones.</p>
+      </aside>
+    </section>
+
+    <!-- 15. What the design buys you ========================================================== -->
     <section class="slide" data-id="design-callouts" data-title="What the design buys you" data-layout="waterline" style="--waterline-y: 420px">
       <h1>What the design buys you</h1>
+      <p class="body quiet at" style="left: 120px; top: 196px">The same tree again. Each layer brings one practical benefit.</p>
       <!-- The compact tree (same layers and heights as slide 14) is drawn by
            slides/16-design-callouts.js; each callout's leader is laid out from its measured box. -->
       <svg class="stage-svg dc-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="dc-label">
@@ -640,385 +745,260 @@
         <p class="item-line">Open files that any Iceberg engine can read</p>
       </div>
       <aside class="notes">
-        <p>Each layer of the tree buys you something, one per press.</p>
-        <p>The catalog keeps a single pointer per table, so there are no partition lists in a metastore to strain as tables grow. The metadata file keeps the snapshots, so every reader works on one complete version of the table, and the older snapshots give you time travel.</p>
-        <p>The manifest list records the range of partition values in each manifest, so a query that filters on the partition column skips whole manifests. Each manifest then records statistics for every data file, such as its row count and the smallest and largest value of each column, so the query skips data files without opening them.</p>
-        <p>Underneath, the data is plain Parquet, readable by any engine that speaks Iceberg.</p>
-        <p>In notebook 02, Trino lists the table’s files and snapshots from this metadata alone, without opening a single data file.</p>
+        <p>This is the tree from three slides ago, now with what each layer is good for. The callouts appear one by one.</p>
+        <p>The catalog keeps a single pointer per table, so there are no partition lists to strain a metastore as tables grow. The metadata file keeps the snapshots, so every reader works on one complete version of the table, and the older snapshots give you time travel and rollback.</p>
+        <p>The manifest list records the range of partition values in each manifest, so a query that filters on the partition column skips whole manifests. Each manifest records statistics for every data file, such as the smallest and largest value of each column, so the query skips data files without opening them.</p>
+        <p>The schema and the partitioning also live in this metadata, which is why a column can be renamed, or the partitioning changed, without rewriting data. Underneath, the data is plain Parquet that any engine can read.</p>
       </aside>
     </section>
 
-    <!-- 17. Snapshots, readers and writers ============================================ -->
-    <section class="slide" data-id="snapshots" data-title="Snapshots, readers and writers" data-layout="waterline" style="--waterline-y: 520px">
-      <h1>Readers keep the snapshot they started with</h1>
-      <!-- People and engines above the water, snapshots (metadata) below it. Nodes, links,
-           pointers and the moving "current" marker are drawn by slides/17-snapshots.js. -->
-      <svg class="stage-svg sn-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="sn-label">
-        <title id="sn-label">A row of snapshots S1 to S5 below the water, S5 marked current. Reader 1 reads the older snapshot S3 and Reader 2 reads S5. A writer prepares S6, dashed and not visible yet. The commit makes S6 solid and moves the current marker from S5 to S6, while both readers stay on the snapshots they started with.</title>
-        <g class="sn-links"></g>
-        <g class="sn-nodes"></g>
-        <g class="sn-pointers"></g>
-        <g class="sn-marks"></g>
+    <!-- 16. One copy, many workloads ========================================================== -->
+    <section class="slide" data-id="one-copy" data-title="One copy, many workloads" data-layout="content">
+      <h1>One copy, many workloads</h1>
+      <p class="body quiet at" style="left: 120px; top: 212px">The opposite of the two-system picture: every kind of work uses the same table.</p>
+      <!-- One table in the middle: what people see above its waterline, its files below. Work
+           that writes comes in from the left, work that reads goes out to the right. The files
+           that change are drawn by slides/07-one-copy.js. -->
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="oc-label">
+        <title id="oc-label">One Iceberg table in the middle, shown as a table above a waterline and its Parquet files below. On the left, streaming ingest and batch pipelines write to it and table maintenance rewrites its files. On the right, SQL and BI, machine learning and ad-hoc analysis read the same table.</title>
+        <rect class="lh-box" x="740" y="300" width="440" height="420" rx="16"/>
+        <path d="M740,524 H1180 V704 Q1180,720 1164,720 H756 Q740,720 740,704 Z" fill="url(#g-water)"/>
+        <line class="waterline-line" x1="740" y1="524" x2="1180" y2="524"/>
+        <rect class="oc-frame" x="740" y="300" width="440" height="420" rx="16"/>
+        <text class="d-label is-big mono is-strong" x="772" y="350">orders</text>
+        <use href="#g-table" class="oc-table" x="772" y="372" width="376" height="120"/>
+        <g class="oc-base">
+          <use href="#g-file" class="file" x="772" y="574" width="44" height="56"/>
+          <use href="#g-file" class="file" x="838" y="574" width="44" height="56"/>
+          <use href="#g-file" class="file" x="904" y="574" width="44" height="56"/>
+          <use href="#g-file" class="file" x="970" y="574" width="44" height="56"/>
+          <use href="#g-file" class="file" x="1036" y="574" width="44" height="56"/>
+          <use href="#g-file" class="file" x="1102" y="574" width="44" height="56"/>
+          <use href="#g-file" class="file" x="772" y="646" width="44" height="56"/>
+          <use href="#g-file" class="file" x="838" y="646" width="44" height="56"/>
+          <use href="#g-file" class="file" x="904" y="646" width="44" height="56"/>
+        </g>
+        <g class="oc-files"></g>
+        <g class="oc-link oc-link-1"><path class="arrow" d="M572,370 H712"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(728 370) rotate(0)"/></g>
+        <g class="oc-link oc-link-2"><path class="arrow" d="M572,510 H712"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(728 510) rotate(0)"/></g>
+        <g class="oc-link oc-link-3"><path class="arrow" d="M588,650 H712"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(728 650) rotate(0)"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(572 650) rotate(180)"/></g>
+        <g class="oc-link oc-link-4"><path class="arrow" d="M1192,370 H1332"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1348 370) rotate(0)"/></g>
+        <g class="oc-link oc-link-5"><path class="arrow" d="M1192,510 H1332"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1348 510) rotate(0)"/></g>
+        <g class="oc-link oc-link-6"><path class="arrow" d="M1192,650 H1332"/><path class="arrow-head" d="M-16,-9 L0,0 L-16,9 Z" transform="translate(1348 650) rotate(0)"/></g>
       </svg>
-      <span class="chip sn-chip sn-chip-r1 at" style="left: 820px; top: 370px">Reader 1</span>
-      <span class="chip sn-chip sn-chip-r2 at" style="left: 1340px; top: 370px">Reader 2</span>
-      <span class="chip sn-chip sn-chip-w at" style="left: 1600px; top: 370px">Writer</span>
-      <p class="body bottom-line at">Each snapshot lists every file in the table at that moment.</p>
+      <p class="open-note at" style="left: 962px; top: 325px">one Iceberg table</p>
+      <p class="open-note at" style="left: 772px; top: 532px">its Parquet files</p>
+      <p class="open-note oc-tag oc-tag-1 at" style="left: 650px; top: 326px">writes</p>
+      <p class="open-note oc-tag oc-tag-2 at" style="left: 650px; top: 466px">writes</p>
+      <p class="open-note oc-tag oc-tag-3 at" style="left: 650px; top: 606px">rewrites</p>
+      <p class="open-note oc-tag oc-tag-4 at" style="left: 1270px; top: 326px">reads</p>
+      <p class="open-note oc-tag oc-tag-5 at" style="left: 1270px; top: 466px">reads</p>
+      <p class="open-note oc-tag oc-tag-6 at" style="left: 1270px; top: 606px">reads</p>
+      <div class="oc-card oc-card-1 oc-in at" style="left: 120px; top: 320px">
+        <svg viewBox="0 0 56 56" aria-hidden="true"><rect class="oc-ico-tile" width="56" height="56" rx="14"/><path class="oc-ico" d="M12,19 q5,-7 10,0 t10,0 t10,0 M12,29 q5,-7 10,0 t10,0 t10,0 M12,39 q5,-7 10,0 t10,0 t10,0"/></svg>
+        <div><p class="oc-name">Streaming ingest</p><p class="oc-eng">Flink</p></div>
+      </div>
+      <div class="oc-card oc-card-2 oc-in at" style="left: 120px; top: 460px">
+        <svg viewBox="0 0 56 56" aria-hidden="true"><rect class="oc-ico-tile" width="56" height="56" rx="14"/><rect class="oc-ico" x="13" y="13" width="30" height="8" rx="2.5"/><rect class="oc-ico" x="13" y="24" width="30" height="8" rx="2.5"/><rect class="oc-ico" x="13" y="35" width="30" height="8" rx="2.5"/></svg>
+        <div><p class="oc-name">Batch pipelines</p><p class="oc-eng">Spark</p></div>
+      </div>
+      <div class="oc-card oc-card-3 oc-in at" style="left: 120px; top: 600px">
+        <svg viewBox="0 0 56 56" aria-hidden="true"><rect class="oc-ico-tile" width="56" height="56" rx="14"/><rect class="oc-ico" x="11" y="13" width="8" height="8" rx="2"/><rect class="oc-ico" x="11" y="24" width="8" height="8" rx="2"/><rect class="oc-ico" x="11" y="35" width="8" height="8" rx="2"/><path class="oc-ico" d="M23,28 H30 M27,24.5 L30.5,28 L27,31.5"/><rect class="oc-ico" x="34" y="17" width="12" height="22" rx="2.5"/></svg>
+        <div><p class="oc-name">Table maintenance</p><p class="oc-eng">Spark</p></div>
+      </div>
+      <div class="oc-card oc-card-4 oc-out at" style="left: 1360px; top: 320px">
+        <svg viewBox="0 0 56 56" aria-hidden="true"><rect class="oc-ico-tile" width="56" height="56" rx="14"/><path class="oc-ico is-bar" d="M16,41 V31 M24,41 V21 M32,41 V27 M40,41 V15"/></svg>
+        <div><p class="oc-name">SQL and BI</p><p class="oc-eng">Trino</p></div>
+      </div>
+      <div class="oc-card oc-card-5 oc-out at" style="left: 1360px; top: 460px">
+        <svg viewBox="0 0 56 56" aria-hidden="true"><rect class="oc-ico-tile" width="56" height="56" rx="14"/><path class="oc-ico" d="M16,38 L28,19 L41,31 M16,38 L41,31"/><circle class="oc-dot" cx="16" cy="38" r="4.5"/><circle class="oc-dot" cx="28" cy="19" r="4.5"/><circle class="oc-dot" cx="41" cy="31" r="4.5"/></svg>
+        <div><p class="oc-name">ML and data science</p><p class="oc-eng">Python</p></div>
+      </div>
+      <div class="oc-card oc-card-6 oc-out at" style="left: 1360px; top: 600px">
+        <svg viewBox="0 0 56 56" aria-hidden="true"><rect class="oc-ico-tile" width="56" height="56" rx="14"/><circle class="oc-ico" cx="25" cy="25" r="10"/><path class="oc-ico" d="M32.5,32.5 L42,42"/></svg>
+        <div><p class="oc-name">Ad-hoc analysis</p><p class="oc-eng">DuckDB</p></div>
+      </div>
+      <p class="body bottom-line at">One copy of the data: no exports, and no second system to keep in sync.</p>
       <aside class="notes">
-        <p>A snapshot is the complete list of a table’s files at one moment, and every commit adds one. Here the table has five, and S5 is current.</p>
-        <p>Readers start from the current snapshot and stay on it until their query ends. Reader 1 began when S3 was current, or asked for S3 on purpose with time travel, and Reader 2 is on S5.</p>
-        <p>A writer prepares S6 out of sight: new data files and metadata that no reader can see yet. The commit is one swap of the catalog’s pointer, and S6 becomes current for every query that starts after it.</p>
-        <p>Reader 2 is not disturbed: it finishes on S5, with the files it started with, so nobody waits and nobody sees half a change. You’ll list these snapshots and read an older one in notebook 03, from Spark and from Trino.</p>
+        <p>This is the payoff, and the answer to the two-system picture from Part 1: one copy of the data serves every kind of work. The table in the middle is the one we just took apart: what people query above the line, its Parquet files below.</p>
+        <p>Work that writes comes in from the left. Streaming and batch jobs add new files, shown in amber: in this deck amber always marks something that just changed.</p>
+        <p>Work that reads goes out to the right. SQL engines, notebooks and a laptop tool like DuckDB read those same files, with no export and no second copy in between.</p>
+        <p>Even housekeeping runs on the same table: maintenance jobs rewrite many small files into one larger file while readers keep working.</p>
+        <p>The engine names are examples. The point of the open format is that each job can use the engine that suits it.</p>
       </aside>
     </section>
 
-    <!-- 18. Commit conflict and retry ================================================= -->
-    <section class="slide" data-id="conflict" data-title="Two writers, one commit at a time" data-layout="waterline" style="--waterline-y: 480px">
-      <h1>Two writers, one commit at a time</h1>
-      <!-- Both writers build on S1 (the fork). Writer 1 commits S2; Writer 2's swap fails, it
-           re-applies its changes on S2 (its parent link moves) and commits S3. Drawn by
-           slides/18-conflict.js. -->
-      <svg class="stage-svg cf-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="cf-label">
-        <title id="cf-label">Snapshot S1 is current. Writer 1 and Writer 2 both build a new snapshot on top of S1. Writer 1 commits first, so its S2 becomes current. Writer 2's commit fails, because it expected S1 and found S2. Writer 2 re-applies its changes on top of S2 and commits them as S3.</title>
-        <g class="cf-links"></g>
-        <g class="cf-nodes"></g>
-        <g class="cf-pointers"></g>
-        <g class="cf-marks"></g>
+    <!-- 17. Part 3 divider ==================================================================== -->
+    <section class="slide" data-id="part-choose" data-title="Part 3: Should you build one?" data-layout="divider">
+      <div class="waterline divider-water"><p class="divider-sub">How it differs, when it fits and what it costs</p></div>
+      <p class="divider-part">Part 3</p>
+      <h1>Should you build one?</h1>
+      <aside class="notes">
+        <p>Part 3 is the practical one. You now know what a lakehouse is and how it works; the question is whether you should use one.</p>
+        <p>We put the three architectures side by side, look at who runs what, go through the signs that a lakehouse fits and the signs that it does not, and finish with the costs.</p>
+      </aside>
+    </section>
+
+    <!-- 18. Side by side ====================================================================== -->
+    <section class="slide" data-id="compare" data-title="Warehouse, lake and lakehouse side by side" data-layout="content">
+      <h1>Warehouse, lake and lakehouse side by side</h1>
+      <!-- Three small pictures as column heads, then six questions answered with marks: a tick,
+           a cross, or an amber dash for "partly". slides/19-compare.js reveals a column at a time. -->
+      <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="cmp-label">
+        <title id="cmp-label">A scorecard. The data warehouse has transactions, an enforced schema, fast SQL and little to run, but not cheap storage for any data or open files. The data lake is the reverse. The lakehouse has the first four, and partly the last two: fast SQL needs tuning, and it is little to run only if it is managed.</title>
+        <rect class="cmp-house" x="1410" y="236" width="380" height="712" rx="20"/>
+        <g class="cmp-pic">
+          <rect class="lh-box" x="680" y="274" width="240" height="112" rx="14"/>
+          <use href="#g-table" x="704" y="292" width="192" height="76"/>
+          <rect x="1080" y="300" width="240" height="86" fill="url(#g-water)"/>
+          <line class="waterline-line" x1="1080" y1="300" x2="1320" y2="300"/>
+          <use href="#g-file" class="file" x="1108" y="322" width="30" height="38" transform="rotate(-10 1123 341)"/><use href="#g-file" class="file" x="1152" y="314" width="30" height="38" transform="rotate(7 1167 333)"/><use href="#g-file" class="file" x="1196" y="326" width="30" height="38" transform="rotate(-5 1211 345)"/><use href="#g-file" class="file" x="1240" y="316" width="30" height="38" transform="rotate(11 1255 335)"/><use href="#g-file" class="file" x="1282" y="324" width="30" height="38" transform="rotate(-7 1297 343)"/>
+          <rect class="lh-box" x="1480" y="274" width="240" height="112" rx="14"/>
+          <path d="M1480,336 H1720 V372 Q1720,386 1706,386 H1494 Q1480,386 1480,372 Z" fill="url(#g-water)"/>
+          <line class="waterline-line" x1="1480" y1="336" x2="1720" y2="336"/>
+          <rect class="oc-frame" x="1480" y="274" width="240" height="112" rx="14"/>
+          <use href="#g-table" x="1504" y="286" width="192" height="40"/>
+          <use href="#g-file" class="file" x="1504" y="346" width="26" height="33"/><use href="#g-file" class="file" x="1545" y="346" width="26" height="33"/><use href="#g-file" class="file" x="1587" y="346" width="26" height="33"/><use href="#g-file" class="file" x="1628" y="346" width="26" height="33"/><use href="#g-file" class="file" x="1670" y="346" width="26" height="33"/>
+        </g>
+        <line class="d-rule" x1="120" y1="482" x2="1800" y2="482"/>
+        <line class="d-rule" x1="120" y1="556" x2="1800" y2="556"/>
+        <line class="d-rule" x1="120" y1="630" x2="1800" y2="630"/>
+        <line class="d-rule" x1="120" y1="704" x2="1800" y2="704"/>
+        <line class="d-rule" x1="120" y1="778" x2="1800" y2="778"/>
+        <line class="d-rule" x1="120" y1="852" x2="1800" y2="852"/>
+        <line class="d-rule" x1="120" y1="926" x2="1800" y2="926"/>
+        <g class="cmp-col cmp-col-1">
+          <svg class="check is-cross" x="778" y="497" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+          <svg class="check is-cross" x="778" y="571" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+          <svg class="check" x="778" y="645" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check" x="778" y="719" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check" x="778" y="793" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check" x="778" y="867" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+        </g>
+        <g class="cmp-col cmp-col-2">
+          <svg class="check" x="1178" y="497" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check" x="1178" y="571" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check is-cross" x="1178" y="645" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+          <svg class="check is-cross" x="1178" y="719" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+          <svg class="check is-cross" x="1178" y="793" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+          <svg class="check is-cross" x="1178" y="867" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg>
+        </g>
+        <g class="cmp-col cmp-col-3">
+          <svg class="check" x="1578" y="497" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check" x="1578" y="571" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check" x="1578" y="645" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check" x="1578" y="719" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg>
+          <svg class="check is-conflict" x="1578" y="793" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M17,28 H39"/></svg>
+          <svg class="check is-conflict" x="1578" y="867" width="44" height="44" viewBox="0 0 56 56"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M17,28 H39"/></svg>
+        </g>
       </svg>
-      <span class="chip cf-chip cf-chip-w1 at" style="left: 820px; top: 330px">Writer 1</span>
-      <span class="chip cf-chip cf-chip-w2 at" style="left: 1220px; top: 330px">Writer 2</span>
-      <p class="body bottom-line cf-rule at">One atomic swap of the catalog pointer decides who wins.</p>
+      <p class="item-name cmp-name at" style="left: 800px">Data warehouse</p>
+      <p class="item-name cmp-name at" style="left: 1200px">Data lake</p>
+      <p class="item-name cmp-name at" style="left: 1600px">Lakehouse</p>
+      <p class="cmp-label at" style="top: 500px">Any kind of data, cheap storage</p>
+      <p class="cmp-label at" style="top: 574px">Open files, many engines</p>
+      <p class="cmp-label at" style="top: 648px">ACID transactions</p>
+      <p class="cmp-label at" style="top: 722px">Enforced schema</p>
+      <p class="cmp-label at" style="top: 796px">Fast SQL and BI</p>
+      <p class="cmp-label at" style="top: 870px">Little to run yourself</p>
+      <p class="open-note cmp-note at" style="left: 1636px; top: 651px">per table</p>
+      <p class="open-note cmp-note at" style="left: 1636px; top: 799px">needs tuning</p>
+      <p class="open-note cmp-note at" style="left: 1636px; top: 873px">if managed</p>
       <aside class="notes">
-        <p>Iceberg uses optimistic concurrency: writers don’t lock the table, and each one works from the snapshot that was current when it started. Here both writers start from S1.</p>
-        <p>Writer 1 finishes first, and the catalog swaps the table’s pointer to the metadata file whose current snapshot is S2. Writer 2 then asks the catalog to commit on top of S1, but the current snapshot is now S2, so the catalog refuses: that check-and-swap in one step is what keeps commits atomic.</p>
-        <p>Writer 2 doesn’t start over: it refreshes, checks that Writer 1’s changes don’t clash with its own, re-applies its changes on top of S2, reusing the data files it already wrote, and commits S3. Two appends never clash, so a retry like this succeeds; if both rewrote or deleted from the same data files (on a copy-on-write table even different rows in one file count), the check fails and the second job must be rerun.</p>
-        <p>These guarantees hold per table: Spark and Trino commit one table at a time. The lab runs one writer at a time, but every commit you make in notebook 03 goes through this same swap.</p>
+        <p>Here are the three architectures on one page, as a scorecard. The columns fill in one at a time.</p>
+        <p>The warehouse is strong on the bottom four rows: transactions, an enforced schema, fast SQL, and a vendor who runs it. It is weak on the top two: storage is expensive and the data sits in the vendor’s format.</p>
+        <p>The lake is the exact reverse: cheap storage for anything, in open files, and none of the guarantees.</p>
+        <p>The lakehouse gets both halves, with three caveats. Transactions are per table: a warehouse gives you a transaction across many tables, and most lakehouse setups do not. Fast SQL is possible but takes tuning and table upkeep. And it is yours to run unless you pay for a managed one.</p>
+        <p>Those amber marks are where the tradeoffs later in this part come from.</p>
       </aside>
     </section>
 
-    <!-- 19. Two ways to change a few rows (copy-on-write and merge-on-read) =========== -->
-    <section class="slide" data-id="cow-mor" data-title="Copy-on-write or merge-on-read" data-layout="waterline" style="--waterline-y: 420px">
-      <h1>Two ways to change a few rows</h1>
-      <!-- Left half: copy-on-write. Right half: merge-on-read. The same data file and the same
-           change (2 of its 6 rows) on both sides; files, rows, labels and pointers are drawn by
-           slides/19-cow-mor.js. Readers sit above the water, files below it. -->
-      <div class="cm-head at" style="left: 120px; top: 250px">
-        <p class="item-name">Copy-on-write</p>
-        <p class="item-line">Spark, as set on the lab’s table</p>
+    <!-- 19. One product or parts you choose =================================================== -->
+    <section class="slide" data-id="assemble" data-title="One product, or parts you choose" data-layout="content">
+      <h1>One product, or parts you choose</h1>
+      <div class="asm-product at">
+        <p class="item-name">Data warehouse</p>
+        <div class="asm-layer">SQL engine</div>
+        <div class="asm-layer">Catalog and access control</div>
+        <div class="asm-layer">Storage format</div>
+        <div class="asm-layer">Storage</div>
+        <p class="item-line">One vendor builds, runs and bills all four</p>
       </div>
-      <div class="cm-head at" style="left: 1080px; top: 250px">
-        <p class="item-name">Merge-on-read</p>
-        <p class="item-line">Spark if the table says so; Trino, for row-level changes</p>
+      <div class="asm-parts at">
+        <p class="item-name">Lakehouse</p>
+        <div class="asm-part"><span class="asm-part-name">Engines</span><span class="chip">Spark</span><span class="chip">Trino</span><span class="chip">Flink</span><span class="chip">DuckDB</span></div>
+        <div class="asm-part"><span class="asm-part-name">Catalog</span><span class="chip">REST catalog</span><span class="chip">Hive Metastore</span><span class="chip">Glue</span><span class="chip">Polaris</span></div>
+        <div class="asm-part"><span class="asm-part-name">Table format</span><span class="chip">Iceberg</span><span class="chip">Delta Lake</span><span class="chip">Hudi</span></div>
+        <div class="asm-part"><span class="asm-part-name">Storage</span><span class="chip">S3</span><span class="chip">ADLS</span><span class="chip">GCS</span><span class="chip">MinIO</span><span class="chip">HDFS</span></div>
+        <p class="item-line">You pick each layer, and can swap one without moving the data</p>
       </div>
-      <svg class="stage-svg cm-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="cm-label">
-        <title id="cm-label">The same data file of six rows, and the same change to two of its rows, handled two ways. Copy-on-write writes a new copy of the whole file with the two rows changed; the old file is no longer used by the new snapshot but is kept for older ones, and a reader reads just the new file. Merge-on-read leaves the file as it is and writes a small delete file that marks the two old rows as deleted, plus a small data file with their new versions; a reader reads all three and merges them.</title>
-        <g class="cm-files"></g>
-        <g class="cm-lines"></g>
-        <g class="cm-labels"></g>
-      </svg>
-      <span class="chip cm-chip cm-reader-cow at" style="left: 630px; top: 344px">Reader</span>
-      <span class="chip cm-chip cm-reader-mor at" style="left: 1400px; top: 344px">Reader</span>
-      <div class="cm-trade cm-trade-cow at" style="left: 120px; top: 790px">
-        <p class="item-name">Slower writes, fastest reads</p>
-        <p class="item-line">Fine for occasional changes</p>
-      </div>
-      <div class="cm-trade cm-trade-mor at" style="left: 1080px; top: 790px">
-        <p class="item-name">Fast small writes, slower reads</p>
-        <p class="item-line">Compaction later folds the deletes in</p>
-      </div>
-      <p class="body bottom-line cm-uses at">Used for GDPR deletes, corrections and upserts; delete files need format v2.</p>
+      <p class="body bottom-line at">Freedom to choose is also work: someone has to pick, connect and run the parts.</p>
       <aside class="notes">
-        <p>Changing single rows is an everyday job: honouring a GDPR deletion request, fixing a wrong value, or upserting a batch of changes. Copy-on-write, on the left, writes a new copy of every data file that holds a changed row; the next snapshot uses the copy, and the old file stays for older snapshots. Merge-on-read, on the right, leaves the file alone: it writes a small delete file that marks the old rows as gone, plus a new data file with the updated rows, and readers merge them at query time.</p>
-        <p>Copy-on-write makes writes slower and keeps reads fast; merge-on-read makes small writes cheap, and reads do extra work until a compaction rewrites the files. On a copy of the lab table, changing one row with copy-on-write rewrote a 325-row file; merge-on-read wrote a small delete file and a one-row data file.</p>
-        <p>Delete files came with version 2 of the format. Spark picks the method from the table’s write.update.mode, write.delete.mode and write.merge.mode properties; Trino writes delete files whatever the table says, though a DELETE that covers whole partitions just drops their files.</p>
-        <p>Your lab table is format version 2 and copy-on-write, set by notebook 01; in notebook 03 you’ll see the rewritten files in the storage console.</p>
+        <p>This is the biggest practical difference, and it explains both the appeal and the cost.</p>
+        <p>A warehouse is one product with four layers inside it: the engine, the catalog with its access control, the storage format and the storage. You cannot see or change the lower three, and you do not have to.</p>
+        <p>A lakehouse splits the same four layers apart. You choose the engines, the catalog, the table format and the storage, and because the files and the format are open you can replace one layer without moving the data.</p>
+        <p>The names on the right are examples, not a full list. Managed platforms such as Databricks, Snowflake with Iceberg tables, or the cloud vendors’ lakehouse services bundle these parts again, and give back some convenience in exchange for some of the freedom.</p>
       </aside>
     </section>
 
-    <!-- 20. MERGE sorts changes into updates and inserts ============================== -->
-    <section class="slide" data-id="merge" data-title="MERGE INTO" data-layout="content">
-      <h1>MERGE sorts changes into updates and inserts</h1>
-      <!-- The statement is notebook 03's MERGE; the target sits beside it. Below: the source (the 15
-           changes in file order) in the middle, the update lane on the left, the insert lane on the
-           right. Each group of rows moves as one rigid block, so no row crosses another. Drawn by
-           slides/20-merge.js; the counter is a Kit.odometer. -->
-      <div class="code is-lines at mg-code" style="left: 120px; top: 256px; width: 880px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">MERGE INTO open_lakehouse.events_enriched AS target</span>
-        <span class="code-line">USING event_changes AS source</span>
-        <span class="code-line">ON target.event_id = source.event_id</span>
-        <span class="code-line">WHEN MATCHED THEN UPDATE SET *</span>
-        <span class="code-line">WHEN NOT MATCHED THEN INSERT *</span>
-      </div>
-      <div class="mg-target at" style="left: 1110px; top: 262px">
-        <p class="mono mg-name">events_enriched</p>
-      </div>
-      <p class="mg-counter at" style="left: 1370px; top: 318px"><span class="mg-num">1,200</span> <span class="mg-rows">rows</span></p>
-      <p class="body mg-commit at" style="left: 1110px; top: 452px; width: 690px">One statement, one commit: readers see all 15 changes or none.</p>
-      <div class="mg-lane mg-lane-1 at" style="left: 120px; top: 600px">
-        <p class="item-name">Matched: update</p>
-        <p class="item-line">8 corrections replace their rows</p>
-      </div>
-      <div class="mg-source at" style="left: 722px; top: 600px">
-        <p class="mg-src-name">event_changes</p>
-        <p class="item-line">15 rows</p>
-      </div>
-      <div class="mg-lane mg-lane-2 at" style="left: 1326px; top: 600px">
-        <p class="item-name">Not matched: insert</p>
-        <p class="item-line">7 late events are added</p>
-      </div>
-      <svg class="stage-svg mg-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mg-label">
-        <title id="mg-label">A MERGE INTO statement in Spark SQL, with events_enriched as the target and the view event_changes as the source, matched on event_id. The fifteen source rows split into two lanes: the 8 corrections whose event id is already in the table move left to be updated, and the 7 late events whose id is new move right to be inserted; dimmed copies stay where the source rows were. The table goes from 1,200 to 1,207 rows: updates replace rows, inserts add them.</title>
-        <g class="mg-table"></g>
-        <g class="mg-tokens"></g>
-      </svg>
+    <!-- 20. When a lakehouse fits ============================================================= -->
+    <section class="slide" data-id="fits" data-title="When a lakehouse fits" data-layout="content">
+      <h1>A lakehouse fits when…</h1>
+      <ul class="checklist at">
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Several engines or teams need the same data: SQL, Spark, ML</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Data is large or growing fast, and the warehouse bill grows with it</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>You keep raw or semi-structured data as well as tables</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>You already copy data between a lake and a warehouse</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>You don’t want your data locked inside one vendor’s format</span></li>
+      </ul>
       <aside class="notes">
-        <p>MERGE INTO compares a source with a target table, matches rows on a key and decides row by row: update the rows that match, insert the ones that don’t. Doing both in one statement is called an upsert.</p>
-        <p>In notebook 03 the source is event_changes, a temporary view over a file of 15 changes: 8 corrections to purchases already in the table, and 7 late events that hadn’t arrived yet.</p>
-        <p>The 8 matched rows take every column from the source and replace their old versions, so the count doesn’t move. The 7 unmatched ones are inserted, which takes the table from 1,200 to 1,207 rows.</p>
-        <p>It all lands in one commit, so one snapshot: anyone reading the table sees none of the 15 changes or all of them. If an event_id already in the table appeared twice in the source, Spark couldn’t tell which change should win and would stop with an error, so the notebook checks the ids first.</p>
-        <p>You’ll run this exact statement in notebook 03 and then count the rows from Trino.</p>
+        <p>These are the signs that a lakehouse will pay for itself. The more of them you tick, the stronger the case.</p>
+        <p>The first is the strongest. If analysts want SQL, engineers want Spark and data scientists want Python on the same data, one open copy beats three exports.</p>
+        <p>Scale is the second: object storage is far cheaper than warehouse storage, and you can size each engine for its own job. Variety is the third: logs, JSON and images sit next to the tables.</p>
+        <p>The fourth is the two-system setup from earlier: if you already run a lake and a warehouse and copy between them, a lakehouse removes a copy and the pipelines that feed it. The last is about the exit: open files and an open format mean the data is not held by one vendor.</p>
       </aside>
     </section>
 
-    <!-- 21. Time travel ================================================================= -->
-    <section class="slide" data-id="time-travel" data-title="Time travel" data-layout="content">
-      <h1>Read the table as it was</h1>
-      <!-- The lab's three snapshots after notebook 03 (create, MERGE, UPDATE) under a local
-           waterline; the live table reads the current one, the "read as of" reader moves back to
-           S1 and its result changes. Drawn by slides/21-time-travel.js. -->
-      <svg class="stage-svg tt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="tt-label">
-        <title id="tt-label">Three snapshots of the lab's table: S1 from the first load, S2 from the MERGE and S3, the current one, from the UPDATE. The live table reads S3 and has 1,207 rows. A query that reads as of a snapshot first reads S3, then moves back to S1 and returns 1,200 rows, while the live table still has 1,207. Below, the same query in Trino and in Spark SQL, by snapshot id or by time.</title>
-        <g class="tt-water"></g>
-        <g class="tt-links"></g>
-        <g class="tt-nodes"></g>
-        <g class="tt-pointers"></g>
-      </svg>
-      <div class="tt-reader tt-live at" style="left: 1425px; top: 250px">
-        <span class="chip tt-chip">Live table</span>
-        <p class="tt-value"><span class="tt-num">1,207</span> <span class="tt-rows">rows</span></p>
-      </div>
-      <div class="tt-reader tt-asof at" style="left: 920px; top: 250px">
-        <span class="chip tt-chip">Read as of</span>
-        <p class="tt-value"><span class="tt-num">1,207</span> <span class="tt-rows">rows</span></p>
-      </div>
-      <div class="code is-lines at tt-code tt-code-trino" style="left: 120px; top: 630px; width: 820px">
-        <span class="code-tag">Trino</span>
-        <span class="code-line">SELECT count(*)</span>
-        <span class="code-line">FROM iceberg.open_lakehouse.events_enriched</span>
-        <span class="code-line">FOR VERSION AS OF &lt;snapshot_id&gt;</span>
-        <span class="code-line quiet">-- or by time:</span>
-        <span class="code-line">FOR TIMESTAMP AS OF TIMESTAMP '&lt;time&gt; UTC'</span>
-      </div>
-      <div class="code is-lines at tt-code tt-code-spark" style="left: 980px; top: 630px; width: 820px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">SELECT count(*)</span>
-        <span class="code-line">FROM open_lakehouse.events_enriched</span>
-        <span class="code-line">VERSION AS OF &lt;snapshot_id&gt;</span>
-        <span class="code-line quiet">-- or by time:</span>
-        <span class="code-line">TIMESTAMP AS OF '&lt;time&gt;'</span>
-      </div>
-      <p class="body bottom-line tt-uses at">Audit a past report, reproduce a training set, recover from a mistake.</p>
+    <!-- 21. When a warehouse is enough ======================================================== -->
+    <section class="slide" data-id="not-fits" data-title="When a warehouse is enough" data-layout="content">
+      <h1>…and a warehouse is enough when</h1>
+      <ul class="checklist at">
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>The data fits in one database, and the work is mostly SQL and BI</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>One team and one engine use it, and nobody else needs the files</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Nobody has time to run compaction, upgrades and access control</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>You need answers in milliseconds, or many small transactions</span></li>
+        <li><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>A managed warehouse already does the job at a price you accept</span></li>
+      </ul>
       <aside class="notes">
-        <p>Every snapshot stays readable until it is expired, so you can query the table as it was at any of them: that is time travel.</p>
-        <p>These are your table’s snapshots at the end of notebook 03: S1 from the first load in notebook 01, S2 from the MERGE and S3 from the UPDATE. The live table reads S3 and has 1,207 rows; reading as of S1 gives 1,200, the count before the MERGE.</p>
-        <p>Time travel only reads: afterwards the live table still has 1,207 rows, and making an old snapshot current again is a rollback, a separate procedure.</p>
-        <p>You pick the snapshot by its id, or by a time such as '2026-11-19 09:00:00', which selects the snapshot that was current then, so it must fall after your table’s first commit. Trino puts FOR VERSION AS OF or FOR TIMESTAMP AS OF after the table name, and Spark SQL uses VERSION AS OF and TIMESTAMP AS OF; Spark reads the time in the session’s time zone, which is UTC in the lab.</p>
-        <p>That is how you audit what a report saw last month, rebuild a model’s training set exactly, or find and undo a bad write. In notebook 03 you’ll list the snapshots, read the first one from Spark and from Trino, and can roll a scratch copy back.</p>
+        <p>And these are the signs that you should not build one. They are just as important as the last slide.</p>
+        <p>If the data fits comfortably in one database and everybody uses SQL, a warehouse, or even PostgreSQL, is simpler and often faster. A lakehouse’s advantages only show up with several engines or a lot of data.</p>
+        <p>Be honest about the third line. A lakehouse needs an owner: someone has to schedule maintenance, upgrade the parts and manage permissions. Without that person, tables slowly get slower and nobody knows why.</p>
+        <p>The fourth line is about the wrong tool. A lakehouse is for analytics that answer in seconds. Serving an application in milliseconds, or handling many small transactions, is a job for an operational database.</p>
+        <p>And if a managed warehouse already works at a price you accept, that is a fine answer. Do not migrate for fashion.</p>
       </aside>
     </section>
 
-    <!-- 22. Branches and tags ========================================================= -->
-    <section class="slide" data-id="branches-tags" data-title="Branches and tags" data-layout="content">
-      <h1>Branches and tags give snapshots names</h1>
-      <!-- A git-like graph: main S1-S4, the audit branch (made at S4, then one commit of its own),
-           the eom-2026-10 tag on S2, with retention. Each step types the statement that does it.
-           Drawn by slides/22-branches-tags.js. -->
-      <svg class="stage-svg bt-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="bt-label">
-        <title id="bt-label">A table's main branch with snapshots S1 to S4; S4 is current. Creating the branch audit, kept for 7 days, adds a name that points at S4. A DELETE written to the audit branch commits a new snapshot, S5, that only the branch sees, and the audit name moves to it, while main stays on S4. The tag eom-2026-10, kept for 180 days, is a fixed name for S2.</title>
-        <g class="bt-links"></g>
-        <g class="bt-nodes"></g>
-        <g class="bt-refs"></g>
-      </svg>
-      <div class="code is-lines at bt-code" style="left: 120px; top: 636px; width: 920px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
-        <span class="code-line">  CREATE BRANCH audit RETAIN 7 DAYS;</span>
-        <span class="code-line">DELETE FROM open_lakehouse.events_scratch.branch_audit</span>
-        <span class="code-line">  WHERE region = 'north';</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
-        <span class="code-line">  CREATE TAG `eom-2026-10` AS OF VERSION &lt;snapshot_id&gt;</span>
-        <span class="code-line">  RETAIN 180 DAYS;</span>
-      </div>
-      <div class="bt-def bt-def-branch at" style="left: 1120px; top: 676px">
-        <p class="item-name">Branch</p>
-        <p class="item-line">Its own line of commits, apart from main</p>
-      </div>
-      <div class="bt-def bt-def-tag at" style="left: 1120px; top: 820px">
-        <p class="item-name">Tag</p>
-        <p class="item-line">A fixed name for one snapshot</p>
-      </div>
+    <!-- 22. Five questions before you decide ================================================== -->
+    <section class="slide" data-id="decide" data-title="Five questions before you decide" data-layout="content">
+      <h1>Five questions to ask before you decide</h1>
+      <ol class="numlist is-5 at">
+        <li><span class="num">1</span><div><p class="item-name">Who needs the data?</p><p class="item-line">One SQL team points to a warehouse; several engines and teams point to a lakehouse</p></div></li>
+        <li><span class="num">2</span><div><p class="item-name">How big is it, and how fast does it grow?</p><p class="item-line">Data that fits one database rarely repays the extra parts</p></div></li>
+        <li><span class="num">3</span><div><p class="item-name">Who will run it?</p><p class="item-line">Maintenance, upgrades and access control need an owner, or a managed service</p></div></li>
+        <li><span class="num">4</span><div><p class="item-name">How fast must answers come back?</p><p class="item-line">Seconds suit a lakehouse; milliseconds need a serving database</p></div></li>
+        <li><span class="num">5</span><div><p class="item-name">What would leaving cost?</p><p class="item-line">Open files and an open format keep the exit cheap</p></div></li>
+      </ol>
       <aside class="notes">
-        <p>A branch is a named line of snapshots and a tag is a name fixed to one snapshot, much like in git; every table already has one branch, main, which normal reads and writes use.</p>
-        <p>Creating the audit branch adds only a name. A write that names the branch, like this DELETE on branch_audit, commits a snapshot that only the branch sees, so the table’s readers stay on S4 while you check the change. That pattern is called write-audit-publish: if the checks pass and main hasn’t moved, the fast_forward procedure moves main up to the branch.</p>
-        <p>The tag eom-2026-10 marks the snapshot from the end of October, so a month-end report can be rerun on exactly that data. Retention says how long a name is kept: snapshot expiry never removes the snapshot a branch or tag points to, and it drops the name once that snapshot is older than the retention. You read a branch or a tag by name: VERSION AS OF 'audit' in Spark SQL, FOR VERSION AS OF 'eom-2026-10' in Trino.</p>
-        <p>Not in the lab: try it later on a scratch copy, as notebook 03’s rollback exercise does, with CREATE TABLE open_lakehouse.events_scratch USING iceberg AS SELECT * FROM open_lakehouse.events_enriched, and drop it with PURGE when you’re done.</p>
+        <p>The last two slides as five questions you can take into a design discussion.</p>
+        <p>Who needs the data and how big it is decide whether a lakehouse has anything to offer you. Who will run it decides whether you can afford one.</p>
+        <p>The speed question separates analytics from serving. And the last question is the one people forget: with a closed format, leaving means exporting everything; with open files, the next engine reads what is already there.</p>
+        <p>It does not have to be all or nothing. Many teams keep a warehouse for their BI marts and put large, shared or raw data in a lakehouse, and several warehouses can now read lakehouse tables directly.</p>
       </aside>
     </section>
 
-    <!-- 23. Schema evolution by field id ============================================= -->
-    <section class="slide" data-id="schema-evolution" data-title="Schema evolution" data-layout="waterline" style="--waterline-y: 520px">
-      <h1>Columns are tracked by id, not by name</h1>
-      <!-- SQL above the water; below it, the schema in the table's metadata file (one card per
-           column: its id and its name) and the data files, which never move. Cards and files are
-           drawn by slides/23-schema-evolution.js; the ids are the lab table's real field ids. -->
-      <div class="code is-lines at sv-code" style="left: 120px; top: 232px; width: 1340px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ADD COLUMNS (device_os STRING)</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch RENAME COLUMN customer_id TO user_id</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch ALTER COLUMN device_os AFTER event_id</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch DROP COLUMN session_id</span>
-      </div>
-      <svg class="stage-svg sv-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="sv-label">
-        <title id="sv-label">The table's schema, kept in its metadata file: each column has a permanent id, 1 product_id, 2 event_id, 3 event_ts, 4 customer_id, 5 session_id, and 6 to 22 for seventeen more. Adding device_os gives it id 23. Renaming customer_id to user_id keeps id 4. Moving device_os after event_id changes only the order. Dropping session_id removes id 5. The data files below never change.</title>
-        <g class="sv-page"></g>
-        <g class="sv-cards"></g>
-        <g class="sv-files"></g>
-      </svg>
-      <div class="sv-note at" style="left: 560px; top: 830px">
-        <p class="item-name">Data files stay as they are</p>
-        <p class="item-line">Each change writes one new metadata file: no new snapshot, nothing rewritten</p>
-      </div>
-      <aside class="notes">
-        <p>Iceberg gives every column a permanent id, kept in the table’s metadata and in every data file it writes, and readers match columns by that id, not by name or position. These are your lab table’s real ids after notebook 03, and a copy of it has the same: product_id is 1, event_id is 2, and so on up to experiment_id, 22.</p>
-        <p>Adding device_os gives it the next free id, 23, and since the old files have no column 23, their rows simply read it as NULL.</p>
-        <p>Renaming customer_id to user_id changes only the name next to id 4, and moving a column changes only the order. Dropping session_id retires id 5 for good: it is never reused, so old files can’t be misread.</p>
-        <p>Each statement writes one new metadata file: no data file is rewritten and no snapshot is added, and older snapshots are still read with the columns they had.</p>
-        <p>These statements run on a scratch copy, made with CREATE TABLE … AS SELECT as in the branches slide’s notes; in notebook 03 you’ll add promo_code and experiment_id to your own table the same way, as ids 21 and 22, check that the number of snapshots doesn’t change, and find the new metadata file.</p>
-      </aside>
-    </section>
-
-    <!-- 24. Hidden partitioning ======================================================== -->
-    <section class="slide" data-id="hidden-partitioning" data-title="Hidden partitioning" data-layout="waterline" style="--waterline-y: 520px">
-      <h1>Filter on the timestamp, skip the days</h1>
-      <!-- The table is created with days(event_ts); the query filters on event_ts only, and only
-           the matching day's file is read. Day partitions and row counts are those of a copy of the
-           lab table (verified). Drawn by slides/24-hidden-partitioning.js. -->
-      <div class="code is-lines at hp-code hp-code-ddl" style="left: 120px; top: 232px; width: 820px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">CREATE TABLE open_lakehouse.events_scratch</span>
-        <span class="code-line">USING iceberg</span>
-        <span class="code-line">PARTITIONED BY (days(event_ts))</span>
-        <span class="code-line">AS SELECT * FROM open_lakehouse.events_enriched</span>
-      </div>
-      <div class="code is-lines at hp-code hp-code-query" style="left: 980px; top: 232px; width: 820px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">SELECT count(*)</span>
-        <span class="code-line">FROM open_lakehouse.events_scratch</span>
-        <span class="code-line">WHERE event_ts &gt;= '2026-10-03'</span>
-        <span class="code-line">  AND event_ts &lt;  '2026-10-04'</span>
-      </div>
-      <svg class="stage-svg hp-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="hp-label">
-        <title id="hp-label">A table created with PARTITIONED BY days(event_ts): Iceberg puts each row in the partition of its day, 2026-10-01 to 2026-10-07, one data file each. A query that filters only on event_ts, from 3 to 4 October, reads the one file of 2026-10-03, 325 rows, and skips the other six.</title>
-        <g class="hp-parts"></g>
-        <g class="hp-lines"></g>
-      </svg>
-      <div class="hp-read at" style="left: 120px; top: 818px">
-        <p class="item-name">1 of 7 files read</p>
-        <p class="item-line">The filter on event_ts is enough: Iceberg maps it to the day</p>
-      </div>
-      <p class="body bottom-line hp-hive at">Hive-style tables need their own date column, and queries must filter on it to skip days.</p>
-      <aside class="notes">
-        <p>Partitioning groups a table’s files by a value, here the day, so a query about one day can skip the files of every other day. With PARTITIONED BY days(event_ts), Iceberg works out each row’s day from event_ts as it writes, and records each file’s day in the metadata: there is no extra column to fill in.</p>
-        <p>The query filters on event_ts only, and Iceberg turns that range into the day 2026-10-03: on a copy of the lab table it read 1 file of 7 and counted 325 rows.</p>
-        <p>In a Hive-style table, the day is a separate column that every writer must fill in and every query must filter on, or it reads everything.</p>
-        <p>Your lab table is partitioned by an event_date column that notebook 01 derives from event_ts, so you filter on event_date to use the partitions. A filter on event_ts alone still skipped files in our test, because each file holds one day and the manifests keep each file’s smallest and largest event_ts, but only days(event_ts) makes the pruning automatic.</p>
-        <p>You’ll see the event_date folders in notebook 01; days(event_ts) itself isn’t in the lab, so try it later on a scratch table, after DROP TABLE IF EXISTS open_lakehouse.events_scratch PURGE.</p>
-      </aside>
-    </section>
-
-    <!-- 25. Partition evolution ========================================================= -->
-    <section class="slide" data-id="partition-evolution" data-title="Partition evolution" data-layout="waterline" style="--waterline-y: 520px">
-      <h1>Change the partitioning without a rewrite</h1>
-      <!-- Old data in month partitions; the partition field is replaced; new data lands in day
-           partitions; one query spans both. Matches the scratch-table test (5 of 13 files read).
-           Drawn by slides/25-partition-evolution.js. -->
-      <div class="code is-lines at pe-code pe-code-alter" style="left: 120px; top: 232px; width: 820px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">ALTER TABLE open_lakehouse.events_scratch</span>
-        <span class="code-line">REPLACE PARTITION FIELD months(event_ts)</span>
-        <span class="code-line">WITH days(event_ts)</span>
-      </div>
-      <div class="code is-lines at pe-code pe-code-query" style="left: 980px; top: 232px; width: 820px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">SELECT count(*)</span>
-        <span class="code-line">FROM open_lakehouse.events_scratch</span>
-        <span class="code-line">WHERE event_ts &gt;= '2026-09-15'</span>
-        <span class="code-line">  AND event_ts &lt;  '2026-10-05'</span>
-      </div>
-      <svg class="stage-svg pe-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="pe-label">
-        <title id="pe-label">Older data, July to September 2026, sits in month partitions, one file per month. The partition field is replaced: months of event_ts become days of event_ts, and no existing file changes. New data, 1 to 10 October, lands in day partitions. A query from 15 September to 5 October reads September's month file and the files of 1 to 4 October, 5 files of 13.</title>
-        <g class="pe-blocks"></g>
-        <g class="pe-lines"></g>
-      </svg>
-      <div class="pe-read at" style="left: 120px; top: 892px">
-        <p class="item-name">5 of 13 files read</p>
-        <p class="item-line">September as one month file, then four day files</p>
-      </div>
-      <aside class="notes">
-        <p>A table’s partitioning can outgrow it: monthly partitions were fine until the data grew, and now we want daily ones.</p>
-        <p>REPLACE PARTITION FIELD changes the partition spec in the table’s metadata only: the existing files keep their month partitions and nothing is rewritten, whereas folders of files would mean rewriting the whole table. New data is written with the new spec, one partition per day, and the table keeps both specs.</p>
-        <p>A query plans each part with its own spec: on our scratch table, this range read September’s month file plus four day files, 5 files of 13, and skipped the other 8. In Trino the same change is ALTER TABLE … SET PROPERTIES partitioning = ARRAY['day(event_ts)'].</p>
-        <p>Not in the lab: to try it later, drop any older copy with PURGE and run CREATE TABLE open_lakehouse.events_scratch USING iceberg PARTITIONED BY (months(event_ts)) AS SELECT * FROM open_lakehouse.events_enriched. All its events fall in October 2026; after the ALTER, insert one day again with INSERT INTO open_lakehouse.events_scratch SELECT * FROM open_lakehouse.events_enriched WHERE event_date = DATE '2026-10-07', and SELECT spec_id, partition FROM open_lakehouse.events_scratch.files shows the month file beside a new day file.</p>
-      </aside>
-    </section>
-
-    <!-- 26. Getting existing tables in ================================================== -->
-    <section class="slide" data-id="migration" data-title="Getting existing tables in" data-layout="content">
-      <h1>Getting existing tables into Iceberg</h1>
-      <!-- Left: in place (new metadata over the existing files). Right: a copy (new metadata and
-           new files). The in-place procedures need a Hive catalog, so their panel says it doesn't
-           run in the lab; CTAS and RTAS were verified. Drawn by slides/26-migration.js. -->
-      <div class="mi-head at" style="left: 120px; top: 250px">
-        <p class="item-name">In place</p>
-        <p class="item-line">Only new metadata; the files stay as they are</p>
-      </div>
-      <div class="mi-head at" style="left: 1000px; top: 250px">
-        <p class="item-name">Copy</p>
-        <p class="item-line">Every row is read and written to new files</p>
-      </div>
-      <svg class="stage-svg mi-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="mi-label">
-        <title id="mi-label">The same existing table, four data files, brought into Iceberg two ways. In place: new Iceberg metadata is written that points at the existing files, which stay as they are. Copy: every row is read and written to new data files, with new metadata pointing at them; the existing files are left alone.</title>
-        <g class="mi-water"></g>
-        <g class="mi-files"></g>
-        <g class="mi-lines"></g>
-      </svg>
-      <div class="code is-lines at mi-code mi-code-place" style="left: 120px; top: 668px; width: 800px">
-        <span class="code-tag">Spark procedures, for Hive-catalog tables; not in this lab</span>
-        <span class="code-line">CALL spark_catalog.system.snapshot(</span>
-        <span class="code-line">  'db.events', 'db.events_test')</span>
-        <span class="code-line">CALL spark_catalog.system.migrate('db.events')</span>
-        <span class="code-line">CALL spark_catalog.system.add_files(</span>
-        <span class="code-line">  'db.events_iceberg', 'db.events')</span>
-      </div>
-      <div class="code is-lines at mi-code mi-code-copy" style="left: 1000px; top: 668px; width: 800px">
-        <span class="code-tag">Spark SQL</span>
-        <span class="code-line">CREATE TABLE open_lakehouse.events_scratch</span>
-        <span class="code-line">USING iceberg PARTITIONED BY (days(event_ts))</span>
-        <span class="code-line">AS SELECT * FROM &lt;existing_table&gt;</span>
-        <span class="code-line">REPLACE TABLE open_lakehouse.events_scratch</span>
-        <span class="code-line">USING iceberg AS SELECT * FROM &lt;existing_table&gt;</span>
-      </div>
-      <aside class="notes">
-        <p>Most teams start with tables that already exist, often Hive tables of Parquet files, and there are two ways to bring them into Iceberg. In place, Iceberg’s Spark procedures write only new metadata that points at the existing files: snapshot makes a test copy and leaves the old table alone, migrate replaces the old table with an Iceberg table of the same name, and add_files adds existing files to an Iceberg table you already have. That is fast, but the files keep their old layout; snapshot and migrate need the old table in a Hive catalog, and add_files can also take a folder of Parquet files, but this lab has neither: its raw files are JSON.</p>
-        <p>The other way is a copy: CREATE TABLE … AS SELECT reads every row and writes new files, so you choose the partitioning and file sizes as you go, and REPLACE TABLE … AS SELECT does the same to an existing Iceberg table in one commit, keeping its history. A copy costs time and storage, but the result is a freshly laid out table, and the old one stays untouched until you drop it.</p>
-        <p>The in-place procedures aren’t in the lab. Notebook 03’s rollback exercise makes its scratch copy with a CREATE TABLE … AS SELECT like this one; to try both forms later, first drop any older copy with DROP TABLE IF EXISTS open_lakehouse.events_scratch PURGE.</p>
-      </aside>
-    </section>
-
-    <!-- 27. Keeping tables healthy ====================================================== -->
-    <section class="slide" data-id="maintenance" data-title="Keeping tables healthy" data-layout="content">
-      <h1>Three jobs keep a table healthy</h1>
+    <!-- 23. Tables need upkeep ================================================================ -->
+    <section class="slide" data-id="maintenance" data-title="Tables need upkeep" data-layout="content">
+      <h1>Tables need upkeep, and it becomes your job</h1>
       <!-- Three small mechanisms side by side, one per step, each with its own procedure typed
            into the shared Spark SQL panel: a rollback (the main pointer swings back), compaction
            (small files become one, in a new snapshot) and expiry (old snapshots and the files only
@@ -1044,73 +1024,131 @@
       </svg>
       <div class="code is-lines at mt-code" style="left: 120px; top: 772px; width: 1680px">
         <span class="code-tag">Spark SQL</span>
-        <span class="code-line">CALL iceberg.system.rollback_to_snapshot('open_lakehouse.events_scratch', &lt;snapshot_id&gt;)</span>
-        <span class="code-line">CALL iceberg.system.rewrite_data_files('open_lakehouse.events_scratch')</span>
-        <span class="code-line">CALL iceberg.system.expire_snapshots('open_lakehouse.events_scratch', TIMESTAMP '&lt;cut-off time&gt;')</span>
+        <span class="code-line">CALL iceberg.system.rollback_to_snapshot('db.orders', &lt;snapshot_id&gt;)</span>
+        <span class="code-line">CALL iceberg.system.rewrite_data_files('db.orders')</span>
+        <span class="code-line">CALL iceberg.system.expire_snapshots('db.orders', TIMESTAMP '&lt;cut-off time&gt;')</span>
       </div>
       <aside class="notes">
-        <p>Iceberg never changes a file in place, so a busy table collects old snapshots and small files; three jobs keep it in shape. A rollback makes an earlier snapshot current again, the undo for a bad write, and deletes nothing: the bad snapshot stays until it expires.</p>
-        <p>Compaction, rewrite_data_files in Spark or ALTER TABLE … EXECUTE optimize in Trino, rewrites many small files into a few large ones and commits a new snapshot, so reads open fewer files while older snapshots keep the small ones.</p>
-        <p>Expiry removes the snapshots committed before a cut-off, always keeping the current one, then deletes the files that no remaining snapshot lists: in place of &lt;cut-off time&gt; put a time such as '2026-11-12 00:00:00', earlier than the oldest snapshot you still want to read. Here S3 is a compaction that replaced the two files S1 and S2 listed, so only those two go; on an append-only table, expiry deletes only old metadata. Trino’s version is ALTER TABLE … EXECUTE expire_snapshots(retention_threshold => '7d').</p>
-        <p>Never expire snapshots on your lab table: notebook 03 reads its first snapshot, which expiry would delete. That notebook’s optional part tries the rollback on a scratch copy, and its end explains expire_snapshots without running it; compaction and expiry aren’t in the lab: try them later on a scratch table.</p>
+        <p>Now the costs, starting with the one that surprises people most. A table format never changes a file in place, so a busy table collects old snapshots and small files. A warehouse cleans up after itself; here that is your job.</p>
+        <p>A rollback makes an earlier snapshot current again, the undo for a bad write. It deletes nothing: the bad snapshot stays until it expires.</p>
+        <p>Compaction rewrites many small files into a few large ones and commits a new snapshot, so reads open fewer files. Without it, a table fed by frequent small writes gets slower every week.</p>
+        <p>Expiry removes the snapshots older than a cut-off, then deletes the files that no remaining snapshot lists. Without it, storage grows forever, and you also cannot fully delete data that somebody asked you to delete.</p>
+        <p>The calls at the bottom are Iceberg’s Spark procedures. Someone has to schedule them for every table, and watch that they keep running.</p>
       </aside>
     </section>
 
-    <!-- 28. What we gained ============================================================== -->
-    <section class="slide" data-id="gained" data-title="What we gained" data-layout="content">
-      <h1>What we gained</h1>
-      <!-- Slide 11's four themes again: the problem with folders of files on the left (crossed, as
-           on slide 11), Iceberg's answer on the right, ticked one theme per step. -->
-      <p class="item-line gn-col at" style="left: 520px; top: 268px">Folders of files</p>
-      <p class="item-line gn-col gn-col-ice at" style="left: 1120px; top: 268px">Iceberg table</p>
-      <ul class="gn-rows at" style="left: 120px; top: 330px">
-        <li><p class="item-name">Correctness</p>
-          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Readers can see half-written data</span></p>
-          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Atomic commits: all of a change or none</span></p></li>
-        <li><p class="item-name">Performance</p>
-          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Every query lists folders</span></p>
-          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>File lists and stats come from metadata</span></p></li>
-        <li><p class="item-name">Flexibility</p>
-          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>New partitioning rewrites the table</span></p>
-          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Schema and partitions change in metadata</span></p></li>
-        <li><p class="item-name">History</p>
-          <p class="gn-old"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><span>Only the current state</span></p>
-          <p class="gn-new"><svg class="check" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-mark" d="M15,29 L24,38 L41,19"/></svg><span>Time travel, rollback, branches and tags</span></p></li>
-      </ul>
+    <!-- 24. What you take on ================================================================== -->
+    <section class="slide" data-id="costs" data-title="What you take on" data-layout="content">
+      <h1>What you take on</h1>
+      <div class="limit limit-1 is-plain at" style="left: 120px; top: 310px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><p class="item-name">Operations</p></div>
+        <ul class="limit-items">
+          <li>Compaction, snapshot expiry and orphan-file cleanup</li>
+          <li>Upgrades of engines, catalog and table format</li>
+        </ul>
+      </div>
+      <div class="limit limit-2 is-plain at" style="left: 1000px; top: 310px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><p class="item-name">Governance</p></div>
+        <ul class="limit-items">
+          <li>Access rules live in the catalog and in each engine</li>
+          <li>Anyone with direct bucket access can bypass them</li>
+        </ul>
+      </div>
+      <div class="limit limit-3 is-plain at" style="left: 120px; top: 610px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><p class="item-name">Tuning</p></div>
+        <ul class="limit-items">
+          <li>Partitioning, file sizes and sort order are your choices</li>
+          <li>A bad choice shows up as slow queries, not as errors</li>
+        </ul>
+      </div>
+      <div class="limit limit-4 is-plain at" style="left: 1000px; top: 610px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><p class="item-name">Skills</p></div>
+        <ul class="limit-items">
+          <li>More parts to understand when something breaks</li>
+          <li>Fewer people know it than know a SQL warehouse</li>
+        </ul>
+      </div>
+      <p class="body bottom-line at">A managed lakehouse service takes over part of this list, for a price.</p>
       <aside class="notes">
-        <p>These are the four themes from Part 2 again, with the problem on the left and Iceberg’s answer on the right, one per press.</p>
-        <p>Correctness: every change is one atomic commit, so readers see a whole snapshot and never half a job.</p>
-        <p>Performance: engines read the file list and column statistics from the metadata instead of listing folders, and skip the files that can’t match.</p>
-        <p>Flexibility: the schema and the partitioning live in the metadata, so both can change without rewriting data.</p>
-        <p>History: every snapshot stays readable until it expires, which gives you time travel, rollback, branches and tags.</p>
-        <p>You’ll lean on all four in the lab, most of all in notebooks 01 and 03.</p>
+        <p>The upkeep on the last slide is one item on a longer list. This is everything that moves from the vendor to you.</p>
+        <p>Operations: the maintenance jobs, plus upgrades of several products that have to stay compatible with each other.</p>
+        <p>Governance: in a warehouse, permissions live in one place. Here they live in the catalog and have to be honoured by every engine, and anybody who can read the bucket directly can read the files. Row and column security depend on the catalog and engine you chose.</p>
+        <p>Tuning: the warehouse picked file sizes and layouts for you. Here you pick the partitioning, the target file size and the sort order, and a poor choice does not fail, it is just slow.</p>
+        <p>Skills: when a query is slow or a commit fails, the cause can be in the engine, the catalog, the format or the storage, and fewer people know how to find it.</p>
       </aside>
     </section>
 
-    <!-- 29. Summary ======================================================================= -->
+    <!-- 25. Where a lakehouse is weaker ======================================================= -->
+    <section class="slide" data-id="weaker" data-title="Where a lakehouse is weaker" data-layout="content">
+      <h1>Where a lakehouse is weaker</h1>
+      <div class="limit limit-1 at" style="left: 120px; top: 310px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Many small writes</p></div>
+        <ul class="limit-items">
+          <li>Every commit adds data files and metadata files</li>
+          <li>Frequent tiny commits pile up small files and conflicts</li>
+        </ul>
+      </div>
+      <div class="limit limit-2 at" style="left: 1000px; top: 310px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Low-latency serving</p></div>
+        <ul class="limit-items">
+          <li>Each read is a round trip to object storage</li>
+          <li>Good for analytics in seconds, not for app lookups</li>
+        </ul>
+      </div>
+      <div class="limit limit-3 at" style="left: 120px; top: 610px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Transactions across tables</p></div>
+        <ul class="limit-items">
+          <li>A commit covers one table</li>
+          <li>Atomic changes to several tables depend on the catalog</li>
+        </ul>
+      </div>
+      <div class="limit limit-4 at" style="left: 1000px; top: 610px">
+        <div class="limit-rule"></div>
+        <div class="limit-head"><svg class="check is-cross" viewBox="0 0 56 56" aria-hidden="true"><rect class="check-box" x="2" y="2" width="52" height="52" rx="12"/><path class="check-cross" d="M18,18 L38,38 M38,18 L18,38"/></svg><p class="item-name">Small data</p></div>
+        <ul class="limit-items">
+          <li>One database is simpler and often faster</li>
+          <li>The parts cost more to run than they save</li>
+        </ul>
+      </div>
+      <p class="body bottom-line at">None of these is a bug. They follow from immutable files in object storage.</p>
+      <aside class="notes">
+        <p>Beyond the work, there are things a lakehouse is simply worse at than a warehouse or a database. All four follow from the design you saw in Part 2: immutable files in object storage, committed by swapping one pointer.</p>
+        <p>Many small writes: every commit writes new data files and new metadata files, and concurrent commits to one table can conflict and retry. Streaming every few seconds into one table needs careful batching and constant compaction.</p>
+        <p>Low-latency serving: every read goes to object storage over the network. That is fine for a query that takes seconds, and wrong for an application that needs one row in a few milliseconds.</p>
+        <p>Transactions across tables: the atomic swap is per table. Changing several tables together as one transaction needs a catalog that supports it, and most setups do not have one.</p>
+        <p>Small data: below a certain size the overhead of the parts is larger than the benefit. A single database does the job with less to run.</p>
+      </aside>
+    </section>
+
+    <!-- 26. Summary =========================================================================== -->
     <section class="slide" data-id="summary" data-title="Summary" data-layout="waterline" style="--waterline-y: 580px">
-      <h1>What an open table format gives you</h1>
-      <!-- The answer to slide 12: the same picture and waterline, with the missing layer between
-           the table and its files now filled in, and engines on the table. Two benefits people
-           see above the water, two that come from below it. Static. -->
+      <h1>The lakehouse in four lines</h1>
+      <!-- One table above the water, the metadata layer and the data files below it. Static. -->
       <div class="sm-row at" style="left: 120px; top: 300px">
-        <p class="item-name">Many engines, one copy</p>
-        <p class="item-line">Spark, Trino and others share the same table</p>
+        <p class="item-name">What it is</p>
+        <p class="item-line">Warehouse-style tables on open files in cheap object storage</p>
       </div>
       <div class="sm-row at" style="left: 120px; top: 432px">
-        <p class="item-name">Data you can trust</p>
-        <p class="item-line">Atomic commits, time travel, schema and partition changes without rewrites</p>
+        <p class="item-name">How it differs</p>
+        <p class="item-line">One copy for many engines, built from parts you choose and run</p>
       </div>
       <div class="sm-row at" style="left: 120px; top: 640px">
-        <p class="item-name">Performance at scale</p>
-        <p class="item-line">Metadata plans each query; no folder listings</p>
+        <p class="item-name">Choose it when</p>
+        <p class="item-line">Several engines and teams share large or varied data</p>
       </div>
       <div class="sm-row at" style="left: 120px; top: 772px">
-        <p class="item-name">Open, no lock-in</p>
-        <p class="item-line">A public spec over open files, developed at Apache</p>
+        <p class="item-name">The price</p>
+        <p class="item-line">Upkeep, tuning and governance move from the vendor to you</p>
       </div>
       <svg class="stage-svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="sm-label">
-        <title id="sm-label">Spark, Trino and Flink all use one table, which rests on the waterline. Below the water, the Iceberg metadata tracks the table's data files: the layer that was missing on the slide about what we needed is now in place.</title>
+        <title id="sm-label">Spark, Trino and Flink all use one table, which rests on the waterline. Below the water, the table format's metadata tracks the table's data files.</title>
         <path class="pointer" d="M1240,392 C1240,431 1330,431 1330,470"/><circle class="pointer-dot" cx="1330" cy="470" r="6"/>
         <path class="pointer" d="M1400,392 V470"/><circle class="pointer-dot" cx="1400" cy="470" r="6"/>
         <path class="pointer" d="M1560,392 C1560,431 1470,431 1470,470"/><circle class="pointer-dot" cx="1470" cy="470" r="6"/>
@@ -1118,7 +1156,7 @@
         <use href="#g-table" x="1290" y="476" width="220" height="104"/>
         <path class="pointer" d="M1400,580 V636"/><circle class="pointer-dot" cx="1400" cy="636" r="6"/>
         <rect class="sm-meta" x="1200" y="644" width="400" height="88" rx="14"/>
-        <text class="d-label is-strong is-middle" x="1400" y="697">Iceberg metadata</text>
+        <text class="d-label is-strong is-middle" x="1400" y="697">Table format metadata</text>
         <path class="pointer" d="M1400,732 V786"/><circle class="pointer-dot" cx="1400" cy="786" r="6"/>
         <use href="#g-file" class="file" x="1213" y="792" width="44" height="56"/>
         <use href="#g-file" class="file" x="1279" y="792" width="44" height="56"/>
@@ -1130,147 +1168,22 @@
       <span class="chip sm-chip at" style="left: 1240px; top: 340px">Spark</span>
       <span class="chip sm-chip at" style="left: 1400px; top: 340px">Trino</span>
       <span class="chip sm-chip at" style="left: 1560px; top: 340px">Flink</span>
+      <p class="body bottom-line at">To try one: the lab in this repository builds a small lakehouse on your laptop.</p>
       <aside class="notes">
-        <p>To sum up this part: Iceberg keeps the simple picture of one table above the water, and does the bookkeeping below it.</p>
-        <p>Many engines can share one copy of the data, as Spark and Trino do in this lab, and the data stays trustworthy: atomic commits, time travel and rollback, and schema and partition changes without rewrites.</p>
-        <p>Performance at scale comes from the metadata: file lists, partition values and column statistics let an engine plan a query without listing folders.</p>
-        <p>And it’s open: a public specification over open file formats such as Parquet, developed as an Apache project, so your data isn’t tied to one vendor or one engine.</p>
-        <p>This is the layer that was missing at the end of Part 2. Next: your lab, where you’ll see all of it on your own laptop.</p>
+        <p>The four questions from the start, each answered in one line.</p>
+        <p>What it is: tables with warehouse guarantees, kept as open files in cheap object storage, with a table format doing the bookkeeping under the water.</p>
+        <p>How it differs: one copy of the data serves many engines, and instead of one product you get parts that you choose and run.</p>
+        <p>Choose it when several engines and teams share large or varied data. Stay with a warehouse when one SQL team works on data that fits in one database.</p>
+        <p>The price is that upkeep, tuning and governance move from the vendor to you, unless you pay a managed service to take them back.</p>
+        <p>If you want to see all of this running, the lab in this repository builds a small lakehouse on your laptop, with Spark, Trino and Iceberg.</p>
       </aside>
     </section>
 
-    <!-- 30. Part 4 divider ============================================================ -->
-    <section class="slide" data-id="part-4" data-title="Part 4: Your lab" data-layout="divider">
-      <div class="waterline divider-water"><p class="divider-sub">On your laptop</p></div>
-      <p class="divider-part">Part 4</p>
-      <h1>Your lab</h1>
-      <aside class="notes">
-        <p>Part 4 is short and practical: the lab you’ll work through on your own after this talk.</p>
-        <p>Everything we just looked at runs on your laptop, in a handful of containers. We’ll see what runs, the path your data takes through the notebooks, how long each notebook takes, and how to start.</p>
-        <p>You don’t need to take notes: the README in the lab folder has all of it, and notebook 00 starts with a tour of the services.</p>
-      </aside>
-    </section>
-
-    <!-- 31. What runs in your lab (the lab's architecture on the waterline) ============= -->
-    <section class="slide" data-id="lab-architecture" data-title="What runs in your lab" data-layout="waterline" style="--waterline-y: 520px">
-      <h1>What runs in your lab</h1>
-      <!-- The README's "How the pieces fit" picture on the waterline. Above: JupyterLab (Spark runs
-           inside it) and CloudBeaver, which sends SQL to Trino. At the waterline: the Iceberg REST
-           catalog. Below: RustFS object storage with the data and metadata files. Both engines
-           look up the same catalog and read and write the same files. Drawn by
-           slides/31-lab-architecture.js; the engine chips are placed by it. -->
-      <svg class="stage-svg la-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="la-label">
-        <title id="la-label">The lab's services. Above the water: JupyterLab, where Python notebooks run Spark, and CloudBeaver, a SQL editor that sends SQL to Trino. At the waterline: the Iceberg REST catalog; Spark and Trino both ask it where a table is. Below the water: RustFS object storage, with the S3 API, holding the Iceberg metadata files and the Parquet data files; the catalog points to the current metadata, and Spark and Trino both read and write the same files there. All of it runs on your laptop, started with one command.</title>
-        <g class="la-top"></g>
-        <g class="la-catalog"></g>
-        <g class="la-store"></g>
-        <g class="la-lines"></g>
-      </svg>
-      <span class="chip la-chip la-spark at">Spark</span>
-      <span class="chip la-chip la-trino at">Trino</span>
-      <p class="body bottom-line la-laptop at">All of it runs on your laptop, started with one command.</p>
-      <aside class="notes">
-        <p>Here is your lab, drawn on the same waterline. Above the water are the two engines and the web pages you use them from: JupyterLab, where your notebooks run Python and Spark, and CloudBeaver, a SQL editor in your browser that sends your queries to Trino.</p>
-        <p>Spark has no container of its own and runs inside the JupyterLab container, while Trino is a server of its own.</p>
-        <p>At the waterline sits the Iceberg REST catalog, the directory of tables: it knows which tables exist and where each one’s current metadata file is. Below the water is RustFS, an S3-compatible object store, keeping every file in one bucket called warehouse: the Parquet data files and Iceberg’s metadata files.</p>
-        <p>Spark and Trino never talk to each other: each one asks the catalog where a table is, then reads or writes the files in storage directly, which is why a table Spark writes can be queried by Trino a second later, with no copy.</p>
-        <p>All five services run in Docker on your laptop and start with one command. Notebook 00 tours them, and the README’s section “How the pieces fit” has the same picture with every port.</p>
-      </aside>
-    </section>
-
-    <!-- 32. From raw JSON to a model (the journey) ===================================== -->
-    <section class="slide" data-id="journey" data-title="From raw JSON to a model" data-layout="content">
-      <h1>From raw JSON to a model</h1>
-      <!-- The course as one path: eight stages, with the notebook for each stage under them. The path
-           lights up stage by stage; the table's row count is a Kit.odometer that rolls 1,212, 1,200,
-           1,207 (buoy while it changes) and a note under it says what happened. The model's two
-           numbers arrive last. Drawn by slides/32-journey.js. -->
-      <svg class="stage-svg jr-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="jr-label">
-        <title id="jr-label">The lab as one path through eight stages: raw JSON, clean, Iceberg table and Trino, then MERGE, new columns and time travel, then ML. Notebook 01 covers raw JSON, clean and Iceberg table; notebook 02 covers Trino; notebook 03 covers MERGE, new columns and time travel; notebook 04 covers ML. The table goes from 1,212 raw events to 1,200 clean events, with 12 rejected, and to 1,207 after the MERGE. The model learns from 300 sessions and reaches an AUC of 0.845.</title>
-        <g class="jr-path"></g>
-        <g class="jr-books"></g>
-      </svg>
-      <p class="jr-counter at" style="left: 120px; top: 616px"><span class="jr-num">1,212</span> <span class="jr-unit">events</span></p>
-      <p class="body jr-note jr-note-1 at">Events from three raw JSON files</p>
-      <p class="body jr-note jr-note-2 at">12 rejected: 4 bots, 4 tests, 4 negative quantities</p>
-      <p class="body jr-note jr-note-3 at">Saved as one Iceberg table; Trino counts the same rows</p>
-      <p class="body jr-note jr-note-4 at">8 corrections and 7 late events, then 2 new columns</p>
-      <p class="body jr-note jr-note-5 at">The first snapshot still reads 1,200</p>
-      <p class="body jr-note jr-note-6 at">The model reads the same table: no export, no copy</p>
-      <div class="jr-stats">
-        <div class="jr-stat jr-stat-1"><p class="jr-stat-num">300</p><p class="item-line">sessions to learn from</p></div>
-        <div class="jr-stat jr-stat-2"><p class="jr-stat-num">0.845</p><p class="item-line">AUC, where 0.5 is guessing</p></div>
-      </div>
-      <aside class="notes">
-        <p>This is the path your data takes through the course, with the notebook for each stage underneath.</p>
-        <p>In notebook 01, Spark reads 1,212 raw events from three JSON files and cleans them down to 1,200: it rejects 4 bot events, 4 test events and 4 events with a negative quantity. You save the clean events as an Iceberg table with one partition per day, and in notebook 02 Trino counts the same 1,200 rows from CloudBeaver, with no copy.</p>
-        <p>Notebook 03 applies 8 corrections and 7 late events in one MERGE, which gives 1,207 rows, then adds two columns, promo_code and experiment_id, and updates rows. Time travel still reads the first snapshot with its 1,200 rows.</p>
-        <p>In notebook 04 you turn the same table into 300 shop sessions with a label, train a logistic regression model on 239 of them and test it on the other 61. In the lab’s test runs its AUC is 0.845, where 0.5 would be guessing.</p>
-        <p>Every one of these numbers is a checkpoint in the notebooks, so you always know you’re on track.</p>
-      </aside>
-    </section>
-
-    <!-- 33. Six notebooks ============================================================== -->
-    <section class="slide" data-id="notebooks" data-title="Six notebooks" data-layout="content">
-      <h1>Six notebooks, about three hours</h1>
-      <!-- Static. The course as a timeline: each notebook's bar is as long as its time (20, 45, 30,
-           45 and 40 minutes, 180 in all, across the 1680px between the margins); its number and
-           title from the notebook sit above it. 99 sits apart: it isn't part of the course. -->
-      <svg class="stage-svg nb-art" viewBox="0 0 1920 1080" aria-hidden="true">
-        <rect class="nb-bar" x="120" y="488" width="182.7" height="18" rx="9"/>
-        <rect class="nb-bar" x="310.7" y="488" width="412" height="18" rx="9"/>
-        <rect class="nb-bar" x="730.7" y="488" width="272" height="18" rx="9"/>
-        <rect class="nb-bar" x="1010.7" y="488" width="412" height="18" rx="9"/>
-        <rect class="nb-bar" x="1430.7" y="488" width="369.3" height="18" rx="9"/>
-      </svg>
-      <ol class="nb-course">
-        <li class="nb-book at" style="left: 120px"><p class="nb-num">00</p><p class="nb-title">Start here</p><p class="nb-time">20 min</p></li>
-        <li class="nb-book at" style="left: 310.7px"><p class="nb-num">01</p><p class="nb-title">Iceberg with Spark</p><p class="nb-time">45 min</p></li>
-        <li class="nb-book at" style="left: 730.7px"><p class="nb-num">02</p><p class="nb-title">SQL with Trino</p><p class="nb-time">30 min</p></li>
-        <li class="nb-book at" style="left: 1010.7px"><p class="nb-num">03</p><p class="nb-title">Changing data and history</p><p class="nb-time">45 min</p></li>
-        <li class="nb-book at" style="left: 1430.7px"><p class="nb-num">04</p><p class="nb-title">ML on the same table</p><p class="nb-time">40 min</p></li>
-      </ol>
-      <p class="body nb-pause at">Stop after any notebook and carry on another day: your tables are kept.</p>
-      <div class="nb-reset at">
-        <p class="nb-num">99</p>
-        <div><p class="item-name">Reset my lab</p><p class="item-line">Optional: deletes your tables, so you can start the course again</p></div>
-      </div>
-      <aside class="notes">
-        <p>The course is six notebooks, and the numbers are a real sequence: each notebook builds on the one before, and its first cell tells you if you skipped one.</p>
-        <p>00 is a 20-minute tour and health check, 01 builds the table with Spark in about 45 minutes, 02 queries it with Trino in about 30, 03 changes it and reads its history in about 45, and 04 trains the model in about 40.</p>
-        <p>That’s about three hours in total, and you don’t have to do it in one go: your tables are kept between sessions. The README suggests three sessions: setting up plus 00 and 01, then 02 and 03, then 04.</p>
-        <p>Notebook 99 sits outside the course: it deletes your tables in about two minutes, so you can start again from 00.</p>
-        <p>One tip from the README: run one notebook at a time, and shut its kernel down before you open the next, because each notebook runs its own Spark.</p>
-      </aside>
-    </section>
-
-    <!-- 34. Start your lab ============================================================= -->
-    <section class="slide" data-id="start" data-title="Start your lab" data-layout="content">
-      <h1>Start your lab</h1>
-      <!-- Static. The start command, the three web pages with what each is for, then the first
-           notebook. -->
-      <pre class="code at st-cmd" style="left: 120px; top: 268px"><span class="code-tag">Terminal, in the lab folder</span>docker compose up -d --build</pre>
-      <p class="item-line st-hint at">Docker needs about 8 GB of memory.</p>
-      <ul class="st-pages at" style="left: 120px; top: 516px">
-        <li><p class="item-name">JupyterLab</p><p class="st-url">http://localhost:8888</p><p class="item-line">Notebooks with Python and Spark</p></li>
-        <li><p class="item-name">CloudBeaver</p><p class="st-url">http://localhost:8978</p><p class="item-line">SQL editor, connected to Trino</p></li>
-        <li><p class="item-name">Storage console</p><p class="st-url">http://localhost:9001/rustfs/console/</p><p class="item-line">The files in object storage</p></li>
-      </ul>
-      <p class="body bottom-line st-first at">Then open <span class="mono">notebooks/00_start_here.ipynb</span> in JupyterLab and follow it.</p>
-      <aside class="notes">
-        <p>To start, open a terminal in the lab folder and run docker compose up -d --build.</p>
-        <p>The first start downloads about 2.5 GB and builds the Jupyter image, which takes 5 to 10 minutes. Later starts need only docker compose up -d, take under a minute and work offline.</p>
-        <p>When docker compose ps shows all five services as healthy, open JupyterLab at localhost:8888, with no password, and open notebooks/00_start_here.ipynb.</p>
-        <p>CloudBeaver at localhost:8978 is the SQL editor you’ll first use in notebook 00, already connected to Trino. The storage console shows the files of your tables: log in as lab-admin with the key lab-password-123, and use the full address ending in /rustfs/console/, because the bare port answers 403.</p>
-        <p>On a Mac or on Windows, give Docker 8 GB of memory, or 6 GB at the least. The README’s “Start the lab” section has these steps, and its “Troubleshooting” section covers the usual problems: Docker not running, a port already in use, or too little memory.</p>
-      </aside>
-    </section>
-
-    <!-- 35. Questions ==================================================================== -->
+    <!-- 27. Questions ========================================================================= -->
     <section class="slide" data-id="questions" data-title="Questions" data-layout="title">
       <div class="title-water"></div>
       <h1 class="qa-head">Questions?</h1>
-      <p class="title-sub">Then start with the README and notebook 00</p>
+      <p class="title-sub">Press O to see every slide again</p>
       <!-- The title slide's iceberg again, now with its files in place from the start: a calm
            bookend. Static; slides/35-questions.js only fills the mass with file glyphs. -->
       <svg class="stage-svg qa-art" viewBox="0 0 1920 1080" role="img" aria-labelledby="qa-art-label">
@@ -1296,10 +1209,9 @@
         <path class="title-tip-edge" d="M1190,640 L1262,522 L1318,474 L1368,350 L1404,318 L1452,402 L1510,446 L1572,548 L1630,640"/>
       </svg>
       <aside class="notes">
-        <p>That’s the talk: an open lakehouse is one table above the water and open files below it, and Iceberg is the bookkeeping that makes those files behave like a table.</p>
-        <p>Questions now, and afterwards the lab is yours: start with the README in the lab folder and notebook 00.</p>
-        <p>Each section of a notebook ends with a checkpoint that tells you whether it worked, and the solutions folder has the same notebooks with every answer filled in if you get stuck.</p>
-        <p>Keep this file too: the key O shows every slide, and you can press S to read these notes beside each slide; they say which notebook practises each topic, or that it isn’t in the lab.</p>
+        <p>That is the talk: a lakehouse is one table above the water and open files below it, and the table format is the bookkeeping that makes those files behave like a table.</p>
+        <p>It gives you one copy for many engines, and in exchange you run more of it yourself.</p>
+        <p>Questions now. The key O shows every slide, and S opens these notes beside the slides.</p>
       </aside>
     </section>
 
@@ -1313,25 +1225,14 @@
 <script src="slides/05-open.js"></script>
 <script src="slides/06-checklist.js"></script>
 <script src="slides/07-one-copy.js"></script>
-<script src="slides/08-flow.js"></script>
-<script src="slides/10-hive-layout.js"></script>
 <script src="slides/11-limits.js"></script>
+<script src="slides/12-table-format.js"></script>
 <script src="slides/14-waterline-tree.js"></script>
 <script src="slides/16-design-callouts.js"></script>
 <script src="slides/17-snapshots.js"></script>
 <script src="slides/18-conflict.js"></script>
-<script src="slides/19-cow-mor.js"></script>
-<script src="slides/20-merge.js"></script>
-<script src="slides/21-time-travel.js"></script>
-<script src="slides/22-branches-tags.js"></script>
-<script src="slides/23-schema-evolution.js"></script>
-<script src="slides/24-hidden-partitioning.js"></script>
-<script src="slides/25-partition-evolution.js"></script>
-<script src="slides/26-migration.js"></script>
+<script src="slides/19-compare.js"></script>
 <script src="slides/27-maintenance.js"></script>
-<script src="slides/28-gained.js"></script>
-<script src="slides/31-lab-architecture.js"></script>
-<script src="slides/32-journey.js"></script>
 <script src="slides/35-questions.js"></script>
 </body>
 </html>

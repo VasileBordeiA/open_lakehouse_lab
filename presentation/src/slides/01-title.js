@@ -6,6 +6,7 @@
  */
 Deck.register('title', {
   steps: ['files'],
+  auto: { delay: 1.2 },   // plays by itself; see engine.js
 
   build: function (el, gsap) {
     // The underwater mass (same points as .title-mass in index.html).

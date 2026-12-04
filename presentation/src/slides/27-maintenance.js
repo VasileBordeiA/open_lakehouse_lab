@@ -30,6 +30,7 @@
 
   Deck.register('maintenance', {
     steps: STEPS,
+    auto: { hold: 2.4 },   // plays by itself; see engine.js
 
     build: function (el, gsap) {
       function one(s) { return el.querySelector(s); }

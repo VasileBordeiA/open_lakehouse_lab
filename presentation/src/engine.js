@@ -52,6 +52,15 @@
  *    - Reduced motion: the engine seeks instead of playing, so steps still reveal, without movement.
  *    - loop() starts when the slide becomes current and is stopped on the first key press or
  *      navigation. It never runs in the presenter window, under reduced motion or when printing.
+ *    - auto (optional): true, or { delay, hold, holds, replay } in seconds. When the presenter
+ *      moves forward into the slide (or the deck opens on it), the engine plays the steps by itself:
+ *      it waits delay (0.6), plays step 1, waits hold (1.4; holds: { label: seconds } overrides it
+ *      after one step), plays step 2, and so on. With replay: seconds, it waits that long at the
+ *      final state, goes back to step 0 and plays again, until a key is pressed. On an auto slide
+ *      one press of Next shows the finished picture (or, once it is finished, the next slide) and
+ *      Previous goes straight to the previous slide, so the slide never needs more than one press.
+ *      P plays the slide again. Auto never runs in the presenter window (it mirrors the deck),
+ *      under reduced motion (the slide is entered at its final state) or when printing.
  *    - Check a slide in a script with: await Deck.ready(); Deck.go(i, 'end'); Deck.audit(i).
  *      An empty array means nothing leaves the stage and no content overflows its box by more
  *      than 1px. Mark intentional bleed with data-audit="ignore" (on the outermost bleeding
@@ -61,13 +70,17 @@
  * ------------------------
  *   ready()            Promise, resolved once fonts are loaded and every timeline is built. Until
  *                      then count() is 0 and navigation does nothing; audit() logs an error.
- *   register(id, { steps, build, loop? })   see above; call before or after load
+ *   register(id, { steps, build, loop?, auto? })   see above; call before or after load
  *   count()            number of slides
  *   index()            current slide, 0-based
  *   step()             current step of the current slide, 0..stepsOf(index())
  *   stepsOf(i)         number of steps of slide i (0 for static slides)
  *   go(i, step?)       jump to slide i (clamped) at step (number, or 'end' = default = final state)
  *   next() / prev()    one step (or slide) forward / back; forward animates, back is instant
+ *   advance() / retreat()   what the Next and Previous keys do: like next() / prev(), except on an
+ *                      auto slide, where advance() jumps to the final state (then to the next slide)
+ *                      and retreat() goes to the previous slide
+ *   replay()           play the current slide's steps again from step 0 (the P key)
  *   notes(i)           plain-text speaker notes of slide i (paragraphs joined by a blank line)
  *   title(i)           data-title of slide i
  *   audit(i?)          [{slide, id, overflow: [string]}] for slides (all, or slide i) that, at their
@@ -79,7 +92,7 @@
  *   _forceReducedMotion(true | false | null)   test hook; null follows prefers-reduced-motion
  *
  * Keys: Right arrow / Space / Page Down next; Left arrow / Page Up previous; Home / End; digits then
- * Enter jump; O overview; ? help; F full screen; S presenter window; R resets the presenter timer;
+ * Enter jump; P replay the slide's animation; O overview; ? help; F full screen; S presenter window; R resets the presenter timer;
  * Down / Up arrow scroll the notes in the presenter window; Esc closes overlays. Touch: swipe left
  * or right.
  *
@@ -126,6 +139,8 @@
   var presenterMode = location.hash === PRESENTER_HASH;
   var navSource = 'local';
   var loopHandle = null;
+  var auto = null;        // { i, timer }: the slide that is playing its steps by itself
+  var autoDriving = false; // true while the auto player itself navigates
   var leaveTimers = {};
   var printing = false;
   var animateSlideChanges = false; // false until the first paint, so load and reload never fade
@@ -162,7 +177,7 @@
 
   function applyReducedClass() {
     root.classList.toggle('deck-reduced-motion', reduced());
-    if (reduced()) { settle(); stopLoop(); }
+    if (reduced()) { settle(); stopLoop(); stopAuto(); }
   }
 
   /* ------------------------------------------------------------------ steps */
@@ -307,8 +322,10 @@
     if (!slides.length) return;
     settle();
     if (curStep < stepsOf(cur)) navigate(cur, curStep + 1, 'step');
-    else if (cur < slides.length - 1) navigate(cur + 1, 0, 'forward');
-    else stopLoop();
+    else if (cur < slides.length - 1) {
+      var t = cur + 1;
+      navigate(t, reduced() && autoOf(t) ? stepsOf(t) : 0, 'forward');
+    } else stopLoop();
   }
 
   function prev() {
@@ -322,7 +339,7 @@
   // The single place where the deck state changes. mode: 'step' (play one step forward),
   // 'forward' (enter the next slide at step 0) or 'jump' (land instantly: back, go, hash, sync).
   function navigate(i, k, mode) {
-    stopLoop();
+    if (!autoDriving) { stopLoop(); stopAuto(); }
     settle();
     if (i === cur && k === curStep) return;
     var from = cur;
@@ -341,6 +358,7 @@
     if (i !== from) {
       announce();
       startLoop(i);
+      if (mode === 'forward') startAuto(i);
     }
     emitChange(from, fromStep);
     if (navSource !== 'remote' && navSource !== 'sync') sendState();
@@ -427,6 +445,91 @@
     var handle = loopHandle;
     loopHandle = null;
     try { handle.stop(); } catch (err) { console.error('Deck: loop stop() threw', err); }
+  }
+
+  /* ------------------------------------------------------------------ auto play */
+
+  // The slide's auto settings in seconds, or null when it does not play by itself.
+  function autoOf(i) {
+    var s = slides[i];
+    if (!s || !s.tl || !s.mod || !s.mod.auto || !s.steps.length) return null;
+    var a = s.mod.auto === true ? {} : s.mod.auto;
+    return {
+      delay: typeof a.delay === 'number' ? a.delay : 0.6,
+      hold: typeof a.hold === 'number' ? a.hold : 1.4,
+      holds: a.holds || {},
+      replay: typeof a.replay === 'number' && a.replay > 0 ? a.replay : 0
+    };
+  }
+
+  function stopAuto() {
+    if (!auto) return;
+    clearTimeout(auto.timer);
+    auto = null;
+  }
+
+  function startAuto(i) {
+    stopAuto();
+    var cfg = autoOf(i);
+    if (!cfg || presenterMode || printing || reduced()) return;
+    auto = { i: i, timer: null };
+    auto.timer = setTimeout(autoTick, cfg.delay * 1000);
+  }
+
+  function autoNavigate(k, mode) {
+    autoDriving = true;
+    try { navigate(cur, k, mode); } finally { autoDriving = false; }
+  }
+
+  // Play the next step, then wait for it to finish plus its hold. At the end: stop, or wait and
+  // start again from step 0 (replay).
+  function autoTick() {
+    if (!auto) return;
+    var me = auto;
+    var cfg = autoOf(cur);
+    if (me.i !== cur || !cfg) { auto = null; return; }
+    if (overviewOpen || helpOpen || document.hidden) { me.timer = setTimeout(autoTick, 500); return; }
+    var s = slides[cur];
+    var n = s.steps.length;
+    var wait;
+    if (curStep < n) {
+      var k = curStep + 1;
+      var played = stepTime(s, k) - stepTime(s, k - 1);
+      autoNavigate(k, 'step');
+      var label = s.steps[k - 1];
+      var hold = typeof cfg.holds[label] === 'number' ? cfg.holds[label] : cfg.hold;
+      if (k === n) {
+        if (!cfg.replay) { auto = null; return; }
+        hold = cfg.replay;
+      }
+      wait = played + hold;
+    } else {
+      if (!cfg.replay) { auto = null; return; }
+      autoNavigate(0, 'jump');
+      wait = cfg.delay;
+    }
+    if (auto === me) me.timer = setTimeout(autoTick, wait * 1000);
+  }
+
+  // What the Next key does. On an auto slide one press shows the finished picture.
+  function advance() {
+    if (!slides.length) return;
+    if (autoOf(cur) && curStep < stepsOf(cur)) navigate(cur, stepsOf(cur), 'jump');
+    else next();
+  }
+
+  // What the Previous key does. An auto slide is left in one press.
+  function retreat() {
+    if (!slides.length) return;
+    if (autoOf(cur) && curStep > 0 && cur > 0) navigate(cur - 1, stepsOf(cur - 1), 'jump');
+    else prev();
+  }
+
+  // Play the current slide's steps again from the start (by itself on an auto slide).
+  function replay() {
+    if (!slides.length || !stepsOf(cur)) return;
+    navigate(cur, 0, 'jump');
+    startAuto(cur);
   }
 
   /* ------------------------------------------------------------------ hash */
@@ -719,6 +822,7 @@
     ['Previous step or slide', ['Left arrow', 'Page Up']],
     ['First or last slide', ['Home', 'End']],
     ['Go to a slide', ['the slide number', 'Enter']],
+    ['Play the slide’s animation again', ['P']],
     ['Overview of all slides', ['O']],
     ['Presenter window', ['S']],
     ['Full screen', ['F']],
@@ -942,8 +1046,9 @@
       if (key === 'Escape') { e.preventDefault(); return; }
     }
     switch (key) {
-      case 'ArrowRight': case 'PageDown': case ' ': case 'Spacebar': next(); break;
-      case 'ArrowLeft': case 'PageUp': prev(); break;
+      case 'ArrowRight': case 'PageDown': case ' ': case 'Spacebar': advance(); break;
+      case 'ArrowLeft': case 'PageUp': retreat(); break;
+      case 'p': case 'P': replay(); break;
       case 'Home': go(0, 'end'); break;
       case 'End': go(slides.length - 1, 'end'); break;
       case 'f': case 'F': toggleFullscreen(); break;
@@ -983,7 +1088,7 @@
     var dy = t.clientY - touchStart.y;
     touchStart = null;
     if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
-      if (dx < 0) next(); else prev();
+      if (dx < 0) advance(); else retreat();
     }
   }
 
@@ -992,6 +1097,7 @@
   function preparePrint() {
     if (printing) return;
     printing = true;
+    stopAuto();
     settle();
     stopLoop();
     closeOverview();
@@ -1325,6 +1431,7 @@
       }
     }
     startLoop(cur);
+    if (fromHash === null) startAuto(cur);
     // Enable the crossfade only after the first paint, so load and reload never fade in.
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
@@ -1360,6 +1467,9 @@
     go: go,
     next: next,
     prev: prev,
+    advance: advance,
+    retreat: retreat,
+    replay: replay,
     notes: notes,
     title: title,
     audit: audit,

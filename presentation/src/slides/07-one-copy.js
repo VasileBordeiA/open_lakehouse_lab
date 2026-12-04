@@ -1,71 +1,66 @@
 /*
- * Slide 7, one copy, many workloads. Five kinds of work meet one Iceberg table at the waterline.
- * Steps: the table's files appear; writers add new files (buoy: new); readers read the same files
- * (the new files are now ordinary data); maintenance rewrites four small files into one (buoy:
- * rewritten).
+ * One copy, many workloads. One table sits in the middle (on screen from the start): a table
+ * above its own waterline, its files below. Three steps:
+ *   writers      streaming and batch cards arrive on the left; two new files land (buoy: new)
+ *   readers      three reading cards arrive on the right; the new files are now ordinary data
+ *   maintenance  the maintenance card arrives; three small files are rewritten into one (buoy)
  */
 Deck.register('one-copy', {
-  steps: ['table', 'writers', 'readers', 'maintenance'],
+  steps: ['writers', 'readers', 'maintenance'],
+  auto: { delay: 1.4, hold: 1.4 },   // plays by itself; see engine.js
 
   build: function (el, gsap) {
     function one(s) { return el.querySelector(s); }
-    function all(s) { return el.querySelectorAll(s); }
-    // Parts of link n, e.g. link(3, '.arrow-head, text') = the heads and the label of link 3.
-    function link(n, parts) {
-      var sel = parts.split(',').map(function (p) { return '.oc-link-' + n + ' ' + p.trim(); }).join(', ');
-      return Array.prototype.slice.call(el.querySelectorAll(sel));
-    }
+    function parts(n, sel) { return Array.prototype.slice.call(el.querySelectorAll('.oc-link-' + n + ' ' + sel)); }
 
-    // The table's files: two rows under the waterline, from the 120px margin (glyph 44x56, 96px apart).
+    // The second row of files continues the three in the markup (44x56 glyphs, 66px apart).
     var group = one('.oc-files');
-    var X0 = 120, DX = 96, ROW_A = 600, ROW_B = 690, W = 44, H = 56;
-    var base = [], settled = [], fresh = [], small = [];
-    var i;
-    for (i = 0; i < 15; i++) base.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_A, W, H, 'file'));
-    for (i = 0; i < 10; i++) base.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_B, W, H, 'file'));
-    // Files the writers add: buoy while new, plain once they are just part of the table.
-    for (i = 10; i < 13; i++) {
+    var X0 = 772, DX = 66, ROW_B = 646, W = 44, H = 56;
+    var settled = [], fresh = [], small = [];
+    [3, 4].forEach(function (i) {
       settled.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_B, W, H, 'file'));
       fresh.push(Kit.use(group, 'g-file', X0 + i * DX, ROW_B, W, H, 'file is-new'));
+    });
+    // Three small files in the last slot, and the one file they are rewritten into.
+    var SLOT = X0 + 5 * DX, SMALL_W = 22, SMALL_H = 28;
+    var SMALL_X = [SLOT - 14, SLOT + 11, SLOT + 36];
+    SMALL_X.forEach(function (x) { small.push(Kit.use(group, 'g-file', x, ROW_B + H - SMALL_H, SMALL_W, SMALL_H, 'file')); });
+    var merged = Kit.use(group, 'g-file', SLOT, ROW_B, W, H, 'file is-new');
+
+    // A card slides in from its own side, then its arrow is drawn and its label appears.
+    function arrive(tl, ns, fromX, pos) {
+      var cards = ns.map(function (n) { return one('.oc-card-' + n); });
+      tl.fromTo(cards, { autoAlpha: 0, x: fromX }, { autoAlpha: 1, x: 0, duration: 0.45, ease: 'power2.out', stagger: 0.1 }, pos);
+      var lines = [], rest = [];
+      ns.forEach(function (n) {
+        lines = lines.concat(parts(n, '.arrow'));
+        rest = rest.concat(parts(n, '.arrow-head'), [one('.oc-tag-' + n)]);
+      });
+      Kit.draw(tl, lines, { duration: 0.4, stagger: 0.1 }, '-=0.25');
+      Kit.fade(tl, rest, { duration: 0.25 }, '-=0.15');
     }
-    // Four small files at the end of the first row, centred under the maintenance arrow (x 1640),
-    // and the one file it rewrites them into, centred under the same arrow.
-    var ARROW_X = 1640;
-    var SMALL_X = [ARROW_X - 68, ARROW_X - 32, ARROW_X + 4, ARROW_X + 40], MERGED_X = ARROW_X - W / 2;
-    SMALL_X.forEach(function (x) { small.push(Kit.use(group, 'g-file', x, ROW_A + 20, 28, 36, 'file')); });
-    var merged = Kit.use(group, 'g-file', MERGED_X, ROW_A, W, H, 'file is-new');
 
     var tl = gsap.timeline({ paused: true });
 
-    // 1. The table: one copy of the data, as files.
-    Kit.enter(tl, base.concat(small), { y: 10, stagger: 0.012, duration: 0.35 });
-    Kit.enter(tl, one('.oc-copy'), {}, '-=0.25');
-    tl.addLabel('table');
-
-    // 2. Writers: streaming and batch jobs add new files.
-    Kit.enter(tl, [one('.workload-1'), one('.workload-2')], { stagger: 0.08 });
-    Kit.draw(tl, [link(1, '.arrow')[0], link(2, '.arrow')[0]], { duration: 0.45 }, '-=0.2');
-    Kit.fade(tl, link(1, '.arrow-head, text').concat(link(2, '.arrow-head, text')), { duration: 0.25 }, '-=0.1');
-    Kit.enter(tl, fresh, { y: -14, stagger: 0.08, duration: 0.4 }, '-=0.1');
+    // 1. Writers: streaming and batch jobs add new files.
+    arrive(tl, [1, 2], -40);
+    Kit.enter(tl, fresh, { y: -14, stagger: 0.1, duration: 0.4 }, '-=0.1');
     tl.addLabel('writers');
 
-    // 3. Readers: SQL and ML read the same files; the new files are now ordinary data.
-    Kit.enter(tl, [one('.workload-3'), one('.workload-4')], { stagger: 0.08 });
-    Kit.draw(tl, [link(3, '.arrow')[0], link(4, '.arrow')[0]], { duration: 0.45 }, '-=0.2');
-    Kit.fade(tl, link(3, '.arrow-head, text').concat(link(4, '.arrow-head, text')), { duration: 0.25 }, '-=0.1');
+    // 2. Readers: three kinds of work read the same files; the new files are now ordinary data.
+    arrive(tl, [4, 5, 6], 40);
     Kit.fade(tl, settled, { duration: 0.4 }, '<');
     tl.to(fresh, { autoAlpha: 0, duration: 0.4, ease: 'power1.inOut' }, '<');
     tl.addLabel('readers');
 
-    // 4. Maintenance: four small files are rewritten into one.
-    Kit.enter(tl, one('.workload-5'));
-    Kit.draw(tl, link(5, '.arrow'), { duration: 0.45 }, '-=0.2');
-    Kit.fade(tl, link(5, '.arrow-head, text'), { duration: 0.25 }, '-=0.1');
+    // 3. Maintenance: three small files are rewritten into one; then the takeaway.
+    arrive(tl, [3], -40);
     tl.to(small, {
-      x: function (k) { return MERGED_X + W / 2 - (SMALL_X[k] + 14); },
+      x: function (k) { return SLOT + W / 2 - (SMALL_X[k] + SMALL_W / 2); },
       autoAlpha: 0, duration: 0.45, ease: 'power1.inOut'
     });
     Kit.fade(tl, merged, { duration: 0.35 }, '-=0.15');
+    Kit.enter(tl, one('.bottom-line'), { duration: 0.4 }, '-=0.1');
     tl.addLabel('maintenance');
     return tl;
   }

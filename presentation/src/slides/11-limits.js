@@ -1,27 +1,53 @@
 /*
- * Slide 11, where folders of files break. The original twelve limits, regrouped into four
- * clusters; each step draws a cluster's rule, crosses it off (the neutral cross, the counterpart
- * of slide 6's ticks), then shows its name and its two or three items.
+ * Why folders of files are not enough. The folder tree is on screen from the start; each step
+ * marks one problem on its row of the drawing and names it on the same row, top to bottom:
+ * listing folders, a lost old file, partitioning fixed in folder names, a half-written batch.
+ * A lead line under the headline says what the drawing is. After a two-second pause on the plain
+ * tree, the steps are short: the four problems play in about five seconds.
  */
-(function () {
-  var STEPS = ['correctness', 'performance', 'flexibility', 'history'];
+Deck.register('limits', {
+  steps: ['listing', 'history', 'layout', 'writes'],
+  auto: { delay: 2.2, hold: 0.8 },   // a pause on the plain folder tree first; see engine.js
 
-  Deck.register('limits', {
-    steps: STEPS,
-
-    build: function (el, gsap) {
-      var tl = gsap.timeline({ paused: true });
-      STEPS.forEach(function (label, i) {
-        var cluster = el.querySelector('.limit-' + (i + 1));
-        tl.fromTo(cluster.querySelector('.limit-rule'), { scaleX: 0 },
-          { scaleX: 1, duration: 0.5, ease: 'power1.inOut' });
-        Kit.fade(tl, cluster.querySelector('.check-box'), { duration: 0.3 }, '-=0.3');
-        Kit.draw(tl, cluster.querySelector('.check-cross'), { duration: 0.4, ease: 'power2.out' }, '<0.1');
-        Kit.enter(tl, cluster.querySelector('.item-name'), {}, '<');
-        Kit.enter(tl, cluster.querySelectorAll('.limit-items li'), { y: 10, stagger: 0.07, duration: 0.4 }, '-=0.3');
-        tl.addLabel(label);
-      });
-      return tl;
+  build: function (el, gsap) {
+    function one(s) { return el.querySelector(s); }
+    function all(s) { return el.querySelectorAll(s); }
+    var tl = gsap.timeline({ paused: true });
+    function note(n, pos) {
+      var box = one('.fold-note-' + n);
+      Kit.enter(tl, box, { y: 10, duration: 0.35 }, pos);
+      Kit.draw(tl, box.querySelector('.check-cross'), { duration: 0.25, ease: 'power2.out' }, '<0.1');
     }
-  });
-})();
+
+    // 1. Slow to plan: a band sweeps down the three folders, the way a listing visits them.
+    var scan = one('.fold-scan');
+    tl.fromTo(scan, { opacity: 0, y: 0 }, { opacity: 1, duration: 0.15 });
+    tl.to(scan, { y: 260, duration: 0.55, ease: 'power1.inOut' });
+    tl.to(scan, { opacity: 0, duration: 0.15 });
+    Kit.fade(tl, one('.fold-list'), { duration: 0.3 }, '<-0.5');
+    note(1, '<');
+    tl.addLabel('listing');
+
+    // 2. No history: a file is replaced and the old one is gone.
+    Kit.fade(tl, one('.fold-history > .file'), { duration: 0.25 });
+    tl.fromTo(one('.fold-ghost'), { opacity: 0, x: -78 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power2.out' }, '<');
+    Kit.draw(tl, one('.fold-x'), { duration: 0.25 }, '-=0.1');
+    Kit.fade(tl, one('.fold-history > text'), { duration: 0.3 }, '<');
+    note(2, '<-0.2');
+    tl.addLabel('history');
+
+    // 3. Rigid layout: the folder names are the partitioning.
+    Kit.draw(tl, all('.fold-under'), { duration: 0.3, stagger: 0.06 });
+    Kit.fade(tl, one('.fold-layout > text'), { duration: 0.3 }, '<');
+    note(3, '<');
+    tl.addLabel('layout');
+
+    // 4. Unsafe writes: two files of a batch have landed, two have not; then the takeaway.
+    Kit.enter(tl, all('.fold-write > .file'), { y: 10, duration: 0.3, stagger: 0.08 });
+    Kit.fade(tl, one('.fold-write > text'), { duration: 0.3 }, '<0.2');
+    note(4, '<');
+    Kit.enter(tl, one('.bottom-line'), { duration: 0.4 }, '+=0.15');
+    tl.addLabel('writes');
+    return tl;
+  }
+});

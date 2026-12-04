@@ -638,6 +638,7 @@ kbd {
 .file { --file-fill: var(--glacier-35); --file-stroke: var(--current); --file-ink: var(--current); }
 .file.is-meta { --file-fill: var(--ice); }
 .file.is-new { --file-fill: var(--buoy-wash); --file-stroke: var(--buoy); --file-ink: var(--buoy); }
+.file.is-pending { --file-fill: transparent; --file-stroke: var(--abyss-40); --file-dash: 6 6; }   /* not written, or gone */
 .file.on-dark { --file-fill: rgba(127, 200, 204, 0.16); --file-stroke: var(--glacier); --file-ink: var(--glacier); }
 .g-page, .g-fold, .g-ink {
   stroke: var(--file-stroke, var(--current));
@@ -647,6 +648,7 @@ kbd {
   vector-effect: non-scaling-stroke;
 }
 .g-page { fill: var(--file-fill, var(--glacier-35)); }
+.g-page, .g-fold { stroke-dasharray: var(--file-dash, none); }   /* .file.is-pending dashes them */
 .g-fold { fill: none; }
 .g-ink { fill: none; stroke: var(--file-ink, var(--current)); }
 
@@ -750,11 +752,22 @@ kbd {
 }
 
 /* 5. What makes it open. */
-.open-row { left: var(--margin); width: 680px; }
+/* A closed product (quiet greys, one locked shell) beside an open stack (the deck's teal). */
+.open-row { left: 1310px; width: 490px; }
 .open-chip { transform: translateX(-50%); }
+.open-shell { fill: var(--abyss-06); stroke: var(--abyss-40); stroke-width: 3; }
+.open-closed .node { stroke: var(--abyss-40); }
+.open-closed .pointer { stroke: var(--abyss-40); }
+.open-closed .d-label { fill: var(--text-2); }
+.open-note { font-size: var(--fs-small); line-height: 1.3; color: var(--text-2); white-space: nowrap; }
+.file.is-locked { --file-fill: var(--abyss-06); --file-stroke: var(--abyss-40); --file-ink: var(--abyss-40); }
+.open-lock-badge { fill: var(--ice); stroke: var(--abyss-40); stroke-width: 3; }
+.open-lock-body { fill: var(--abyss); }
+.open-lock-bar { fill: none; stroke: var(--abyss); stroke-width: 3.5; stroke-linecap: round; }
+.open-cross { fill: none; stroke: var(--buoy); stroke-width: 4; stroke-linecap: round; }
 
 /* 6. The lakehouse checklist. Final state: every box ticked. */
-.checklist { left: var(--margin); top: 280px; width: 1680px; }
+.checklist { left: var(--margin); top: 270px; width: 1680px; }
 .checklist li {
   display: flex;
   align-items: center;
@@ -767,11 +780,31 @@ kbd {
 }
 .checklist li:last-child { border-bottom: 2px solid var(--abyss-12); }
 .checklist .check { flex: none; }
+.checklist-from { margin-left: auto; }   /* which parent system the line comes from */
 
 /* 7. One copy, many workloads. */
-.workload { top: 266px; width: 340px; text-align: center; }  /* 340px boxes on 340px centres */
-.workload .item-name { margin-bottom: 12px; white-space: nowrap; }
-.oc-copy { left: var(--margin); top: 808px; }
+/* Work cards on both sides of one table: an icon tile, the kind of work, an example engine. */
+.oc-card {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 440px;
+  height: 100px;
+  padding: 0 22px;
+  border: 2.5px solid var(--current);
+  border-radius: 16px;
+  background: var(--ice);
+}
+.oc-card svg { flex: none; width: 56px; height: 56px; }
+.oc-name { font: 600 30px/1.2 var(--font-body); color: var(--abyss); white-space: nowrap; }
+.oc-eng { margin-top: 2px; font-size: var(--fs-small); line-height: 1.25; color: var(--text-2); }
+.oc-ico-tile { fill: var(--glacier-35); }
+.oc-ico { fill: none; stroke: var(--current); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.oc-ico.is-bar { stroke-width: 5; }
+.oc-dot { fill: var(--current); }
+.oc-frame { fill: none; stroke: var(--current); stroke-width: 3; }
+.oc-tag { transform: translateX(-50%); }
 
 /* 8. Ingest, process, consume. */
 .flow-stage { top: 280px; }
@@ -799,6 +832,19 @@ kbd {
 .hive-links .hive-in-dot { fill: var(--glacier); }
 
 /* 11. Where folders of files break: four clusters in a 2x2 grid, each under its own rule. */
+/* Why folders of files are not enough: a folder tree, one problem per row. */
+.fold-branch { stroke: var(--abyss-40); stroke-width: 2.5; stroke-linecap: round; }
+.fold-scan { fill: rgba(127, 200, 204, 0.3); stroke: var(--current); stroke-width: 2; opacity: 0; }
+.fold-x { fill: none; stroke: var(--buoy); stroke-width: 4; stroke-linecap: round; }
+.fold-under { stroke: var(--buoy); stroke-width: 4; stroke-linecap: round; }
+.fold-note { left: 1010px; width: 790px; display: flex; align-items: flex-start; gap: 22px; }
+.fold-note .check { flex: none; width: 44px; height: 44px; margin-top: 2px; }
+.fold-note .check.is-cross .check-box { fill: var(--buoy-wash); stroke: var(--buoy); }
+.fold-note .check.is-cross .check-cross { stroke: var(--buoy); }
+/* A table is a tree of files: a layer's name on the margin, with one line under it. */
+.wt-layer-name { font: 600 var(--fs-label)/1.25 var(--font-body); color: var(--abyss); white-space: nowrap; }
+/* The fix: the same tree with a metadata file at the root; one commit frames a batch. */
+.tf-batch { fill: none; stroke: var(--buoy); stroke-width: 2.5; stroke-dasharray: 8 7; }
 .limit { width: 760px; }
 .limit-rule { height: 2px; background: var(--abyss-12); transform-origin: 0 50%; }
 .limit-head { display: flex; align-items: center; gap: 24px; margin-top: 26px; }
@@ -839,6 +885,21 @@ kbd {
 
 /* 18. Two writers, one commit at a time. */
 .cf-chip { transform: translateX(-50%); }
+.cf-tag { transform: translateX(-50%); }
+.cf-refused { color: var(--abyss); font-weight: 600; }
+.cf-step { left: var(--margin); width: 660px; display: flex; align-items: flex-start; gap: 22px; }
+.cf-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-top: 1px;
+  border: 2.5px solid var(--current);
+  border-radius: 50%;
+  font: 600 var(--fs-small)/1 var(--font-body);
+  color: var(--current);
+}
 
 /* 19. Two ways to change a few rows: copy-on-write (left) and merge-on-read (right). Files, rows,
    delete marks and pointers are drawn by slides/19-cow-mor.js. A file's rows are bars inside its
@@ -1002,3 +1063,63 @@ kbd {
 /* 35. Questions: the title slide's iceberg as a bookend (it reuses slide 1's classes); the
    headline sits lower, since it is one line. */
 .slide[data-layout="title"] h1.qa-head { top: 330px; }
+
+/* General-talk slides (the deck was reworked from the lab kickoff; the per-slide blocks above for
+   slides that no longer exist are unused). */
+
+/* Numbered list: the four questions (agenda) and the five decision questions (.is-5). */
+.numlist { left: var(--margin); top: 290px; width: 1680px; }
+.numlist li {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 150px;
+  box-sizing: border-box;
+  border-top: 2px solid var(--abyss-12);
+}
+.numlist li:last-child { border-bottom: 2px solid var(--abyss-12); }
+.numlist.is-5 { top: 280px; }
+.numlist.is-5 li { height: 126px; }
+.numlist .num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  box-sizing: border-box;
+  border: 3px solid var(--current);
+  border-radius: 50%;
+  font: 600 30px/1 var(--font-body);
+  color: var(--current);
+}
+
+/* A .limit block with no icon (What you take on). */
+.limit.is-plain .limit-head { margin-top: 22px; }
+.limit.is-plain .limit-items { margin-left: 0; }
+
+/* Two systems, two copies: the four costs under the diagram. */
+.tt-pain { width: 390px; }
+.tt-pain .item-name { margin-top: 22px; }
+
+/* Side by side: the comparison table. The lakehouse column is the one that is filled. */
+.cmp-house { fill: var(--glacier-35); opacity: 0.5; }           /* tint behind the lakehouse column */
+.cmp-name { top: 404px; transform: translateX(-50%); white-space: nowrap; }
+.cmp-label { left: var(--margin); font: 500 var(--fs-line)/1.35 var(--font-body); color: var(--abyss); white-space: nowrap; }
+.cmp-note { color: var(--abyss); }
+
+/* One product, or parts you choose. */
+.asm-product { left: var(--margin); top: 300px; width: 600px; padding: 28px 32px 30px; box-sizing: border-box;
+  border: 3px solid var(--current); border-radius: 14px; }
+.asm-layer {
+  display: flex; align-items: center; height: 84px; margin-top: 16px; padding: 0 28px;
+  border-radius: 10px; background: var(--glacier-35); font-size: var(--fs-line); color: var(--abyss);
+}
+.asm-product .item-name + .asm-layer { margin-top: 24px; }
+.asm-product .item-line, .asm-parts .item-line { margin-top: 24px; }
+.asm-parts { left: 840px; top: 300px; width: 960px; padding: 28px 0 0; }
+.asm-part {
+  display: flex; align-items: center; gap: 14px; height: 84px; margin-top: 16px; padding: 0 0 0 28px;
+  box-sizing: border-box; border: 2.5px solid var(--current); border-radius: 10px;
+}
+.asm-parts .item-name + .asm-part { margin-top: 24px; }
+.asm-part-name { flex: none; width: 210px; font: 600 var(--fs-line)/1.2 var(--font-body); color: var(--abyss); }

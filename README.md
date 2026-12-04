@@ -16,14 +16,15 @@ Along the way you'll see how a lakehouse works inside: storage, catalog and comp
 
 ## Kickoff presentation
 
-The course comes with a kickoff talk: 35 slides, about 40 minutes. It covers what a lakehouse is and why openness matters, why folders of files fall short, how an Apache Iceberg table works inside, and what runs in your lab. The diagrams build step by step, one key press at a time, and every slide has speaker notes. Present it to a group, or click through it on your own with the notes open (press **S**).
+The course comes with a talk about the data lakehouse in general: 28 slides, about 30 minutes. It covers what a lakehouse is, how it differs from a data warehouse and a data lake, how the table layer works underneath, when to choose one and what it costs to run. It is not a walkthrough of the lab. The diagrams play by themselves when a slide opens, and three of them repeat until you move on, so no slide needs more than one key press. Every slide has speaker notes. Present it to a group, or click through it on your own with the notes open (press **S**).
 
 **Open it.** Double-click `presentation/lakehouse-kickoff.html`. It's a single file that opens in your web browser and works offline: no internet, no install and no server.
 
 | Key | What it does |
 |---|---|
-| **Right arrow**, **Space** or **Page Down** | Next step or slide |
-| **Left arrow** or **Page Up** | Previous step or slide |
+| **Right arrow**, **Space** or **Page Down** | Next slide. While a diagram is still playing, the first press shows the finished picture. |
+| **Left arrow** or **Page Up** | Previous slide |
+| **P** | Play the current slide's animation again |
 | **Home** / **End** | First / last slide |
 | A slide number, then **Enter** | Go to that slide |
 | **S** | Open the presenter window: speaker notes, a timer and the next slide. It stays in step with the main window, whichever one you use, so you can show the main window on a projector and keep the presenter window on your laptop. |
@@ -346,7 +347,7 @@ python3 scripts/generate_data.py --out data
 make test
 ```
 
-**Changing the kickoff presentation.** The slides are made from the files in `presentation/src/`: `index.html` (every slide and its speaker notes), `deck.css`, `engine.js` (keys, steps, presenter window, print) and one script per animated slide in `src/slides/`. `presentation/vendor/` holds the pinned GSAP library and the IBM Plex fonts. After changing anything there, rebuild the single file (it needs only Python 3) and commit it with your change:
+**Changing the kickoff presentation.** The slides are made from the files in `presentation/src/`: `index.html` (every slide and its speaker notes), `deck.css`, `engine.js` (keys, steps, auto play, presenter window, print) and one script per animated slide in `src/slides/`. `presentation/vendor/` holds the pinned GSAP library and the IBM Plex fonts. After changing anything there, rebuild the single file (it needs only Python 3) and commit it with your change:
 
 ```bash
 python3 presentation/build.py
